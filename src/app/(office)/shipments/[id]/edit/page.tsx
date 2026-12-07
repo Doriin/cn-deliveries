@@ -11,7 +11,7 @@ export default async function EditShipmentPage({ params }: { params: Promise<{ i
   const t = await getTranslations("shipments");
   const s = await db.shipment.findUnique({ where: { id } });
   if (!s) notFound();
-  const data = await loadShipmentFormData(await getLocale());
+  const data = await loadShipmentFormData(await getLocale(), s.courierId);
   const initial: Record<string, string> = {
     id: s.id,
     clientId: s.clientId,

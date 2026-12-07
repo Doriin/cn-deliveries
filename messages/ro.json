@@ -103,6 +103,9 @@
     "invalidTransition": "Această schimbare de status nu este permisă.",
     "reasonRequired": "Alegeți motivul.",
     "dateRequired": "Alegeți noua dată de livrare.",
+    "invalidDate": "Introduceți o dată de livrare validă.",
+    "invalidCourier": "Alegeți un curier activ.",
+    "scheduleChanged": "Alocarea a fost modificată. Reîncărcați expedierea și încercați din nou.",
     "codNotCollected": "Înregistrați plata rambursului înainte de a marca drept livrat.",
     "notFound": "Nu a fost găsit.",
     "invalidAmount": "Sumă invalidă.",
@@ -126,7 +129,12 @@
     "handedOver": "Numerarul a fost deja predat la birou: suma și metoda nu se mai pot schimba.",
     "deliveredNeedsCod": "Comanda e livrată, deci plățile trebuie să acopere rambursul. Anulează întâi livrarea sau micșorează rambursul.",
     "nothingToUndo": "Nu există niciun pas de anulat.",
-    "undoReasonRequired": "Scrie de ce anulezi pasul."
+    "undoReasonRequired": "Scrie de ce anulezi pasul.",
+    "payoutTooBig": "Suma este mai mare decât datorăm clientului.",
+    "balanceChanged": "Soldul clientului s-a schimbat. Verificați suma și încercați din nou.",
+    "payoutCancelled": "Această rambursare a fost deja anulată.",
+    "cancelReasonRequired": "Scrieți motivul anulării.",
+    "invalidPercent": "Procent invalid."
   },
   "sheetErrors": {
     "missing_recipientName": "Lipsește numele destinatarului",
@@ -213,6 +221,8 @@
     "calculated": "Calculat",
     "feeNeedsZone": "Alegeți zona pentru calcul.",
     "desiredDate": "Data livrării",
+    "today": "Azi",
+    "tomorrow": "Mâine",
     "saveAndNew": "Salvează și adaugă alta",
     "finalStatus": "Această expediere este închisă.",
     "newDate": "Noua dată de livrare",
@@ -363,7 +373,12 @@
     "inactive": "Inactiv",
     "count": "{count, plural, one {# client} few {# clienți} other {# de clienți}}",
     "back": "Toți clienții",
-    "billing": "Facturare"
+    "billing": "Facturare",
+    "account": "Cont",
+    "owed": "Datorăm",
+    "codFee": "Comision din ramburs",
+    "codFeeHint": "Se aplică la comenzile livrate, nu și la retururi. Valabil pentru comenzile noi.",
+    "newOrdersHint": "Valabil pentru comenzile noi."
   },
   "zones": {
     "title": "Zone și tarife",
@@ -379,7 +394,9 @@
     "localityCount": "{count, plural, one {# localitate} few {# localități} other {# de localități}}",
     "addLocality": "Scrieți o localitate și apăsați Enter",
     "removeLocality": "Elimină {name}",
-    "localitiesChipsHint": "Zona se alege automat după localitate. Puteți lipi mai multe deodată."
+    "localitiesChipsHint": "Zona se alege automat după localitate. Puteți lipi mai multe deodată.",
+    "volumePrice": "Preț de la {count} de comenzi",
+    "volumeHint": "Comenzile din zonele cu acest preț se numără împreună, pe client și pe lună. De la {count}, toate trec la prețul redus. Lăsați gol dacă zona nu se numără. Valabil pentru comenzile noi."
   },
   "users": {
     "title": "Utilizatori și curieri",
@@ -426,7 +443,6 @@
     "parcels": "Colete",
     "collected": "Încasat",
     "feesDeducted": "Tarife reținute",
-    "toPay": "De plătit clientului",
     "payments": "Plăți",
     "time": "Ora",
     "shipment": "Expediere",
@@ -442,7 +458,7 @@
     "statPaymentsHint": "{count, plural, one {# plată} few {# plăți} other {# de plăți}}",
     "statHeldHint": "Încă nepredat la oficiu",
     "statToPay": "De plătit clienților",
-    "statToPayHint": "Încasat minus tarifele reținute",
+    "statToPayHint": "Soldul actual al clienților",
     "statOnRoad": "De încasat pe traseu",
     "statOnRoadHint": "{count, plural, one {# colet în lucru} few {# colete în lucru} other {# de colete în lucru}}",
     "heldHint": "Numărați banii, apoi confirmați. Soldul curierului revine la zero.",
@@ -458,7 +474,10 @@
       "month": "Luna aceasta"
     },
     "noPayments": "Nicio plată în această perioadă",
-    "noPaymentsHint": "Plățile apar aici imediat ce un curier le înregistrează."
+    "noPaymentsHint": "Plățile apar aici imediat ce un curier le înregistrează.",
+    "reimbursed": "Rambursat",
+    "owedNow": "Datorăm acum",
+    "heldReimbursed": "{amount} rambursat clienților"
   },
   "labels": {
     "print": "Tipărește {count} etichete",
@@ -623,7 +642,26 @@
       "CASH_NO_RECEIPT": "Fără bon",
       "CARD": "Card",
       "TRANSFER": "Transfer"
-    }
+    },
+    "payClient": "Rambursează un client",
+    "payTitle": "Rambursare client",
+    "paySearch": "Caută clientul",
+    "payNoMatch": "Niciun client găsit.",
+    "payOwed": "De rambursat",
+    "payAmount": "Suma pe care o dai (MDL)",
+    "payAll": "Toată suma",
+    "payFromCash": "Din numerarul tău",
+    "payFromOffice": "De luat de la oficiu",
+    "payLeft": "Sold rămas",
+    "payConfirm": "Rambursează {amount}",
+    "payDone": "Rambursare salvată: {name}",
+    "payEmpty": "Nimic de rambursat",
+    "payEmptyHint": "Clienții apar aici când avem bani încasați pentru ei.",
+    "payouts": "Rambursat clienților (7 zile)",
+    "payoutOffice": "{amount} de la oficiu",
+    "leaveCash": "De lăsat clientului",
+    "leaveButton": "Lasă banii",
+    "leaveTag": "Lasă {amount}"
   },
   "scan": {
     "title": "Scanare colete",
@@ -838,8 +876,8 @@
       "firstTryHint": "Livrate fără nicio încercare eșuată",
       "avgTime": "Timp până la livrare",
       "avgTimeHint": "Media de la comandă la livrare",
-      "fees": "Taxe de livrare",
-      "feesHint": "Taxele coletelor livrate",
+      "fees": "Taxe și comisioane",
+      "feesHint": "Colete livrate și returnate",
       "cod": "Ramburs colectat"
     },
     "volume": "Expedieri pe zi",
@@ -932,5 +970,52 @@
       "empty": "Nimic nu se potrivește.",
       "close": "Închide"
     }
+  },
+  "account": {
+    "title": "Cont {name}",
+    "terms": "Tarif: {mode} · {percent}% din ramburs",
+    "month": "Luna",
+    "prevMonth": "Luna precedentă",
+    "nextMonth": "Luna următoare",
+    "owed": "Datorăm clientului",
+    "owesUs": "Clientul ne datorează",
+    "now": "Acum",
+    "collected": "Încasat",
+    "reimbursed": "Rambursat",
+    "toInvoice": "De facturat",
+    "invoiceOrders": "{count, plural, one {# comandă} few {# comenzi} other {# de comenzi}}, {month}",
+    "deducted": "Tarife reținute",
+    "record": "Înregistrează o rambursare",
+    "amount": "Suma (MDL)",
+    "method": "Cum a fost plătit",
+    "methods": {
+      "CASH": "Numerar de la oficiu",
+      "TRANSFER": "Transfer bancar"
+    },
+    "note": "Comentariu (opțional)",
+    "recordButton": "Înregistrează",
+    "nothingOwed": "Acum nu datorăm nimic acestui client.",
+    "date": "Data",
+    "entry": "Operațiune",
+    "deliveryFee": "Livrare",
+    "commission": "Comision ramburs",
+    "balance": "Sold",
+    "empty": "Nicio operațiune în {month}",
+    "returned": "Returnat",
+    "onInvoice": "Pe factură",
+    "opening": "Sold la începutul lunii",
+    "total": "Total {month}",
+    "reimbursement": "Rambursare",
+    "fromOffice": "{amount} de la oficiu",
+    "cancelled": "Anulată",
+    "cancellation": "Rambursare anulată",
+    "cancel": "Anulează",
+    "cancelHelp": "Suma revine în soldul clientului.",
+    "cancelHelpCourier": "Suma revine în soldul clientului, iar {amount} apar din nou ca numerar la {name}.",
+    "cancelReason": "Motivul",
+    "cancelButton": "Anulează rambursarea",
+    "volumeToGo": "{zones}: {count} din {from} de comenzi pentru prețul redus",
+    "volumeApplied": "{zones}: {count, plural, one {# comandă} few {# comenzi} other {# de comenzi}}, preț redus aplicat (−{amount})",
+    "volumeOwnPrice": "{zones}: {count, plural, one {# comandă} few {# comenzi} other {# de comenzi}}, clientul are deja un preț mai mic"
   }
 }

@@ -1,3 +1,5 @@
+import { calendarDate, isDay } from "./dates";
+
 export function str(form: FormData, name: string): string | null {
   const v = form.get(name);
   if (typeof v !== "string") return null;
@@ -12,8 +14,7 @@ export function bool(form: FormData, name: string): boolean {
 
 export function date(form: FormData, name: string): Date | null {
   const v = str(form, name);
-  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
-  return new Date(`${v}T00:00:00Z`);
+  return isDay(v) ? calendarDate(v) : null;
 }
 
 export function int(form: FormData, name: string, fallback = 0): number {

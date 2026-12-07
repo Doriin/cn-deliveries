@@ -1,5 +1,5 @@
 import type { PaymentMethod, ShipmentStatus } from "@prisma/client";
-import { dayBounds, todayMD } from "./dates";
+import { addDays, dayBounds, todayMD } from "./dates";
 import { CASH_METHODS } from "./courier";
 import type { CourierStop } from "./courierDay";
 
@@ -68,7 +68,6 @@ export type CourierRoute = {
   nowPos: number | null;
 };
 
-const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 
 export async function loadCourierRoute(courierId: string, day: string): Promise<CourierRoute | null> {

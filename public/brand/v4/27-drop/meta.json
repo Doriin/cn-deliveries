@@ -1,0 +1,25 @@
+{
+  "slug": "27-drop",
+  "name": "Drop",
+  "idea": "A map pin whose head is an open C cradling a taped isometric parcel, and in the lockup that pin is the C of CNX, so pin, parcel and initial are one shape and the C appears only once.",
+  "why": "Every delivery ends at a pin, and here the pin is our initial holding your parcel, so the van, the app and the tracking page all make the same promise: your parcel, carried by CNX, dropped at your spot.",
+  "risks": "A pin with a box inside is a familiar delivery-app symbol. The open C and white underline distinguish this version.",
+  "bg": "#D62828",
+  "colors": [
+    {
+      "hex": "#D62828",
+      "name": "Red",
+      "use": "C-shaped location pin and background for the white logo"
+    },
+    {
+      "hex": "#222228",
+      "name": "Charcoal",
+      "use": "Parcel and NX lettering"
+    },
+    {
+      "hex": "#FFFFFF",
+      "name": "White",
+      "use": "Underline, app icon background and all-white logo"
+    }
+  ]
+}

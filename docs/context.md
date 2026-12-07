@@ -39,9 +39,15 @@ Reasons are stored separately from the status. Every status change is recorded a
   - cash without receipt
   - card (POS terminal)
   - bank transfer / MIA instant payment
-- **Delivery fee payment**: either a **monthly invoice** to the client, or **deducted from the COD** before paying the client.
+- **Delivery fee payment**, set per client: either a **monthly invoice** to the client, or **deducted from the COD** before paying the client.
 - A shipment with COD > 0 cannot be marked DELIVERED without a recorded COD payment.
 - Clients are paid only COD that was actually collected. A failed, blocked, refused, returned or cancelled parcel brings no COD, so nothing is owed to the client for it (agreed 2026-11-22). Its COD stops counting as "to collect" (`COD_NOT_DUE` / `codDue()` in `src/lib/status.ts`) and counts again when the parcel goes out for delivery again.
+
+### Client accounts (agreed 2026-12-08)
+- An order enters its client's account when it is delivered or returned. A **returned parcel costs the same delivery fee** as a delivered one.
+- CN Deliveries also keeps **1% of the COD collected** on delivered orders (editable per client). Returned parcels do not pay it, because nothing was charged to the recipient.
+- Clients on "deducted from COD" are owed COD − delivery fee − 1%. Clients on "monthly invoice" are owed the full COD, and the delivery fees and 1% go on the month's invoice.
+- A courier reimburses a client from the cash they collected. If it is not enough, the rest comes from the office.
 
 ## Pricing (confirmed by owner)
 | Zone | Base price |
@@ -52,6 +58,7 @@ Reasons are stored separately from the status. Every status change is recorded a
 
 Plus **4 MDL for each kg above 5 kg** (round partial kg up). Formula:
 `fee = (clientOverride ?? zone.basePrice) + max(0, ceil(weightKg − 5)) × 4`
+**Monthly volume price (confirmed by owner, 2026-12-08):** from **151 orders a month**, a client pays **55 MDL in Chișinău and 65 MDL in the suburbs**. The two zones are counted together, and the price applies to all of that month's orders in them, including the first 150. Rest of Moldova is neither counted nor discounted. Counted orders are the charged ones (delivered and returned). Every order gets 5 MDL off (60 → 55, 70 → 65), also one with a price typed by hand, and the lower price shows wherever the order's fee does. Extra kg and a client's own lower price stay as they are.
 Zones and prices are editable in settings, and individual clients can have their own price per zone.
 
 ## Courier app (phase 2, built)
@@ -59,6 +66,10 @@ Zones and prices are editable in settings, and individual clients can have their
 - Proof of delivery: receiver name **plus** a photo or an on-screen signature (at least one).
 - Couriers set only field statuses (picked up, at warehouse, out for delivery, delivered, failed attempt, postponed, on hold, refused, returning, returned). Confirming and cancelling are office-only.
 - Cash handover: the courier sees cash in hand; the office confirms receipt on the COD page. Card and transfer payments go straight to the bank and are not handed over.
+
+## Dispatch scheduling
+- The office can choose Today, Tomorrow, or a calendar date and assign a courier when entering an order or opening a received order, including orders imported from Google Sheets.
+- Delivery dates follow Chișinău time. An open order enters its courier's daily route on the scheduled day and stays there if overdue. Orders without a date are eligible immediately.
 
 ## Labels
 100×150 mm label with barcode + QR (tracking number, recipient, phone, address, COD amount). Also a daily courier manifest.

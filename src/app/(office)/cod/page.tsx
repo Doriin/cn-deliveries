@@ -9,8 +9,10 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { AutoForm } from "@/components/office/AutoForm";
 import { SectionTitle, Stat } from "@/components/office/Stat";
 import { confirmHandover } from "@/app/actions/courier";
-import { CASH_METHODS } from "@/lib/courier";
-import { baniToInput, formatMDL } from "@/lib/money";
+import { summarize } from "@/lib/accounts";
+import { cashHeld } from "@/lib/cash";
+import { loadAccounts } from "@/lib/clientAccounts";
+import { formatMDL } from "@/lib/money";
 
 const METHODS = ["CASH_RECEIPT", "CASH_NO_RECEIPT", "CARD", "TRANSFER"] as const;
 
@@ -36,7 +38,7 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
 
   const payments = await db.codPayment.findMany({
     where: { collectedAt: range },
-    include: { courier: { select: { name: true } }, shipment: { select: { id: true, trackingNo: true, clientId: true, deliveryFee: true, feeMode: true, client: { select: { name: true } } } } },
+    include: { courier: { select: { name: true } }, shipment: { select: { id: true, trackingNo: true, client: { select: { name: true } } } } },
     orderBy: { collectedAt: "asc" },
   });
 
@@ -50,24 +52,16 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
     byCourier.set(key, row);
   }
 
-  // Per-client: COD collected, minus fees when the client pays by deduction.
-  const byClient = new Map<string, { name: string; cod: number; fees: number; shipments: Set<string> }>();
-  for (const p of payments) {
-    const c = byClient.get(p.shipment.clientId) ?? { name: p.shipment.client.name, cod: 0, fees: 0, shipments: new Set<string>() };
-    c.cod += p.amount;
-    if (p.shipment.feeMode === "DEDUCT_FROM_COD" && !c.shipments.has(p.shipment.id)) c.fees += p.shipment.deliveryFee;
-    c.shipments.add(p.shipment.id);
-    byClient.set(p.shipment.clientId, c);
-  }
+  // Client accounts: what moved in this period, and what is owed now.
+  const accounts = (await loadAccounts())
+    .map(({ client, ledger, balance }) => ({ id: client.id, name: client.name, balance, ...summarize(ledger, range.gte, range.lt) }))
+    .filter((c) => c.lines.length > 0 || c.balance !== 0);
+  const deducted = (c: (typeof accounts)[number]) => c.deliveryFees + c.commission - c.invoice;
+  const sumOf = (pick: (c: (typeof accounts)[number]) => number) => accounts.reduce((a, c) => a + pick(c), 0);
 
   // Cash currently held by couriers (not yet handed over to the office), regardless of the date filter.
-  const held = await db.codPayment.groupBy({
-    by: ["courierId"],
-    where: { handoverId: null, method: { in: [...CASH_METHODS] }, courierId: { not: null } },
-    _sum: { amount: true },
-    _count: true,
-  });
-  const heldCouriers = await db.user.findMany({ where: { id: { in: held.map((h) => h.courierId!) } }, select: { id: true, name: true } });
+  const held = [...(await cashHeld())].map(([courierId, h]) => ({ courierId, ...h }));
+  const heldCouriers = await db.user.findMany({ where: { id: { in: held.map((h) => h.courierId) } }, select: { id: true, name: true } });
   const handovers = await db.cashHandover.findMany({
     where: { createdAt: range },
     orderBy: { createdAt: "desc" },
@@ -81,10 +75,7 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
   });
 
   const collected = payments.reduce((a, p) => a + p.amount, 0);
-  const heldTotal = held.reduce((a, h) => a + (h._sum.amount ?? 0), 0);
-  const clients = [...byClient.values()];
-  const totalFees = clients.reduce((a, c) => a + c.fees, 0);
-  const toPay = collected - totalFees;
+  const heldTotal = held.reduce((a, h) => a + h.amount, 0);
   const courierRows = [...byCourier.values()];
   const methodTotal = (m: string) => courierRows.reduce((a, r) => a + (r.totals[m] ?? 0), 0);
 
@@ -121,7 +112,7 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat icon={Banknote} tone="bg-emerald-50 text-emerald-600" label={t("statCollected")} value={formatMDL(collected)} hint={t("statPaymentsHint", { count: payments.length })} />
         <Stat icon={Wallet} tone="bg-accent-100 text-accent-600" label={t("held")} value={formatMDL(heldTotal)} hint={t("statHeldHint")} />
-        <Stat icon={HandCoins} tone="bg-brand-50 text-brand-600" label={t("statToPay")} value={formatMDL(toPay)} hint={t("statToPayHint")} />
+        <Stat icon={HandCoins} tone="bg-brand-50 text-brand-600" label={t("statToPay")} value={formatMDL(sumOf((c) => Math.max(0, c.balance)))} hint={t("statToPayHint")} />
         <Stat icon={Truck} label={t("statOnRoad")} value={formatMDL(outstanding._sum.codAmount ?? 0)} hint={t("statOnRoadHint", { count: outstanding._count })} />
       </div>
 
@@ -136,14 +127,14 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
                 return (
                   <li key={h.courierId} className="px-5 py-4">
                     <ActionForm action={confirmHandover} className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                      <input type="hidden" name="courierId" value={h.courierId!} />
-                      <input type="hidden" name="expected" value={baniToInput(h._sum.amount ?? 0)} />
+                      <input type="hidden" name="courierId" value={h.courierId} />
+                      <input type="hidden" name="expected" value={h.amount} />
                       <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-100 text-xs font-bold text-amber-900" aria-hidden>{initials(name)}</div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-semibold text-slate-900">{name}</div>
-                        <div className="text-xs text-slate-500">{t("heldPayments", { count: h._count })}</div>
+                        <div className="text-xs text-slate-500">{t("heldPayments", { count: h.payments })}{h.reimbursed !== 0 && ` · ${t("heldReimbursed", { amount: formatMDL(h.reimbursed) })}`}</div>
                       </div>
-                      <div className="text-2xl font-bold tabular-nums tracking-tight text-ink-950">{formatMDL(h._sum.amount ?? 0)}</div>
+                      <div className="text-2xl font-bold tabular-nums tracking-tight text-ink-950">{formatMDL(h.amount)}</div>
                       <SubmitButton variant="success"><CheckCircle2 className="h-4 w-4" aria-hidden />{t("confirmReceived")}</SubmitButton>
                     </ActionForm>
                   </li>
@@ -169,37 +160,41 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
           )}
         </Card>
 
+        {accounts.length > 0 && (
+          <section>
+            <SectionTitle>{t("byClient")}</SectionTitle>
+            <Table>
+              <thead><tr><Th>{t("client")}</Th><Th className="text-right">{t("parcels")}</Th><Th className="text-right">{t("collected")}</Th><Th className="text-right">{t("feesDeducted")}</Th><Th className="text-right">{t("reimbursed")}</Th><Th className="text-right">{t("owedNow")}</Th></tr></thead>
+              <tbody>
+                {accounts.map((c) => (
+                  <tr key={c.id}>
+                    <Td><Link href={`/clients/${c.id}/account`} className="font-medium text-slate-900 hover:underline">{c.name}</Link></Td>
+                    <Td className="text-right tabular-nums">{c.orders || "—"}</Td>
+                    <Td className="text-right tabular-nums">{c.collected ? formatMDL(c.collected) : "—"}</Td>
+                    <Td className="text-right tabular-nums text-slate-600">{deducted(c) ? `−${formatMDL(deducted(c))}` : "—"}</Td>
+                    <Td className="text-right tabular-nums text-slate-600">{c.reimbursed ? `−${formatMDL(c.reimbursed)}` : "—"}</Td>
+                    <Td className="text-right font-semibold tabular-nums text-slate-900">{formatMDL(c.balance)}</Td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className={FOOT}>
+                  <Td>{t("total")}</Td>
+                  <Td className="text-right tabular-nums">{sumOf((c) => c.orders)}</Td>
+                  <Td className="text-right tabular-nums">{formatMDL(sumOf((c) => c.collected))}</Td>
+                  <Td className="text-right tabular-nums">{sumOf(deducted) ? `−${formatMDL(sumOf(deducted))}` : "—"}</Td>
+                  <Td className="text-right tabular-nums">{sumOf((c) => c.reimbursed) ? `−${formatMDL(sumOf((c) => c.reimbursed))}` : "—"}</Td>
+                  <Td className="text-right tabular-nums">{formatMDL(sumOf((c) => c.balance))}</Td>
+                </tr>
+              </tfoot>
+            </Table>
+          </section>
+        )}
+
         {payments.length === 0 ? (
           <Card><EmptyState icon={Banknote} title={t("noPayments")} hint={t("noPaymentsHint")} /></Card>
         ) : (
           <>
-            <section>
-              <SectionTitle>{t("byClient")}</SectionTitle>
-              <Table>
-                <thead><tr><Th>{t("client")}</Th><Th className="text-right">{t("parcels")}</Th><Th className="text-right">{t("collected")}</Th><Th className="text-right">{t("feesDeducted")}</Th><Th className="text-right">{t("toPay")}</Th></tr></thead>
-                <tbody>
-                  {clients.map((c) => (
-                    <tr key={c.name}>
-                      <Td className="font-medium text-slate-900">{c.name}</Td>
-                      <Td className="text-right tabular-nums">{c.shipments.size}</Td>
-                      <Td className="text-right tabular-nums">{formatMDL(c.cod)}</Td>
-                      <Td className="text-right tabular-nums text-slate-600">{c.fees ? `−${formatMDL(c.fees)}` : "—"}</Td>
-                      <Td className="text-right font-semibold tabular-nums text-slate-900">{formatMDL(c.cod - c.fees)}</Td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className={FOOT}>
-                    <Td>{t("total")}</Td>
-                    <Td className="text-right tabular-nums">{clients.reduce((a, c) => a + c.shipments.size, 0)}</Td>
-                    <Td className="text-right tabular-nums">{formatMDL(collected)}</Td>
-                    <Td className="text-right tabular-nums">{totalFees ? `−${formatMDL(totalFees)}` : "—"}</Td>
-                    <Td className="text-right tabular-nums">{formatMDL(toPay)}</Td>
-                  </tr>
-                </tfoot>
-              </Table>
-            </section>
-
             <section>
               <SectionTitle>{t("byCourier")}</SectionTitle>
               <Table>

@@ -1,0 +1,30 @@
+{
+  "slug": "32-nest",
+  "name": "Nest",
+  "idea": "The stork curls its long body into the C of CNX and keeps the parcel inside it like an egg in its rooftop nest, while its red beak points on to NX.",
+  "why": "A stork nesting on a Moldovan roof means the house is blessed, so a stork that nests your parcel says it is safe with CNX, and the curled bird with one bright eye is a character people remember.",
+  "risks": "It shares the 'C holding a parcel' idea with the Drop pin concepts, the slate bird can read as a grey heron on white until you see the red beak and black tail, and the eye and tail feathers drop out below 32 px, where simplified cuts take over.",
+  "bg": "#3D4F63",
+  "colors": [
+    {
+      "hex": "#3D4F63",
+      "name": "Roof slate",
+      "use": "Stork C, parcel and NX; brand ground behind the reversed logo and the app icon"
+    },
+    {
+      "hex": "#16181B",
+      "name": "Stork black",
+      "use": "The stork's tail feathers"
+    },
+    {
+      "hex": "#FF4D3A",
+      "name": "Stork coral",
+      "use": "Beak only, the single accent"
+    },
+    {
+      "hex": "#FFFFFF",
+      "name": "White",
+      "use": "Reversed stork, parcel and NX on slate; van body"
+    }
+  ]
+}

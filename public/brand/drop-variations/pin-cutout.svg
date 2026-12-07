@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 284 136" role="img" aria-labelledby="title">
+  <title id="title">CNX Pin Cutout</title>
+  <g id="symbol" fill="#D62828">
+    <path fill-rule="evenodd" d="M64 9C37.49 9 16 30.49 16 57c0 19 12 36 45 67q3 2.8 6 0c33-31 45-48 45-67C112 30.49 90.51 9 64 9Z
+      M88.51 35.93A32 32 0 1 0 88.51 77.07l-10.72-9A18 18 0 1 1 77.79 44.93Z"/>
+  </g>
+  <g id="wordmark" fill="#222228" transform="translate(128 15) scale(.77)">
+    <path d="M0 0h18l45 78V0h18v108H63L18 30v78H0Z
+      M94 0h20l24 39 24-39h20l-34 54 34 54h-20l-24-39-24 39H94l34-54Z"/>
+  </g>
+</svg>

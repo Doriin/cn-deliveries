@@ -10,11 +10,11 @@ const db = new PrismaClient();
 
 const ZONES = [
   {
-    code: "CHISINAU", nameRo: "Chișinău", nameRu: "Кишинёв", nameEn: "Chișinău", basePrice: 6000, sortOrder: 1,
+    code: "CHISINAU", nameRo: "Chișinău", nameRu: "Кишинёв", nameEn: "Chișinău", basePrice: 6000, volumePrice: 5500, sortOrder: 1,
     localities: ["Chișinău", "Botanica", "Buiucani", "Centru", "Ciocana", "Râșcani", "Telecentru", "Poșta Veche", "Sculeni", "Aeroport"],
   },
   {
-    code: "SUBURBS", nameRo: "Suburbii", nameRu: "Пригороды", nameEn: "Suburbs", basePrice: 7000, sortOrder: 2,
+    code: "SUBURBS", nameRo: "Suburbii", nameRu: "Пригороды", nameEn: "Suburbs", basePrice: 7000, volumePrice: 6500, sortOrder: 2,
     localities: [
       "Durlești", "Codru", "Sîngera", "Sângera", "Vatra", "Cricova", "Stăuceni", "Ciorescu", "Grătiești", "Băcioi", "Bubuieci", "Budești",
       "Colonița", "Cruzești", "Tohatin", "Trușeni", "Ghidighici", "Condrița", "Revaca", "Dobrogea", "Goianul Nou", "Frumușica", "Brăila",

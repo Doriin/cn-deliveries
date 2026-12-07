@@ -53,6 +53,11 @@ enum PaymentMethod {
   TRANSFER
 }
 
+enum PayoutMethod {
+  CASH
+  TRANSFER
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
@@ -74,6 +79,8 @@ model User {
   codRecorded       CodPayment[]     @relation("CodRecorder")
   handoversGiven    CashHandover[]   @relation("HandoverCourier")
   handoversReceived CashHandover[]   @relation("HandoverReceiver")
+  payoutsPaid       ClientPayout[]   @relation("PayoutCourier")
+  payoutsRecorded   ClientPayout[]   @relation("PayoutRecorder")
 }
 
 model Client {
@@ -86,6 +93,8 @@ model Client {
   fiscalCode  String?
   iban        String?
   feeMode     FeeMode @default(INVOICE)
+  /// Percentage kept from the COD collected for this client, in basis points (100 = 1%). Copied to each new order.
+  codFeeBps   Int     @default(100)
   notes       String?
   active      Boolean @default(true)
 
@@ -103,19 +112,22 @@ model Client {
   prices    ClientZonePrice[]
   users     User[]
   syncLogs  SheetSyncLog[]
+  payouts   ClientPayout[]
 }
 
 /// Prices are stored in bani (1 MDL = 100 bani).
 model Zone {
-  id         String @id @default(cuid())
-  code       String @unique
-  nameRo     String
-  nameRu     String
-  nameEn     String
-  basePrice  Int
-  includedKg Int    @default(5)
-  extraPerKg Int    @default(400)
-  sortOrder  Int    @default(0)
+  id          String @id @default(cuid())
+  code        String @unique
+  nameRo      String
+  nameRu      String
+  nameEn      String
+  basePrice   Int
+  /// Price for clients who reach the monthly volume. Zones with one are counted together; null: the zone does not count.
+  volumePrice Int?
+  includedKg  Int    @default(5)
+  extraPerKg  Int    @default(400)
+  sortOrder   Int    @default(0)
 
   localities   Locality[]
   clientPrices ClientZonePrice[]
@@ -170,8 +182,12 @@ model Shipment {
   codAmount     Int     @default(0)
   /// bani
   deliveryFee   Int     @default(0)
+  /// bani: the fee once the client reaches the monthly volume. Null when the zone has no volume price.
+  volumeFee     Int?
   feeOverridden Boolean @default(false)
   feeMode       FeeMode @default(INVOICE)
+  /// Basis points of the collected COD (100 = 1%).
+  codFeeBps     Int     @default(100)
 
   desiredDate  DateTime?      @db.Date
   notes        String?
@@ -245,16 +261,47 @@ model CodPayment {
 
 /// Cash a courier hands over to the office, confirmed by an office user.
 model CashHandover {
-  id           String       @id @default(cuid())
+  id           String         @id @default(cuid())
   courierId    String
-  courier      User         @relation("HandoverCourier", fields: [courierId], references: [id])
+  courier      User           @relation("HandoverCourier", fields: [courierId], references: [id])
   receivedById String
-  receivedBy   User         @relation("HandoverReceiver", fields: [receivedById], references: [id])
+  receivedBy   User           @relation("HandoverReceiver", fields: [receivedById], references: [id])
   /// bani
   amount       Int
   note         String?
-  createdAt    DateTime     @default(now())
+  createdAt    DateTime       @default(now())
   payments     CodPayment[]
+  payouts      ClientPayout[]
+}
+
+/// Money paid to a client from what was collected for them. Never edited or deleted: a mistake is cancelled by a second
+/// row with the opposite amounts (`reversalOf`).
+model ClientPayout {
+  id           String        @id @default(cuid())
+  clientId     String
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// bani
+  amount       Int
+  method       PayoutMethod  @default(CASH)
+  /// The courier who gave the client the cash. Null when the office paid.
+  courierId    String?
+  courier      User?         @relation("PayoutCourier", fields: [courierId], references: [id])
+  /// bani: the part taken from the cash the courier had collected. The rest came from the office.
+  fromCash     Int           @default(0)
+  note         String?
+  recordedById String?
+  recordedBy   User?         @relation("PayoutRecorder", fields: [recordedById], references: [id])
+  createdAt    DateTime      @default(now())
+  /// Set when the courier's remaining cash was handed in, which settles `fromCash`.
+  handoverId   String?
+  handover     CashHandover? @relation(fields: [handoverId], references: [id])
+  reversalOfId String?       @unique
+  reversalOf   ClientPayout? @relation("PayoutReversal", fields: [reversalOfId], references: [id], onDelete: Cascade)
+  reversal     ClientPayout? @relation("PayoutReversal")
+
+  @@index([clientId])
+  @@index([courierId])
+  @@index([handoverId])
 }
 
 model SheetSyncLog {

@@ -103,6 +103,9 @@
     "invalidTransition": "This status change is not allowed.",
     "reasonRequired": "Choose a reason.",
     "dateRequired": "Choose the new delivery date.",
+    "invalidDate": "Enter a valid delivery date.",
+    "invalidCourier": "Choose an active courier.",
+    "scheduleChanged": "The assignment changed. Reload the shipment and try again.",
     "codNotCollected": "Record the COD payment before marking as delivered.",
     "notFound": "Not found.",
     "invalidAmount": "Invalid amount.",
@@ -126,7 +129,12 @@
     "handedOver": "This cash was already handed in to the office: its amount and method can't change.",
     "deliveredNeedsCod": "The order is delivered, so its payments must cover the COD. Undo the delivery first, or lower the COD.",
     "nothingToUndo": "There is no step to undo.",
-    "undoReasonRequired": "Write why the step is undone."
+    "undoReasonRequired": "Write why the step is undone.",
+    "payoutTooBig": "The amount is more than we owe the client.",
+    "balanceChanged": "The client's balance changed. Check the amount and try again.",
+    "payoutCancelled": "This reimbursement was already cancelled.",
+    "cancelReasonRequired": "Write why it is cancelled.",
+    "invalidPercent": "Invalid percentage."
   },
   "sheetErrors": {
     "missing_recipientName": "Recipient name is missing",
@@ -213,6 +221,8 @@
     "calculated": "Calculated",
     "feeNeedsZone": "Choose a zone to calculate.",
     "desiredDate": "Delivery date",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
     "saveAndNew": "Save & add another",
     "finalStatus": "This shipment is closed.",
     "newDate": "New delivery date",
@@ -363,7 +373,12 @@
     "inactive": "Inactive",
     "count": "{count, plural, one {# client} other {# clients}}",
     "back": "All clients",
-    "billing": "Billing"
+    "billing": "Billing",
+    "account": "Account",
+    "owed": "Owed",
+    "codFee": "COD fee",
+    "codFeeHint": "Charged on delivered orders, not on returns. Applies to new orders.",
+    "newOrdersHint": "Applies to new orders."
   },
   "zones": {
     "title": "Zones & prices",
@@ -379,7 +394,9 @@
     "localityCount": "{count, plural, one {# locality} other {# localities}}",
     "addLocality": "Type a locality and press Enter",
     "removeLocality": "Remove {name}",
-    "localitiesChipsHint": "The zone is picked automatically from the locality. You can paste several at once."
+    "localitiesChipsHint": "The zone is picked automatically from the locality. You can paste several at once.",
+    "volumePrice": "Price from {count} orders",
+    "volumeHint": "Orders in zones with this price are counted together, per client and month. From {count}, all of them get the lower price. Leave empty if the zone doesn't count. Applies to new orders."
   },
   "users": {
     "title": "Users & couriers",
@@ -426,7 +443,6 @@
     "parcels": "Parcels",
     "collected": "Collected",
     "feesDeducted": "Fees deducted",
-    "toPay": "To pay client",
     "payments": "Payments",
     "time": "Time",
     "shipment": "Shipment",
@@ -442,7 +458,7 @@
     "statPaymentsHint": "{count, plural, one {# payment} other {# payments}}",
     "statHeldHint": "Not yet handed to the office",
     "statToPay": "To pay out to clients",
-    "statToPayHint": "Collected minus deducted fees",
+    "statToPayHint": "Current balance of all clients",
     "statOnRoad": "Still to collect",
     "statOnRoadHint": "{count, plural, one {# parcel in progress} other {# parcels in progress}}",
     "heldHint": "Count the cash, then confirm. The courier's balance goes back to zero.",
@@ -458,7 +474,10 @@
       "month": "This month"
     },
     "noPayments": "No payments in this period",
-    "noPaymentsHint": "Payments appear here as soon as a courier records one."
+    "noPaymentsHint": "Payments appear here as soon as a courier records one.",
+    "reimbursed": "Reimbursed",
+    "owedNow": "Owed now",
+    "heldReimbursed": "{amount} reimbursed to clients"
   },
   "labels": {
     "print": "Print {count} labels",
@@ -623,7 +642,26 @@
       "CASH_NO_RECEIPT": "No receipt",
       "CARD": "Card",
       "TRANSFER": "Transfer"
-    }
+    },
+    "payClient": "Reimburse a client",
+    "payTitle": "Reimburse a client",
+    "paySearch": "Find the client",
+    "payNoMatch": "No client found.",
+    "payOwed": "Owed to client",
+    "payAmount": "Amount you give (MDL)",
+    "payAll": "Full amount",
+    "payFromCash": "From your cash",
+    "payFromOffice": "Take from the office",
+    "payLeft": "Balance left",
+    "payConfirm": "Reimburse {amount}",
+    "payDone": "Reimbursement saved: {name}",
+    "payEmpty": "Nothing to reimburse",
+    "payEmptyHint": "Clients show up here when money has been collected for them.",
+    "payouts": "Reimbursed to clients (7 days)",
+    "payoutOffice": "{amount} from the office",
+    "leaveCash": "To leave with the client",
+    "leaveButton": "Leave the cash",
+    "leaveTag": "Leave {amount}"
   },
   "scan": {
     "title": "Scan parcels",
@@ -838,8 +876,8 @@
       "firstTryHint": "Delivered with no failed attempt",
       "avgTime": "Time to deliver",
       "avgTimeHint": "Average from order to delivery",
-      "fees": "Delivery fees",
-      "feesHint": "Fees of delivered parcels",
+      "fees": "Delivery and COD fees",
+      "feesHint": "Delivered and returned parcels",
       "cod": "COD collected"
     },
     "volume": "Shipments per day",
@@ -932,5 +970,52 @@
       "empty": "Nothing matches.",
       "close": "Close"
     }
+  },
+  "account": {
+    "title": "{name} account",
+    "terms": "Fees: {mode} · {percent}% of COD",
+    "month": "Month",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "owed": "Owed to client",
+    "owesUs": "Client owes us",
+    "now": "Right now",
+    "collected": "Collected",
+    "reimbursed": "Reimbursed",
+    "toInvoice": "To invoice",
+    "invoiceOrders": "{count, plural, one {# order} other {# orders}}, {month}",
+    "deducted": "Fees deducted",
+    "record": "Record a reimbursement",
+    "amount": "Amount (MDL)",
+    "method": "How it was paid",
+    "methods": {
+      "CASH": "Cash from the office",
+      "TRANSFER": "Bank transfer"
+    },
+    "note": "Comment (optional)",
+    "recordButton": "Record",
+    "nothingOwed": "Nothing is owed to this client right now.",
+    "date": "Date",
+    "entry": "Entry",
+    "deliveryFee": "Delivery",
+    "commission": "COD fee",
+    "balance": "Balance",
+    "empty": "Nothing in {month}",
+    "returned": "Returned",
+    "onInvoice": "On invoice",
+    "opening": "Balance at the start of the month",
+    "total": "Total {month}",
+    "reimbursement": "Reimbursement",
+    "fromOffice": "{amount} from the office",
+    "cancelled": "Cancelled",
+    "cancellation": "Reimbursement cancelled",
+    "cancel": "Cancel",
+    "cancelHelp": "The amount goes back to the client's balance.",
+    "cancelHelpCourier": "The amount goes back to the client's balance, and {amount} counts again as cash held by {name}.",
+    "cancelReason": "Reason",
+    "cancelButton": "Cancel reimbursement",
+    "volumeToGo": "{zones}: {count} of {from} orders for the lower price",
+    "volumeApplied": "{zones}: {count, plural, one {# order} other {# orders}}, lower price applied (−{amount})",
+    "volumeOwnPrice": "{zones}: {count, plural, one {# order} other {# orders}}, this client already pays less"
   }
 }

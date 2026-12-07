@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ShipmentStatus } from "@prisma/client";
-import { nextStop, orderStops, runMarks } from "./courierDay";
+import { cashToLeave, nextStop, orderStops, runMarks } from "./courierDay";
 
 const stop = (status: ShipmentStatus, locality: string | null = null, trackingNo = "CN-261117-0001") => ({ status, locality, trackingNo });
 
@@ -22,6 +22,15 @@ describe("courier day", () => {
     expect(nextStop([stop("NEW"), stop("FAILED_ATTEMPT"), stop("OUT_FOR_DELIVERY")])?.status).toBe("OUT_FOR_DELIVERY");
     expect(nextStop([stop("NEW"), stop("FAILED_ATTEMPT")])?.status).toBe("FAILED_ATTEMPT");
     expect(nextStop([])).toBeNull();
+  });
+  it("asks to leave cash only where a parcel is picked up from a client who is owed money", () => {
+    expect(cashToLeave("NEW", 324_000)).toBe(324_000);
+    expect(cashToLeave("CONFIRMED", 324_000)).toBe(324_000);
+    expect(cashToLeave("PICKED_UP", 324_000)).toBe(0);
+    expect(cashToLeave("OUT_FOR_DELIVERY", 324_000)).toBe(0);
+    expect(cashToLeave("NEW", 0)).toBe(0);
+    expect(cashToLeave("NEW", -5_000)).toBe(0);
+    expect(cashToLeave("NEW", undefined)).toBe(0);
   });
   it("draws the progress strip: delivered, retries, next, ahead", () => {
     const ordered = orderStops([stop("NEW"), stop("FAILED_ATTEMPT"), stop("OUT_FOR_DELIVERY")]);

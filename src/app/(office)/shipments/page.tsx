@@ -6,9 +6,11 @@ import { ActionForm } from "@/components/ActionForm";
 import { StatusBadge } from "@/components/StatusBadge";
 import { EmptyState, Input, LinkButton, PageHeader, Select, Table, Td, Th, Tracking, cx } from "@/components/ui";
 import { bulkAction } from "@/app/actions/shipments";
+import { chargedFees } from "@/lib/clientAccounts";
 import { STATUSES } from "@/lib/status";
 import { formatKg, formatMDL } from "@/lib/money";
-import { fmtDate } from "@/lib/dates";
+import { addDays, fmtDate, fmtDayShort, todayMD } from "@/lib/dates";
+import { dateInput } from "@/lib/form";
 import { shipmentWhere, statusWhere, TABS, type ShipmentFilters } from "@/lib/shipmentFilters";
 import { BulkBar, SelectAll } from "./BulkBar";
 import { FilterBar } from "./FilterBar";
@@ -24,6 +26,8 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
   const tc = await getTranslations("common");
   const tr = await getTranslations("reason");
   const locale = await getLocale();
+  const today = todayMD();
+  const tomorrow = addDays(today, 1);
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
   const w = shipmentWhere(sp);
   const current = sp.status || "ACTIVE";
@@ -42,6 +46,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
     db.client.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.user.findMany({ where: { role: "COURIER", active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
+  const fees = await chargedFees(rows);
   const clean = Object.fromEntries(Object.entries(sp).filter(([, v]) => typeof v === "string" && v)) as Record<string, string>;
   const qs = (over: Record<string, string>) => "?" + new URLSearchParams({ ...clean, ...over }).toString();
   const exportQs = new URLSearchParams(Object.entries(clean).filter(([k]) => k !== "page")).toString();
@@ -130,6 +135,8 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
           <tbody>
             {rows.map((s) => {
               const address = [s.recipientLocality, s.recipientAddress].filter(Boolean).join(", ");
+              const deliveryDate = dateInput(s.desiredDate);
+              const deliveryLabel = s.desiredDate && fmtDayShort(s.desiredDate, locale);
               return (
                 <RowLink key={s.id} href={`/shipments/${s.id}`} className="cursor-pointer transition-colors duration-100 hover:bg-slate-50 has-[input:checked]:bg-brand-50/70">
                   <Td className="pr-0"><input type="checkbox" name="ids" value={s.id} aria-label={s.trackingNo} /></Td>
@@ -147,8 +154,15 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
                   <Td className="hidden text-[13px] text-slate-600 2xl:table-cell">{s.zone?.nameRo ?? <span className="font-semibold text-red-600">{t("noZone")}</span>}</Td>
                   <Td className="hidden whitespace-nowrap text-right text-[13px] text-slate-600 2xl:table-cell">{s.weightGrams ? formatKg(s.weightGrams) : "—"}</Td>
                   <Td className={cx("whitespace-nowrap text-right", s.codAmount ? "font-semibold text-slate-900" : "text-slate-400")}>{s.codAmount ? formatMDL(s.codAmount) : "—"}</Td>
-                  <Td className="hidden whitespace-nowrap text-right text-slate-600 xl:table-cell">{formatMDL(s.deliveryFee)}</Td>
-                  <Td className={cx("text-[13px]", s.courier ? "text-slate-700" : "text-slate-400")}>{s.courier?.name ?? "—"}</Td>
+                  <Td className="hidden whitespace-nowrap text-right text-slate-600 xl:table-cell">{formatMDL(fees.get(s.id)!)}</Td>
+                  <Td className={cx("text-[13px]", s.courier ? "text-slate-700" : "text-slate-400")}>
+                    {s.courier?.name ?? "—"}
+                    {deliveryLabel && (
+                      <time dateTime={deliveryDate} title={deliveryLabel} className="mt-0.5 block whitespace-nowrap text-xs text-slate-500">
+                        {deliveryDate === today ? t("today") : deliveryDate === tomorrow ? t("tomorrow") : deliveryLabel}
+                      </time>
+                    )}
+                  </Td>
                   <Td><StatusBadge status={s.status} />{s.statusReason && <div className="mt-1 text-xs text-slate-500">{tr(s.statusReason)}</div>}</Td>
                 </RowLink>
               );

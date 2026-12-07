@@ -16,13 +16,16 @@ export async function saveZone(_: FormState, form: FormData): Promise<FormState>
   const nameRo = str(form, "nameRo");
   const basePrice = parseMDL(str(form, "basePrice"));
   const extraPerKg = parseMDL(str(form, "extraPerKg"));
+  const volumeRaw = str(form, "volumePrice");
+  const volumePrice = volumeRaw === null ? null : parseMDL(volumeRaw);
   if (!nameRo) return { error: "nameRequired" };
-  if (basePrice === null || extraPerKg === null) return { error: "invalidAmount" };
+  if (basePrice === null || extraPerKg === null || (volumeRaw !== null && volumePrice === null)) return { error: "invalidAmount" };
   const data = {
     nameRo,
     nameRu: str(form, "nameRu") ?? nameRo,
     nameEn: str(form, "nameEn") ?? nameRo,
     basePrice,
+    volumePrice,
     extraPerKg,
     includedKg: int(form, "includedKg", 5),
     sortOrder: int(form, "sortOrder", 0),

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-7 -108.43 258.1 116.86" width="640" height="289.8"><title>CNX</title><style>
+.c{animation:up .55s cubic-bezier(.2,.8,.2,1) both}
+.n{animation:up .55s .1s cubic-bezier(.2,.8,.2,1) both}
+.x{animation:up .55s .2s cubic-bezier(.2,.8,.2,1) both}
+.l{animation:shut-l .45s .82s cubic-bezier(.6,0,.2,1) both}
+.r{animation:shut-r .45s .82s cubic-bezier(.6,0,.2,1) both}
+.wine{transform-box:fill-box;transform-origin:50% 100%;animation:pour .7s 1.25s cubic-bezier(.3,.7,.3,1) both,drain .55s 2.15s ease-in both}
+@keyframes up{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes shut-l{from{transform:translateX(2.55px)}to{transform:none}}
+@keyframes shut-r{from{transform:translateX(-2.55px)}to{transform:none}}
+@keyframes pour{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes drain{from{opacity:1}to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.c,.n,.x,.l,.r,.wine{animation:none!important}.wine{display:none}}</style><path class="wine" fill="#9B3A7A" d="M200.61,-58.72l-17.22,-31.01h34.43z"/><g class="c"><path fill="#4B1446" d="M72.33,-33c-4.27,20.32 -16.41,33.36 -33.08,34.43l0,-15.6c7.37,-1.16 12.98,-8.07 15.78,-18.83zM34.75,1.43c-20.94,-1.35 -34.75,-21.58 -34.75,-51.43c0,-29.84 13.81,-50.08 34.75,-51.43l0,15.6c-10.74,1.69 -17.75,15.61 -17.75,35.83c0,20.22 7.01,34.13 17.75,35.83zM39.25,-101.43c16.67,1.07 28.81,14.11 33.08,34.43h-17.3c-2.8,-10.75 -8.41,-17.66 -15.78,-18.83z"/></g><g class="n"><path fill="#4B1446" d="M79.33,0v-100h17v100zM133.13,0v-100h17v100zM100.83,-98.59l27.8,55.59v41.59l-27.8,-55.59z"/></g><g class="x"><path class="l" fill="#4B1446" d="M161.22,-100h18.78l18.36,36.72v37.79l-21.39,25.5h-19.84l33.9,-40.4z"/><path class="r" fill="#4B1446" d="M240,-100h-18.78l-18.36,36.72v37.79l21.39,25.5h19.84l-33.9,-40.4z"/></g></svg>

@@ -16,10 +16,12 @@ export const FormPendingContext = createContext<{ pending: boolean; submitter: s
  */
 export function ActionForm({
   action,
+  onSuccess,
   children,
   className,
 }: {
   action: (state: FormState, form: FormData) => Promise<FormState>;
+  onSuccess?: () => void;
   children: ReactNode;
   className?: string;
 }) {
@@ -29,7 +31,10 @@ export function ActionForm({
   const tc = useTranslations("common");
   const alert = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (state.ok) toast.success(state.message ?? tc("saved"), { position: "bottom-right" });
+    if (state.ok) {
+      toast.success(state.message ?? tc("saved"), { position: "bottom-right" });
+      onSuccess?.();
+    }
     if (state.error) alert.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     // A new state object arrives after every submit, so this runs once per save.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -1,4 +1,6 @@
 const TZ = "Europe/Chisinau";
+const DAY_MS = 86_400_000;
+const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
 
 function tzOffsetMs(date: Date): number {
   const p = new Intl.DateTimeFormat("en-US", {
@@ -10,20 +12,47 @@ function tzOffsetMs(date: Date): number {
 
 /** Today as YYYY-MM-DD in Moldova time. */
 export function todayMD(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const parts = dayFormat.formatToParts(now);
+  const get = (type: "year" | "month" | "day") => parts.find((part) => part.type === type)!.value;
+  return `${get("year").padStart(4, "0")}-${get("month")}-${get("day")}`;
+}
+
+/** UTC midnight representation of a calendar date stored in a database DATE column. */
+export function calendarDate(day: string): Date {
+  return new Date(`${day}T00:00:00Z`);
+}
+
+export function addDays(day: string, count: number): string {
+  return new Date(calendarDate(day).getTime() + count * DAY_MS).toISOString().slice(0, 10);
 }
 
 /** [start, end) of a Moldova calendar day (YYYY-MM-DD) as UTC instants. */
 export function dayBounds(day: string): { start: Date; end: Date } {
-  const guess = new Date(`${day}T00:00:00Z`);
+  const guess = calendarDate(day);
   const start = new Date(guess.getTime() - tzOffsetMs(guess));
-  const next = new Date(guess.getTime() + 86400000);
+  const next = new Date(guess.getTime() + DAY_MS);
   const end = new Date(next.getTime() - tzOffsetMs(next));
   return { start, end };
 }
 
 export function isDay(v: unknown): v is string {
-  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v) || v.startsWith("0000")) return false;
+  const date = calendarDate(v);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === v;
+}
+
+export function isMonth(v: unknown): v is string {
+  return typeof v === "string" && /^\d{4}-\d{2}$/.test(v) && isDay(`${v}-01`);
+}
+
+export function shiftMonth(month: string, count: number): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1 + count, 1)).toISOString().slice(0, 7);
+}
+
+/** [start, end) of a Moldova calendar month (YYYY-MM) as UTC instants. */
+export function monthBounds(month: string): { start: Date; end: Date } {
+  return { start: dayBounds(`${month}-01`).start, end: dayBounds(`${shiftMonth(month, 1)}-01`).start };
 }
 
 const intlLocale = (l?: string) => (l === "en" ? "en-GB" : l === "ru" ? "ru-RU" : "ro-MD");
@@ -46,4 +75,9 @@ export function fmtDayLong(d: Date, locale?: string): string {
 /** A stored calendar date (UTC midnight), e.g. "17 nov." */
 export function fmtDayShort(d: Date, locale?: string): string {
   return d.toLocaleDateString(intlLocale(locale), { timeZone: "UTC", day: "numeric", month: "short" });
+}
+
+/** A calendar month (YYYY-MM), e.g. "decembrie 2026". */
+export function fmtMonth(month: string, locale?: string): string {
+  return calendarDate(`${month}-01`).toLocaleDateString(intlLocale(locale), { timeZone: "UTC", month: "long", year: "numeric" });
 }

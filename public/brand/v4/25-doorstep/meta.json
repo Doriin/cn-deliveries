@@ -1,0 +1,25 @@
+{
+  "slug": "25-doorstep",
+  "name": "Doorstep",
+  "idea": "The counter of the C is a small house with a pitched roof, and the C's opening is its open front door, with the floor running out as a doorstep.",
+  "why": "Every delivery ends at someone's door, so the first letter quietly says 'delivered home', and the C-house alone makes a warm app icon that still reads as a C.",
+  "risks": "A house inside a letter is common in real-estate logos, so the courier meaning has to come from the name and the applications; the roof thins the top of the C, so it should not be used much below 20 px.",
+  "bg": "#E8336F",
+  "colors": [
+    {
+      "hex": "#E8336F",
+      "name": "Doorstep Pink",
+      "use": "Wordmark on white (4.1:1), app icon field, background behind logo-white"
+    },
+    {
+      "hex": "#16141D",
+      "name": "Ink",
+      "use": "Text and small print next to the logo, 1-bit labels"
+    },
+    {
+      "hex": "#FFFFFF",
+      "name": "White",
+      "use": "Reversed logo and icon glyph on pink"
+    }
+  ]
+}

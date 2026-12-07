@@ -1,6 +1,6 @@
 import type { FeeMode, PaymentMethod, Prisma, ShipmentSource, ShipmentStatus, ShipmentType } from "@prisma/client";
 import { db } from "./db";
-import { calculateFee } from "./pricing";
+import { calculateFee, volumeFee } from "./pricing";
 import { validateTransition } from "./status";
 import { normalizeLocality } from "./text";
 import { nextTrackingNo } from "./tracking";
@@ -39,22 +39,19 @@ export async function resolveZoneId(locality: string | null | undefined, tx: Tx 
   return hit?.zoneId ?? null;
 }
 
-export async function feeFor(clientId: string, zoneId: string | null, weightGrams: number, tx: Tx = db): Promise<number> {
-  if (!zoneId) return 0;
-  const zone = await tx.zone.findUnique({ where: { id: zoneId }, include: { clientPrices: { where: { clientId } } } });
-  if (!zone) return 0;
-  return calculateFee({
-    basePrice: zone.clientPrices[0]?.price ?? zone.basePrice,
-    includedKg: zone.includedKg,
-    extraPerKg: zone.extraPerKg,
-    weightGrams,
-  });
+/** An order's delivery fee (`override`: typed by hand) and its fee at the monthly volume price. */
+export async function feesFor(clientId: string, zoneId: string | null, weightGrams: number, override: number | null = null, tx: Tx = db): Promise<{ deliveryFee: number; volumeFee: number | null }> {
+  const zone = zoneId ? await tx.zone.findUnique({ where: { id: zoneId }, include: { clientPrices: { where: { clientId } } } }) : null;
+  if (!zone) return { deliveryFee: override ?? 0, volumeFee: null };
+  const rule = { includedKg: zone.includedKg, extraPerKg: zone.extraPerKg, weightGrams };
+  const deliveryFee = override ?? calculateFee({ ...rule, basePrice: zone.clientPrices[0]?.price ?? zone.basePrice });
+  return { deliveryFee, volumeFee: volumeFee({ ...rule, basePrice: zone.basePrice, volumePrice: zone.volumePrice, deliveryFee, manual: override !== null }) };
 }
 
 async function buildData(input: ShipmentInput, tx: Tx) {
   const zoneId = input.zoneId || (await resolveZoneId(input.recipientLocality, tx));
   const overridden = input.feeOverride !== null && input.feeOverride !== undefined;
-  const deliveryFee = overridden ? input.feeOverride! : await feeFor(input.clientId, zoneId, input.weightGrams, tx);
+  const fees = await feesFor(input.clientId, zoneId, input.weightGrams, input.feeOverride ?? null, tx);
   const client = await tx.client.findUniqueOrThrow({ where: { id: input.clientId } });
   return {
     clientId: input.clientId,
@@ -71,13 +68,20 @@ async function buildData(input: ShipmentInput, tx: Tx) {
     type: input.type,
     contents: input.contents || null,
     codAmount: input.codAmount,
-    deliveryFee,
+    ...fees,
     feeOverridden: overridden,
     feeMode: input.feeMode ?? client.feeMode,
+    codFeeBps: client.codFeeBps,
     desiredDate: input.desiredDate ?? null,
     notes: input.notes || null,
     courierId: input.courierId || null,
   };
+}
+
+async function checkCourier(tx: Tx, courierId: string | null) {
+  if (!courierId) return;
+  const courier = await tx.user.findUnique({ where: { id: courierId, role: "COURIER", active: true }, select: { id: true } });
+  if (!courier) throw new ActionError("invalidCourier");
 }
 
 export async function createShipment(
@@ -86,6 +90,7 @@ export async function createShipment(
 ) {
   return db.$transaction(async (tx) => {
     const data = await buildData(input, tx);
+    await checkCourier(tx, data.courierId);
     const trackingNo = await nextTrackingNo(tx);
     return tx.shipment.create({
       data: {
@@ -105,12 +110,14 @@ export async function updateShipment(id: string, input: ShipmentInput, userId?: 
   return db.$transaction(async (tx) => {
     const current = await tx.shipment.findUniqueOrThrow({ where: { id }, include: { codPayments: { select: { amount: true } } } });
     const data = await buildData(input, tx);
+    if (data.courierId !== current.courierId) await checkCourier(tx, data.courierId);
     const err = checkDetailsChange({ status: current.status, codAmount: data.codAmount, paid: current.codPayments.reduce((a, p) => a + p.amount, 0) });
     if (err) throw new ActionError(err);
     const changed = diffDetails(current, data, DETAIL_FIELDS);
     const saved = await tx.shipment.update({
       where: { id },
-      data: { ...data, sheetNeedsSync: current.source === "SHEET" ? true : current.sheetNeedsSync },
+      // The order keeps the COD percentage it was created with, unless it moves to another client.
+      data: { ...data, codFeeBps: data.clientId === current.clientId ? current.codFeeBps : data.codFeeBps, sheetNeedsSync: current.source === "SHEET" ? true : current.sheetNeedsSync },
     });
     if (Object.keys(changed).length) {
       await tx.shipmentChange.create({ data: { shipmentId: id, kind: "DETAILS", data: await readableIds(changed, tx), userId: userId ?? null } });
@@ -209,7 +216,8 @@ async function recordCodTx(tx: Tx, p: CodInput): Promise<void> {
   });
 }
 
-async function run(fn: (tx: Tx) => Promise<void>): Promise<string | null> {
+/** Runs a transaction; an ActionError rolls it back and becomes the returned error key. */
+export async function run(fn: (tx: Tx) => Promise<void>): Promise<string | null> {
   try {
     await db.$transaction(fn);
     return null;
@@ -238,6 +246,20 @@ export function recordCodAndChangeStatus(cod: CodInput | null, c: StatusChange):
 
 export async function assignCourier(ids: string[], courierId: string | null) {
   await db.shipment.updateMany({ where: { id: { in: ids } }, data: { courierId } });
+}
+
+/** Saves the delivery date and courier together and records the changes in the order history. */
+export function scheduleShipment(id: string, data: { desiredDate: Date | null; courierId: string | null }, userId: string): Promise<string | null> {
+  return run(async (tx) => {
+    const current = await tx.shipment.findUnique({ where: { id }, select: { desiredDate: true, courierId: true } });
+    if (!current) throw new ActionError("notFound");
+    const changed = diffDetails(current, data, ["desiredDate", "courierId"]);
+    if (!Object.keys(changed).length) return;
+    if (data.courierId !== current.courierId) await checkCourier(tx, data.courierId);
+    const updated = await tx.shipment.updateMany({ where: { id, ...current }, data });
+    if (!updated.count) throw new ActionError("scheduleChanged");
+    await tx.shipmentChange.create({ data: { shipmentId: id, kind: "DETAILS", data: await readableIds(changed, tx), userId } });
+  });
 }
 
 /**

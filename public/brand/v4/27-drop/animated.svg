@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-108 -108 533.59 312" width="640" height="374.22"><title>CNX</title><style>
+.a{transform-box:view-box}
+.pin{transform-origin:0px 200px;animation:drop .9s cubic-bezier(.33,0,.2,1) both}
+.box{transform-origin:0px 0px;animation:box .7s .62s cubic-bezier(.2,.9,.25,1.05) both}
+.sh{transform-origin:0px 200px;animation:sh 1.2s .05s ease-out both}
+.wm{animation:wm .6s 1.05s cubic-bezier(.2,.8,.2,1) both}
+@keyframes drop{
+0%{transform:translateY(-170px);opacity:0;animation-timing-function:cubic-bezier(.55,0,1,.5)}
+10%{opacity:1}
+52%{transform:translateY(0) scale(1,1);animation-timing-function:cubic-bezier(.2,.6,.3,1)}
+64%{transform:translateY(0) scale(1.06,.93);animation-timing-function:cubic-bezier(.3,0,.3,1)}
+80%{transform:translateY(-10px) scale(.985,1.02);animation-timing-function:cubic-bezier(.5,0,.7,.4)}
+92%{transform:translateY(0) scale(1.01,.99)}
+100%{transform:none;opacity:1}}
+@keyframes box{
+0%{transform:translateX(150px);opacity:0}
+18%{opacity:1}
+70%{transform:translateX(-7px)}
+100%{transform:none;opacity:1}}
+@keyframes sh{0%{transform:scale(.2,1);opacity:0}40%{transform:scale(1.15,1);opacity:.28}70%{transform:scale(.9,1);opacity:.16}100%{transform:scale(.8,1);opacity:0}}
+@keyframes wm{from{transform:translateX(-26px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.pin,.box,.sh,.wm{animation:none!important}}</style>
+  <ellipse class="a sh" cx="0" cy="200" rx="30" ry="5" fill="#222228" opacity="0"/>
+  <g class="a pin">
+    <path fill="#D62828" d="M-100,0c0,-55.23 44.77,-100 100,-100c29.79,0 56.53,13.02 74.85,33.69l-28.57,16.49c-12.14,-11.28 -28.41,-18.18 -46.29,-18.18c-37.56,0 -68,30.44 -68,68c0,37.56 30.44,68 68,68c17.88,0 34.15,-6.9 46.29,-18.18l30.32,17.5l-73.14,126.68c-0.71,1.24 -2.04,2 -3.46,2c-1.43,0 -2.75,-0.76 -3.46,-2l-82.27,-142.5c-9.06,-15.04 -14.26,-32.66 -14.26,-51.5z"/>
+    <path fill="#FFFFFF" d="M76.6,67.32C57.05,88.72 29.25,100 0,100C-35.34,100 -67.53,81.72 -85.73,51.5L-77.65,65.5C-60.25,94.98 -32.25,111 0,111C26.72,111 50.6,100.7 69.09,80.32Z"/>
+  </g>
+  <g class="a box"><path fill="#222228" d="M-1.5,-58.13c0.93,-0.54 2.07,-0.54 3,0l45.6,26.32l-19.05,11l-47.1,-27.19zM15.05,-13.31l-15.05,8.69l-47.1,-27.19l15.05,-8.69zM-4,56.69l-45.6,-26.32c-0.93,-0.54 -1.5,-1.53 -1.5,-2.6v-52.65l47.1,27.19zM51.1,-24.88v52.65c0,1.07 -0.57,2.06 -1.5,2.6l-16.54,9.55v-54.38zM18.04,48.58l-14.04,8.11l0,-54.38l14.04,-8.11z"/></g>
+  <g class="a wm"><path fill="#222228" d="M122,93v-186h32.91l76.39,132.31v-132.31h31v186h-32.91l-76.39,-132.31v132.31zM277.3,-93h32.91l37.24,64.5l37.24,-64.5h32.91l-53.69,93l53.69,93h-32.91l-37.24,-64.5l-37.24,64.5h-32.91l53.69,-93z"/></g>
+</svg>

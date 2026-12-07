@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 136" role="img" aria-labelledby="title">
+  <title id="title">CNX Folded Carton</title>
+  <g id="symbol">
+    <path fill="#186ADC" d="M64 10l52 30.02-18.19 10.5L64 31 33 48.9v30.2L64 97l33.81-19.52L116 87.98 64 118 12 87.98V40.02Z"/>
+    <path fill="#124D9E" d="M12 40.02 33 48.9v30.2l-21 8.88Z"/>
+    <path fill="#1559BB" d="M12 87.98 33 79.1 64 97l33.81-19.52L116 87.98 64 118Z"/>
+    <path fill="#A0C9FC" d="M79 18.66 89 24.43 78.5 39.37 68.5 33.6Z"/>
+  </g>
+  <g id="wordmark" fill="#222228" transform="translate(129 14) scale(.926)">
+    <path d="M0 0h18l45 78V0h18v108H63L18 30v78H0Z
+      M94 0h20l24 39 24-39h20l-34 54 34 54h-20l-24-39-24 39H94l34-54Z"/>
+  </g>
+</svg>

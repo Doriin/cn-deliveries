@@ -5,9 +5,10 @@ import { redirect } from "next/navigation";
 import type { PaymentMethod, ShipmentStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireUser, COURIER_APP_ROLES, OFFICE_ROLES } from "@/lib/auth";
-import { date, str } from "@/lib/form";
+import { receiveCash } from "@/lib/cash";
+import { date, int, str } from "@/lib/form";
 import { parseMDL } from "@/lib/money";
-import { courierNextStatuses, validateProof, CASH_METHODS } from "@/lib/courier";
+import { courierNextStatuses, validateProof } from "@/lib/courier";
 import { FINAL_STATUSES } from "@/lib/status";
 import { recordCodAndChangeStatus } from "@/lib/shipments";
 import { saveDataUrl, saveImageFile } from "@/lib/uploads";
@@ -87,17 +88,8 @@ export async function claimShipment(form: FormData) {
 /** Office confirms it received all cash the courier is holding. */
 export async function confirmHandover(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser(OFFICE_ROLES);
-  const courierId = str(form, "courierId")!;
-  const expected = parseMDL(str(form, "expected") ?? "");
-  const payments = await db.codPayment.findMany({ where: { courierId, handoverId: null, method: { in: [...CASH_METHODS] } } });
-  const amount = payments.reduce((a, p) => a + p.amount, 0);
-  if (payments.length === 0) return { error: "nothingToHandOver" };
-  // Guards against confirming while the courier recorded a new payment after the page loaded.
-  if (expected !== null && expected !== amount) return { error: "handoverChanged" };
-  await db.$transaction(async (tx) => {
-    const h = await tx.cashHandover.create({ data: { courierId, receivedById: user.id, amount, note: str(form, "note") } });
-    await tx.codPayment.updateMany({ where: { id: { in: payments.map((p) => p.id) } }, data: { handoverId: h.id } });
-  });
+  const err = await receiveCash({ courierId: str(form, "courierId") ?? "", receivedById: user.id, expected: int(form, "expected", NaN), note: str(form, "note") });
+  if (err) return { error: err };
   revalidatePath("/cod");
   revalidatePath("/");
   return { ok: true };

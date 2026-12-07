@@ -2,7 +2,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { ClipboardList, PackageOpen } from "lucide-react";
 import { db } from "@/lib/db";
 import { FINAL_STATUSES } from "@/lib/status";
-import { dayBounds, fmtDate, isDay, todayMD } from "@/lib/dates";
+import { calendarDate, fmtDate, isDay, todayMD } from "@/lib/dates";
 import { formatMDL } from "@/lib/money";
 import { PrintButton } from "@/components/PrintButton";
 import { AutoForm } from "@/components/office/AutoForm";
@@ -25,7 +25,7 @@ export default async function ManifestPage({ searchParams }: { searchParams: Pro
         where: {
           courierId: courier.id,
           status: { notIn: FINAL_STATUSES },
-          OR: [{ desiredDate: null }, { desiredDate: { lt: dayBounds(day).end } }],
+          OR: [{ desiredDate: null }, { desiredDate: { lte: calendarDate(day) } }],
         },
         include: { client: { select: { name: true } } },
         orderBy: [{ recipientLocality: "asc" }, { recipientAddress: "asc" }],

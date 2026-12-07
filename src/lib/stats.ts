@@ -1,4 +1,5 @@
 import type { PaymentMethod, ShipmentStatus } from "@prisma/client";
+import { applyVolume, closedAt, orderFees } from "./accounts";
 
 /**
  * The numbers behind the homepage graphs. The loader (`loadStats` in stats.server.ts) fetches the rows of the
@@ -38,11 +39,19 @@ export const ratio = (n: number, d: number): number | null => (d > 0 ? n / d : n
 export type StatShipment = {
   createdAt: Date;
   deliveredAt: Date | null;
+  /** When it was delivered or returned: the day its fees count. */
+  closedAt: Date | null;
   status: ShipmentStatus;
   /** bani */
   deliveryFee: number;
+  /** bani, the fee if the client reaches the monthly volume */
+  volumeFee: number | null;
   /** bani */
   codAmount: number;
+  /** COD collected, bani */
+  codPaid: number;
+  /** percentage kept from the collected COD, in basis points */
+  codFeeBps: number;
   /** zone code, null when the address has no zone */
   zone: string | null;
   clientId: string;
@@ -109,10 +118,15 @@ function measure(w: Window, shipments: StatShipment[], payments: StatPayment[]) 
       const d = w.index.get(moment(s.deliveredAt).day);
       if (d !== undefined) {
         delivered[d]++;
-        fees[d] += s.deliveryFee;
         hours[d].push((s.deliveredAt.getTime() - s.createdAt.getTime()) / 3600000);
       }
     }
+  }
+  for (const s of applyVolume(shipments, (x) => x.clientId)) {
+    const charged = s.closedAt && orderFees(s);
+    if (!charged) continue;
+    const d = w.index.get(moment(s.closedAt!).day);
+    if (d !== undefined) fees[d] += charged.total;
   }
   for (const p of payments) {
     const d = w.index.get(moment(p.collectedAt).day);
@@ -235,14 +249,19 @@ export function hourly(deliveredAt: Date[], today: string, weeks = 4): { today: 
 /** Fetches the chosen period and the one before it, then counts them. */
 export async function loadStats(period: Period): Promise<Stats> {
   const { db } = await import("./db");
-  const { dayBounds, todayMD } = await import("./dates");
+  const { dayBounds, monthBounds, todayMD } = await import("./dates");
   const today = todayMD();
-  const from = dayBounds(lastDays(today, period * 2)[0]).start;
+  const firstDay = lastDays(today, period * 2)[0];
+  const from = dayBounds(firstDay).start;
+  // Whole months, because the volume price depends on all of a client's orders in the month.
+  const since = monthBounds(firstDay.slice(0, 7)).start;
   const [rows, payments, events] = await Promise.all([
     db.shipment.findMany({
-      where: { OR: [{ createdAt: { gte: from } }, { deliveredAt: { gte: from } }] },
+      where: { OR: [{ createdAt: { gte: from } }, { deliveredAt: { gte: since } }, { status: "RETURNED", events: { some: { toStatus: "RETURNED", undoneAt: null, createdAt: { gte: since } } } }] },
       select: {
-        createdAt: true, deliveredAt: true, status: true, deliveryFee: true, codAmount: true, clientId: true, courierId: true,
+        createdAt: true, deliveredAt: true, status: true, deliveryFee: true, volumeFee: true, codAmount: true, codFeeBps: true, clientId: true, courierId: true,
+        codPayments: { select: { amount: true } },
+        events: { where: { toStatus: "RETURNED", undoneAt: null }, select: { createdAt: true }, orderBy: { createdAt: "desc" } },
         client: { select: { name: true } },
         zone: { select: { code: true } },
         _count: { select: { events: { where: { toStatus: "FAILED_ATTEMPT", undoneAt: null } } } },
@@ -252,7 +271,9 @@ export async function loadStats(period: Period): Promise<Stats> {
     db.statusEvent.findMany({ where: { createdAt: { gte: from }, toStatus: { in: REASON_STATUSES }, undoneAt: null }, select: { toStatus: true, reason: true, createdAt: true, userId: true } }),
   ]);
   const shipments: StatShipment[] = rows.map((s) => ({
-    createdAt: s.createdAt, deliveredAt: s.deliveredAt, status: s.status, deliveryFee: s.deliveryFee, codAmount: s.codAmount,
+    createdAt: s.createdAt, deliveredAt: s.deliveredAt, status: s.status, deliveryFee: s.deliveryFee, volumeFee: s.volumeFee, codAmount: s.codAmount,
+    closedAt: closedAt({ status: s.status, deliveredAt: s.deliveredAt, returnedAt: s.events[0]?.createdAt }),
+    codPaid: s.codPayments.reduce((a, p) => a + p.amount, 0), codFeeBps: s.codFeeBps,
     zone: s.zone?.code ?? null, clientId: s.clientId, client: s.client.name, courierId: s.courierId, failed: s._count.events,
   }));
   return computeStats({ today, period, shipments, payments, events });

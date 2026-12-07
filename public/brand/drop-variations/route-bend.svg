@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 304 136" role="img" aria-labelledby="title">
+  <title id="title">CNX Route Bend</title>
+  <g id="symbol">
+    <path fill="#186ADC" d="M95 14H47C26 14 10 31 10 52v22c0 22 16 38 37 38h27V94H47c-10.49 0-19-8.51-19-19V51c0-10.49 8.51-19 19-19h38Z"/>
+    <path fill="#D62828" fill-rule="evenodd" d="M99 86c-8.28 0-15 6.72-15 15 0 8 7 16 14 23q1 1 2 0c7-7 14-15 14-23 0-8.28-6.72-15-15-15Z
+      M99 95a6 6 0 1 0 0 12 6 6 0 1 0 0-12Z"/>
+  </g>
+  <g id="wordmark" fill="#222228" transform="translate(129 14) scale(.9074)">
+    <path d="M0 0h18l45 78V0h18v108H63L18 30v78H0Z
+      M94 0h20l24 39 24-39h20l-34 54 34 54h-20l-24-39-24 39H94l34-54Z"/>
+  </g>
+</svg>

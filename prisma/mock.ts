@@ -217,7 +217,7 @@ type Pay = { amount: number; method: PaymentMethod; receiptNo: string | null; at
 
 async function main() {
   const { db } = await import("../src/lib/db");
-  const { feeFor, resolveZoneId } = await import("../src/lib/shipments");
+  const { feesFor, resolveZoneId } = await import("../src/lib/shipments");
   const { validateTransition } = await import("../src/lib/status");
   const { nextTrackingNo } = await import("../src/lib/tracking");
   const { dayBounds, todayMD } = await import("../src/lib/dates");
@@ -441,7 +441,7 @@ async function main() {
     const last = events[events.length - 1]!;
     const postponed = [...events].reverse().find((e) => e.to === "POSTPONED");
     const zone = await resolveZoneId(locality);
-    const deliveryFee = await feeFor(c.id, zone, grams);
+    const { deliveryFee, volumeFee } = await feesFor(c.id, zone, grams);
 
     await db.$transaction(async (tx) => {
       const trackingNo = await nextTrackingNo(tx, d.created);
@@ -461,6 +461,7 @@ async function main() {
           contents: pick(c.contents),
           codAmount,
           deliveryFee,
+          volumeFee,
           feeMode: c.feeMode,
           desiredDate: postponed?.newDate ?? (desiredDay ? dateOnly(desiredDay) : null),
           notes: chance(0.22) ? pick(NOTES) : null,

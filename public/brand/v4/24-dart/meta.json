@@ -1,0 +1,30 @@
+{
+  "slug": "24-dart",
+  "name": "Dart",
+  "idea": "The mouth of the teal C and a notch in the N's first stem line up into one hidden arrow that flies from the C into the N; the app icon shows the same arrow in white.",
+  "why": "It keeps the FedEx-style secret the owner liked, but the C now has a real bowl and mouth so it reads as a C first and an arrow second, and the notch runs parallel to the N's own diagonal so it looks drawn, not damaged.",
+  "risks": "The arrowhead still needs a notch in the N, and the arrow is shorter and quieter than in v3, so some people will only see it once told; Deep Teal on white is 3.4:1, so small type next to the logo should stay in Ink.",
+  "bg": "#0E1116",
+  "colors": [
+    {
+      "hex": "#009E89",
+      "name": "Deep Teal",
+      "use": "The C on white and light surfaces (3.4:1 on white), white vans, colour labels"
+    },
+    {
+      "hex": "#00C2A8",
+      "name": "Electric Teal",
+      "use": "Large fields behind Ink: app icon, packing tape, van side panels; the C on Ink"
+    },
+    {
+      "hex": "#0E1116",
+      "name": "Ink",
+      "use": "N and X, 1-bit labels, background behind logo-white"
+    },
+    {
+      "hex": "#FFFFFF",
+      "name": "White",
+      "use": "Reversed logo on Ink; the revealed arrow in the app icon"
+    }
+  ]
+}

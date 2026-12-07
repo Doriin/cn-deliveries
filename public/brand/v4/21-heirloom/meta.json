@@ -1,0 +1,30 @@
+{
+  "slug": "21-heirloom",
+  "name": "Heirloom",
+  "idea": "The favourite Moldovan carpet rhombus redrawn in embroidery blue and built from the name: each ram's-horn hook is a pair of curled C's, the zig-zag knot in each side arm is an N, every stitch is an X, and the dark parcel still sits at the heart.",
+  "why": "It keeps everything that made Heirloom loved while spelling CNX to anyone who looks twice, and the rebuilt files have about half the anchor points of 08, with a bold 16-cell icon that stays crisp at 16 and 32 px.",
+  "risks": "The full motif is still lacy, so below about 24 px it should give way to the bold icon, and once noticed the N knots read quite literally as letters.",
+  "bg": "#1E44A8",
+  "colors": [
+    {
+      "hex": "#1E44A8",
+      "name": "Ie cobalt",
+      "use": "Ornament thread, brand ground behind the reversed logo and the app icon"
+    },
+    {
+      "hex": "#141E46",
+      "name": "Night indigo",
+      "use": "Parcel at the heart and the stitched wordmark"
+    },
+    {
+      "hex": "#F4EEE3",
+      "name": "Linen",
+      "use": "Reversed artwork on cobalt, packaging and paper ground"
+    },
+    {
+      "hex": "#8FB0F0",
+      "name": "Albăstrea cornflower",
+      "use": "Parcel on the reversed logo and the icon, highlights in the animation"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "slug": "28-route",
+  "name": "Last Mile",
+  "idea": "The N of CNX is the route: its diagonal runs down to a point, and the right stem standing on that point is a taped isometric parcel whose bottom corner stretches into a pin tip, so the parcel is the pin and the pin finishes the letter.",
+  "why": "It hides the whole job inside one letter, the route ends exactly where the parcel lands, and the parcel-pin N makes an ownable stand-alone icon that no carrier uses.",
+  "risks": "At a glance the faceted stem can read as a crystal or a pencil tip, and violet needs a check against FedEx purple even though it is never paired with orange.",
+  "bg": "#7B4DFF",
+  "colors": [
+    {
+      "hex": "#7B4DFF",
+      "name": "Liliac violet",
+      "use": "Parcel front face, app-icon field, reversed-logo background"
+    },
+    {
+      "hex": "#C7B6FF",
+      "name": "Lid lilac",
+      "use": "Parcel lid (top face)"
+    },
+    {
+      "hex": "#5326D6",
+      "name": "Shade violet",
+      "use": "Parcel side face"
+    },
+    {
+      "hex": "#222228",
+      "name": "Charcoal",
+      "use": "Wordmark, parcel tape, 1-bit labels"
+    },
+    {
+      "hex": "#FFFFFF",
+      "name": "White",
+      "use": "Gaps between the parcel faces, reversed logo"
+    }
+  ]
+}

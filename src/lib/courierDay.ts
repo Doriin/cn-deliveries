@@ -1,7 +1,7 @@
 import type { ShipmentStatus } from "@prisma/client";
-import { dayBounds, todayMD } from "./dates";
+import { calendarDate, dayBounds, todayMD } from "./dates";
 import { codDue, FINAL_STATUSES } from "./status";
-import { CASH_METHODS, COURIER_ORDER, COURIER_SECTIONS, courierNextStatuses, courierPrimaryStatus, courierSection, type CourierSection } from "./courier";
+import { COURIER_ORDER, COURIER_SECTIONS, courierNextStatuses, courierPrimaryStatus, courierSection, type CourierSection } from "./courier";
 
 /**
  * The courier's day as the home screen shows it: one next stop, what comes after it, what is already delivered.
@@ -24,7 +24,10 @@ export type CourierStop = {
   phone: string | null;
   recipientName: string;
   recipientLocality: string | null;
+  clientId: string;
   client: string;
+  /** Cash owed to the client, to leave with them when their parcel is picked up, bani. */
+  toLeave: number;
   /** bani still to collect at delivery */
   codLeft: number;
   notes: string | null;
@@ -44,11 +47,11 @@ export type CourierDay = {
   /** Stops after the next one, in working order. */
   rest: CourierStop[];
   delivered: CourierDelivered[];
-  /** Delivered today plus everything still open. */
+  /** Delivered today plus open stops due today or earlier, including undated stops. */
   total: number;
   left: number;
   marks: RunMark[];
-  /** Cash collected and not yet handed to the office, bani. */
+  /** Cash collected, minus what was given to clients, not yet handed to the office, bani. */
   cashHeld: number;
   /** COD still to collect on the open deliveries, bani. */
   codToCollect: number;
@@ -70,6 +73,11 @@ export function nextStop<T extends { status: ShipmentStatus; locality: string | 
   return orderStops(stops)[0] ?? null;
 }
 
+/** What to leave with the client at this stop, bani: their balance, where a parcel is picked up from them. */
+export function cashToLeave(status: ShipmentStatus, balance: number | undefined): number {
+  return courierSection(status) === "pickup" ? Math.max(0, balance ?? 0) : 0;
+}
+
 /** Progress strip: what is delivered, failed attempts waiting for a retry, the next stop, then the stops ahead. */
 export function runMarks(delivered: number, ordered: { status: ShipmentStatus }[]): RunMark[] {
   const failed = ordered.slice(1).filter((s) => s.status === "FAILED_ATTEMPT").length;
@@ -84,10 +92,13 @@ export function runMarks(delivered: number, ordered: { status: ShipmentStatus }[
 
 export async function loadCourierDay(courierId: string): Promise<CourierDay> {
   const { db } = await import("./db");
-  const { start, end } = dayBounds(todayMD());
+  const { cashHeld } = await import("./cash");
+  const { loadAccounts } = await import("./clientAccounts");
+  const today = todayMD();
+  const { start, end } = dayBounds(today);
   const [rows, done, cash] = await Promise.all([
     db.shipment.findMany({
-      where: { courierId, status: { notIn: FINAL_STATUSES }, OR: [{ desiredDate: null }, { desiredDate: { lt: end } }] },
+      where: { courierId, status: { notIn: FINAL_STATUSES }, OR: [{ desiredDate: null }, { desiredDate: { lte: calendarDate(today) } }] },
       include: { client: { select: { name: true, address: true, phone: true } }, codPayments: { select: { amount: true } } },
     }),
     db.shipment.findMany({
@@ -95,8 +106,11 @@ export async function loadCourierDay(courierId: string): Promise<CourierDay> {
       orderBy: { deliveredAt: "desc" },
       select: { id: true, trackingNo: true, recipientAddress: true, recipientLocality: true, recipientName: true },
     }),
-    db.codPayment.aggregate({ where: { courierId, handoverId: null, method: { in: [...CASH_METHODS] } }, _sum: { amount: true } }),
+    cashHeld(courierId),
   ]);
+
+  const pickups = [...new Set(rows.filter((s) => courierSection(s.status) === "pickup").map((s) => s.clientId))];
+  const balances = new Map(pickups.length ? (await loadAccounts({ id: { in: pickups } })).map((a) => [a.client.id, a.balance]) : []);
 
   const stops = orderStops(
     rows.map((s): CourierStop => {
@@ -115,7 +129,9 @@ export async function loadCourierDay(courierId: string): Promise<CourierDay> {
         phone: atPickup ? s.senderPhone ?? s.client.phone : s.recipientPhone,
         recipientName: s.recipientName,
         recipientLocality: s.recipientLocality,
+        clientId: s.clientId,
         client: s.client.name,
+        toLeave: cashToLeave(s.status, balances.get(s.clientId)),
         codLeft: codDue(s.status, s.codAmount, s.codPayments.reduce((a, p) => a + p.amount, 0)),
         notes: s.notes,
         pieces: s.pieces,
@@ -133,7 +149,7 @@ export async function loadCourierDay(courierId: string): Promise<CourierDay> {
     total: stops.length + done.length,
     left: stops.length,
     marks: runMarks(done.length, stops),
-    cashHeld: cash._sum.amount ?? 0,
+    cashHeld: cash.get(courierId)?.amount ?? 0,
     codToCollect: stops.reduce((a, s) => a + s.codLeft, 0),
   };
 }

@@ -126,7 +126,10 @@ function Attention({ day, t, tr, ts, f }: { day: Day; t: T; tr: Tr; ts: Ts; f: F
           <li key={`c${p.id}`} data-tone="new">
             <PackagePlus size={16} aria-hidden />
             <div className="txt"><b>{t("toConfirm")}</b><span>{p.client} → {p.who}{p.city ? `, ${p.city}` : ""}</span></div>
-            <div className="acts"><ConfirmOrder parcel={p} variant="secondary" size="sm">{t("confirm")}</ConfirmOrder></div>
+            <div className="acts">
+              <ConfirmOrder parcel={p} variant="secondary" size="sm">{t("confirm")}</ConfirmOrder>
+              <LinkButton href={`/shipments/${p.id}`} variant="ghost" size="sm">{t("open")}</LinkButton>
+            </div>
           </li>
         );
       }

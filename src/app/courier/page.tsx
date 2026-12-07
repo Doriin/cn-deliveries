@@ -9,6 +9,7 @@ import { getDesign } from "@/lib/design.server";
 import { PROBLEM_STATUSES } from "@/lib/status";
 import { formatKg, formatMDL } from "@/lib/money";
 import { EmptyState, LinkButton, Tracking } from "@/components/ui";
+import { LeaveCash } from "@/components/courier/LeaveCash";
 import { CourierTop } from "./CourierTop";
 import { DoneToast } from "./DoneToast";
 import { HomeRefresh } from "./HomeRefresh";
@@ -83,6 +84,7 @@ export default async function CourierToday({ searchParams }: { searchParams: Pro
               {[next.address && next.name, next.phone].filter(Boolean).join(" · ")}
             </div>
           )}
+          {next.atPickup && <LeaveCash key={`cash-${next.id}`} client={{ id: next.clientId, name: next.client, balance: next.toLeave }} cash={cashHeld} />}
           <div className="cr-facts">
             {next.codLeft > 0 && !next.atPickup && (
               <div className="cr-fact cr-pay">
@@ -128,11 +130,12 @@ export default async function CourierToday({ searchParams }: { searchParams: Pro
                 const Icon = bad(s) ? TriangleAlert : ROW_ICON[s.section];
                 return (
                   <li key={s.id}>
-                    <Link href={`/courier/s/${s.id}`} className="cr-li cr-tap" data-bad={bad(s) || undefined}>
+                    <Link href={`/courier/s/${s.id}`} className="cr-li cr-tap" data-bad={bad(s) || undefined} data-leave={s.toLeave > 0 || undefined}>
                       <Icon aria-hidden />
                       <div>
                         <b>{rowTitle(s)}</b>
                         <span>{rowSub(s)}</span>
+                        {s.toLeave > 0 && <span className="cr-leave-tag">{t("leaveTag", { amount: formatMDL(s.toLeave) })}</span>}
                       </div>
                       <ChevronRight aria-hidden />
                     </Link>

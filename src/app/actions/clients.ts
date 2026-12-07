@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { FeeMode } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireUser, OFFICE_ROLES } from "@/lib/auth";
+import { parsePercent } from "@/lib/accounts";
 import { bool, str } from "@/lib/form";
 import { parseMDL } from "@/lib/money";
 import { DEFAULT_HEADERS, type SheetField } from "@/lib/sheetColumns";
@@ -38,6 +39,9 @@ export async function saveClient(_: FormState, form: FormData): Promise<FormStat
     prices.push({ zoneId: z.id, price });
   }
 
+  const codFeeBps = parsePercent(str(form, "codFee"));
+  if (codFeeBps === null) return { error: "invalidPercent" };
+
   const sheetId = parseSheetId(str(form, "sheetId"));
   const data = {
     name,
@@ -47,6 +51,7 @@ export async function saveClient(_: FormState, form: FormData): Promise<FormStat
     address: str(form, "address"),
     fiscalCode: str(form, "fiscalCode"),
     iban: str(form, "iban"),
+    codFeeBps,
     feeMode: (str(form, "feeMode") ?? "INVOICE") as FeeMode,
     notes: str(form, "notes"),
     active: bool(form, "active"),

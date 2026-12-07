@@ -103,9 +103,24 @@ The owner asked to be able to fix orders entered by mistake. Office only (admin,
 - [x] Details: "Editează comanda" works in every status; changed fields are logged. A delivered order cannot ask for more COD than was collected.
 - History: new `ShipmentChange` table (kinds DETAILS, PAYMENT_EDITED, PAYMENT_DELETED; ids stored as names), migration `20261121220839_corrections`.
 
+## Scheduling new orders (2026-11-24)
+
+- [x] Added Today and Tomorrow shortcuts to the existing delivery date on new, received and edited orders. Received orders save the date and courier together and record changes in history. Shipments shows the scheduled day beside the courier.
+- [x] The Today dashboard and courier route count work due through the current Chișinău day. The dated manifest shows upcoming assignments.
+- [x] Fixed navigation after consecutive order saves and verified it on the local production build. Browser checks covered received orders, assignment history, a custom date, an inactive courier and all three languages. A simulated Chișinău midnight confirmed the next day's route. All 68 tests, typecheck and the production build passed.
+
+## Client accounts (2026-12-08)
+- [x] Rules in `src/lib/accounts.ts` (tested), loading and recording in `src/lib/clientAccounts.ts`, courier cash in `src/lib/cash.ts`. New `ClientPayout` table and `codFeeBps` on clients and orders (migration `20261208000000_client_accounts`). Balances are calculated from orders and reimbursements, never stored.
+- [x] Courier: at a pickup from a client who is owed money, the stop shows the amount and "Lasă banii" (`LeaveCash`); rows of the route show it too. Also Numerar → "Rambursează un client" (`/courier/cash/pay`). Both use `PaySheet`. Cash in hand and handovers subtract what was given to clients.
+- [x] Office: `/clients/[id]/account` (balance, month statement, total to invoice, record or cancel a reimbursement), balance on the clients list and the COD page.
+- [x] Volume price from 151 orders a month: `Zone.volumePrice` (settings → zones), `Shipment.volumeFee` (stored with the order, so later price changes leave old months alone), `applyVolume()` in `accounts.ts` (migration `20261208010000_volume_price`). It is calculated in client accounts, the COD page and the homepage; `chargedFees()` gives it to the order page, the shipments list, the CSV export and Google Sheets.
+- A wrong reimbursement is cancelled with a reason, by a second row with opposite amounts; rows are never edited or deleted.
+- The homepage fee tile counts the same fees (`orderFees()`): delivered and returned parcels plus the COD percentage, on the day each order closed.
+
 ## Phase 3 — Clients & recipients
 - [x] Public tracking page (built early, see design pass)
-- [ ] Client portal, COD payouts & monthly statements, Telegram + Viber notifications, SMS later
+- [x] COD payouts & monthly statements (office side, see Client accounts)
+- [ ] Client portal, Telegram + Viber notifications, SMS later
 
 ## Phase 4 — Deploy
 - [ ] VPS, Docker Compose, Caddy HTTPS, backups
@@ -127,3 +142,9 @@ The owner asked to be able to fix orders entered by mistake. Office only (admin,
 - 2026-11-17: Phase 2 courier app built and verified. Decisions: delivery requires receiver name + photo or signature; couriers can't set CONFIRMED/CANCELLED; only cash (not card/transfer) is handed over, and the office confirms it; uploads stored on disk in UPLOAD_DIR, served only to logged-in staff via /api/files.
 - 2026-11-17: Design/usability pass (see section above). Fixed: signature pad could drop a stroke when pointer capture failed; label QR pointed at a page that didn't exist.
 - 2026-11-17: Redesign pass (see section above). Decisions: brand follows cn-deliveries.com blue with a new parcel mark; statuses keep distinct colours but one badge style; office toasts bottom-right, courier toasts top; sidebar becomes a drawer below 1280px so the shipments table always fits; added `sonner`, `vaul`, `@fontsource-variable/onest`, `@fontsource-variable/jetbrains-mono`.
+- 2026-11-24 — Installed the user-level `$swarm` skill for parallel subagent work and verified local discovery.
+- 2026-11-24 — Added a curved white underline beneath the C in the CNX Drop logo (`public/brand/v4/27-drop/`). Matched the standalone mark and animation, thickened the line for the app icon, and used a cutout in the all-white logo. Checked the app icon at 96, 48, 29 and 16 px.
+- 2026-11-24 — Drew red and blue Drop versions with the white underline and five new CNX logo concepts in `public/brand/drop-variations/`. Reviewed the five marks in one color and at sizes from 16 to 128 px.
+- 2026-11-24 — Applied red `#D62828` to the C-shaped pin and blue `#186ADC` to the parcel and NX in the Drop concept. Used a white app icon background to improve contrast at small sizes.
+- 2026-11-24 — Changed the Drop parcel and NX to charcoal `#222228` after comparing black and charcoal at logo and icon sizes.
+- 2026-11-25 — Refined the CNX Drop logo with a shorter pin, wider parcel seams, and redrawn NX lettering. Saved the full logo and standalone mark in `public/brand/drop-variations/` and reviewed the 16–96 px and one-color proofs.

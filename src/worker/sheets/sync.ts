@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { google, type sheets_v4 } from "googleapis";
 import type { Client } from "@prisma/client";
 import { db } from "@/lib/db";
+import { chargedFees } from "@/lib/clientAccounts";
 import { createShipment } from "@/lib/shipments";
 import { headersFor, OUTPUT_FIELDS, type SheetField } from "@/lib/sheetColumns";
 import ro from "../../../messages/ro.json";
@@ -107,7 +108,7 @@ export async function syncClient(client: Client): Promise<SyncResult> {
     await db.shipment.update({ where: { id: s.id }, data: { sheetNeedsSync: true } });
   }
 
-  // Write back status/fee for shipments that changed.
+  // Write back the status of shipments that changed.
   const pending = await db.shipment.findMany({ where: { clientId: client.id, source: "SHEET", sheetNeedsSync: true } });
   let updated = 0;
   const synced: string[] = [];
@@ -117,9 +118,19 @@ export async function syncClient(client: Client): Promise<SyncResult> {
     const status = STATUS_RO[s.status] + (s.statusReason ? ` (${REASON_RO[s.statusReason] ?? s.statusReason})` : "");
     put("status", loc.rowNumber, status, loc.row[idx.status!]);
     put("statusDate", loc.rowNumber, fmtDate(s.updatedAt), loc.row[idx.statusDate!]);
-    put("fee", loc.rowNumber, String(s.deliveryFee / 100), loc.row[idx.fee!]);
     synced.push(s.id);
     updated++;
+  }
+
+  // Fees are checked on every order, not only the changed ones: reaching the monthly volume lowers earlier orders too.
+  const orders = await db.shipment.findMany({
+    where: { clientId: client.id, source: "SHEET" },
+    select: { id: true, clientId: true, trackingNo: true, status: true, deliveryFee: true, volumeFee: true },
+  });
+  const fees = await chargedFees(orders);
+  for (const s of orders) {
+    const loc = rowByTracking.get(s.trackingNo);
+    if (loc) put("fee", loc.rowNumber, String(fees.get(s.id)! / 100), loc.row[idx.fee!]);
   }
 
   if (writes.length) {

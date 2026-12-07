@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 345 128" role="img" aria-labelledby="title">
+  <title id="title">CNX Crossing</title>
+  <g id="wordmark" fill="#222228">
+    <path d="M102.89 25.11a55 55 0 1 0 0 77.78L86.63 86.63a32 32 0 1 1 0-45.26Z
+      M118 11h20l43 75V11h21v106h-20l-43-75v75h-21Z"/>
+  </g>
+  <g id="symbol" fill="#D62828" transform="translate(211)">
+    <path fill-rule="evenodd" d="M6 10h36l22 29 22-29h36L82 64l40 54H86L64 89l-22 29H6l40-54Z
+      M64 46c-7.18 0-13 5.82-13 13 0 8 6 14 11.5 22q1.5 2 3 0C71 73 77 67 77 59c0-7.18-5.82-13-13-13Z"/>
+  </g>
+</svg>

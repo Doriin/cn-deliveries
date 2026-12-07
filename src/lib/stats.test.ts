@@ -6,7 +6,7 @@ import { change, computeStats, hourly, lastDays, moment, parsePeriod, type StatE
 const at = (day: string, hour: number) => new Date(dayBounds(day).start.getTime() + hour * 3600000);
 
 const ship = (s: Partial<StatShipment> & Pick<StatShipment, "createdAt" | "status">): StatShipment => ({
-  deliveredAt: null, deliveryFee: 0, codAmount: 0, zone: null, clientId: "c1", client: "Shop", courierId: null, failed: 0, ...s,
+  deliveredAt: null, closedAt: s.deliveredAt ?? null, deliveryFee: 0, volumeFee: null, codAmount: 0, codPaid: 0, codFeeBps: 100, zone: null, clientId: "c1", client: "Shop", courierId: null, failed: 0, ...s,
 });
 
 describe("periods", () => {
@@ -84,8 +84,7 @@ describe("computeStats", () => {
     expect(s.kpis.avgHours.value).toBeCloseTo(26);
     expect(s.kpis.avgHours.prev).toBeCloseTo(24);
   });
-  it("sums fees of delivered parcels and COD by the day it was collected", () => {
-    expect(s.kpis.fees).toMatchObject({ value: 13000, prev: 6000 });
+  it("sums COD by the day it was collected", () => {
     expect(s.kpis.cod).toMatchObject({ value: 50000, prev: 30000 });
     expect(s.codByMethod.CASH_RECEIPT.at(-1)).toBe(50000);
     expect(s.codByMethod.CARD.every((v) => v === 0)).toBe(true);
@@ -115,6 +114,38 @@ describe("computeStats", () => {
     expect(s.heat[5][11]).toBe(1);
     expect(s.heat[5][15]).toBe(1);
     expect(s.heat.flat().reduce((a, b) => a + b, 0)).toBe(2);
+  });
+});
+
+describe("fees", () => {
+  const fees = (shipments: StatShipment[]) => computeStats({ today: "2026-11-21", period: 7, shipments, payments: [], events: [] }).kpis.fees;
+  const created = at("2026-11-20", 10);
+
+  it("adds the delivery fee and the percentage of the COD on the day of delivery", () => {
+    const k = fees([ship({ createdAt: created, deliveredAt: at("2026-11-21", 11), status: "DELIVERED", deliveryFee: 6000, codPaid: 50000 })]);
+    expect(k).toMatchObject({ value: 6500, series: [0, 0, 0, 0, 0, 0, 6500] });
+  });
+  it("charges a returned parcel the delivery fee only, on the day it came back", () => {
+    const k = fees([ship({ createdAt: created, closedAt: at("2026-11-20", 18), status: "RETURNED", deliveryFee: 9000, codPaid: 50000 })]);
+    expect(k).toMatchObject({ value: 9000, series: [0, 0, 0, 0, 0, 9000, 0] });
+  });
+  it("counts a parcel ordered before the period and returned in it", () => {
+    expect(fees([ship({ createdAt: at("2026-10-01", 9), closedAt: at("2026-11-19", 9), status: "RETURNED", deliveryFee: 9000 })]).value).toBe(9000);
+  });
+  it("leaves out open and cancelled parcels", () => {
+    for (const status of ["OUT_FOR_DELIVERY", "REFUSED", "RETURNING", "CANCELLED"] as const) expect(fees([ship({ createdAt: created, closedAt: created, status, deliveryFee: 6000, codPaid: 50000 })]).value).toBe(0);
+  });
+  it("uses the volume price for a client with 151 orders in the month, counting those before the period", () => {
+    const parcels = (n: number, day: string, clientId: string) => Array.from({ length: n }, () => ship({ createdAt: at(day, 8), deliveredAt: at(day, 9), status: "DELIVERED", deliveryFee: 6000, volumeFee: 5500, clientId }));
+    expect(fees([...parcels(150, "2026-11-01", "c1"), ...parcels(1, "2026-11-20", "c1")]).value).toBe(5500);
+    expect(fees([...parcels(150, "2026-11-01", "c1"), ...parcels(1, "2026-11-20", "c2")]).value).toBe(6000);
+  });
+  it("compares with the period before", () => {
+    const k = fees([
+      ship({ createdAt: at("2026-11-10", 9), deliveredAt: at("2026-11-11", 9), status: "DELIVERED", deliveryFee: 6000, codPaid: 10000 }),
+      ship({ createdAt: at("2026-11-10", 9), closedAt: at("2026-11-12", 9), status: "RETURNED", deliveryFee: 7000 }),
+    ]);
+    expect(k).toMatchObject({ value: 0, prev: 13100 });
   });
 });
 

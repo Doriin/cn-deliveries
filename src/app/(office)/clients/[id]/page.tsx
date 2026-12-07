@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { ArrowLeft, Package, PackagePlus } from "lucide-react";
+import { ArrowLeft, Package, PackagePlus, Wallet } from "lucide-react";
 import { db } from "@/lib/db";
 import { Badge, LinkButton, PageHeader } from "@/components/ui";
 import { ClientForm } from "../ClientForm";
@@ -22,6 +22,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         subtitle={[client.contactName, client.phone].filter(Boolean).join(", ") || undefined}
         actions={
           <>
+            <LinkButton variant="secondary" href={`/clients/${client.id}/account`}><Wallet className="h-4 w-4" aria-hidden />{t("account")}</LinkButton>
             <LinkButton variant="secondary" href={`/shipments?client=${client.id}`}><Package className="h-4 w-4" aria-hidden />{t("viewShipments")}</LinkButton>
             <LinkButton href={`/shipments/new?client=${client.id}`}><PackagePlus className="h-4 w-4" aria-hidden />{t("newShipment")}</LinkButton>
           </>

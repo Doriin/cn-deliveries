@@ -1,12 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import type { FeeMode, PaymentMethod, ShipmentStatus, ShipmentType } from "@prisma/client";
 import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import { date, int, str } from "@/lib/form";
 import { parseKg, parseMDL } from "@/lib/money";
-import { ActionError, assignCourier, changeStatus, createShipment, fixPayment, recordCod, undoLastStatus, updateShipment, type ShipmentInput } from "@/lib/shipments";
+import { ActionError, assignCourier, changeStatus, createShipment, fixPayment, recordCod, scheduleShipment, undoLastStatus, updateShipment, type ShipmentInput } from "@/lib/shipments";
 import { STATUSES } from "@/lib/status";
 import { normalizePhone } from "@/lib/text";
 import type { FormState } from "@/components/ActionForm";
@@ -24,6 +23,8 @@ function parseShipment(form: FormData): ShipmentInput | string {
   const feeRaw = str(form, "feeOverride");
   const feeOverride = feeRaw === null ? null : parseMDL(feeRaw);
   if (feeRaw !== null && feeOverride === null) return "invalidAmount";
+  const desiredDate = date(form, "desiredDate");
+  if (!desiredDate && str(form, "desiredDate")) return "invalidDate";
   return {
     clientId,
     senderName: str(form, "senderName"),
@@ -41,13 +42,13 @@ function parseShipment(form: FormData): ShipmentInput | string {
     codAmount,
     feeOverride,
     feeMode: str(form, "feeMode") as FeeMode | null,
-    desiredDate: date(form, "desiredDate"),
+    desiredDate,
     notes: str(form, "notes"),
     courierId: str(form, "courierId"),
   };
 }
 
-export async function saveShipment(_: FormState, form: FormData): Promise<FormState> {
+export async function saveShipment(_: FormState, form: FormData): Promise<FormState & { nextPath?: string }> {
   const user = await requireUser(OFFICE_ROLES);
   const input = parseShipment(form);
   if (typeof input === "string") return { error: input };
@@ -59,9 +60,11 @@ export async function saveShipment(_: FormState, form: FormData): Promise<FormSt
     if (e instanceof ActionError) return { error: e.code };
     throw e;
   }
-  revalidatePath("/shipments");
-  if (str(form, "next") === "new") redirect(`/shipments/new?client=${input.clientId}&created=${s.trackingNo}`);
-  redirect(`/shipments/${s.id}`);
+  if (str(form, "next") === "new") {
+    const query = new URLSearchParams({ client: input.clientId, created: s.trackingNo });
+    return { nextPath: `/shipments/new?${query}` };
+  }
+  return { nextPath: `/shipments/${s.id}` };
 }
 
 export async function changeStatusAction(_: FormState, form: FormData): Promise<FormState> {
@@ -94,9 +97,17 @@ export async function recordCodAction(_: FormState, form: FormData): Promise<For
 }
 
 export async function assignCourierAction(_: FormState, form: FormData): Promise<FormState> {
-  await requireUser(OFFICE_ROLES);
-  const id = str(form, "id")!;
-  await assignCourier([id], str(form, "courierId"));
+  const user = await requireUser(OFFICE_ROLES);
+  const id = str(form, "id");
+  if (!id) return { error: "notFound" };
+  const courierId = str(form, "courierId");
+  if (form.has("desiredDate")) {
+    const desiredDate = date(form, "desiredDate");
+    if (!desiredDate && str(form, "desiredDate")) return { error: "invalidDate" };
+    const error = await scheduleShipment(id, { courierId, desiredDate }, user.id);
+    return error ? { error } : { ok: true };
+  }
+  await assignCourier([id], courierId);
   revalidatePath(`/shipments/${id}`);
   revalidatePath("/");
   return { ok: true };

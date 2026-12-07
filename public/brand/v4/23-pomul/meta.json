@@ -1,0 +1,30 @@
+{
+  "slug": "23-pomul",
+  "name": "Sapling",
+  "idea": "A tree of life growing out of the parcel, like the embroidered flower pots (glastră) on Moldovan towels: its branches curl into C's, the pot carries a band of N's, its bud is a single big cross-stitch X, and every stitch is an X.",
+  "why": "It turns a delivery into something that grows, uses one of the most familiar Moldovan embroidery motifs, and its tall silhouette is clearly different from the medallion and the rug.",
+  "risks": "The thin branches make it the weakest of the three below 32 px, and a central stem with curling side branches can recall a fleur-de-lis or a candelabrum, so it needs a quick cultural check.",
+  "bg": "#1E44A8",
+  "colors": [
+    {
+      "hex": "#1E44A8",
+      "name": "Ie cobalt",
+      "use": "Tree, app icon ground, brand ground behind the reversed logo"
+    },
+    {
+      "hex": "#141E46",
+      "name": "Night indigo",
+      "use": "Parcel pot and wordmark"
+    },
+    {
+      "hex": "#8FB0F0",
+      "name": "Albăstrea cornflower",
+      "use": "Band of N's on the pot, the pot on the reversed logo and the icon"
+    },
+    {
+      "hex": "#F4EEE3",
+      "name": "Linen",
+      "use": "Reversed artwork on cobalt, the N band on the icon, paper ground"
+    }
+  ]
+}

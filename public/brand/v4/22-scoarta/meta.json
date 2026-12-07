@@ -1,0 +1,30 @@
+{
+  "slug": "22-scoarta",
+  "name": "Loom",
+  "idea": "A small Moldovan wall rug (scoarță) woven in two blues, where the zig-zag borders are rows of N's, the hooks holding the parcel window are a C and its mirror, small X stars sit at each end, and every stitch of the ground is an X.",
+  "why": "Moldovan carpet weaving is UNESCO-listed and instantly local, the solid rug with its open parcel window is the boldest of the three at 16 px, and its woven bands give a ready-made pattern for tape, vans and jackets.",
+  "risks": "The N borders read as letters fairly quickly, the filled ground makes these the heaviest files of the three, and on its own the rug can look like a picture of a product rather than a mark.",
+  "bg": "#1E44A8",
+  "colors": [
+    {
+      "hex": "#1E44A8",
+      "name": "Ie cobalt",
+      "use": "Rug ground and fringe, app icon, brand ground behind the reversed logo"
+    },
+    {
+      "hex": "#8FB0F0",
+      "name": "Albăstrea cornflower",
+      "use": "Woven N borders, C hooks and X stars"
+    },
+    {
+      "hex": "#141E46",
+      "name": "Night indigo",
+      "use": "Wordmark"
+    },
+    {
+      "hex": "#F4EEE3",
+      "name": "Linen",
+      "use": "Parcel window, reversed rug and wordmark on cobalt, paper ground"
+    }
+  ]
+}

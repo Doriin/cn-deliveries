@@ -4,11 +4,15 @@ import { Navigation, Phone } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser, COURIER_APP_ROLES } from "@/lib/auth";
 import { claimShipment } from "@/app/actions/courier";
+import { cashHeld } from "@/lib/cash";
+import { loadAccounts } from "@/lib/clientAccounts";
+import { cashToLeave } from "@/lib/courierDay";
 import { courierNextStatuses, courierPrimaryStatus, courierSection, mapsUrl } from "@/lib/courier";
 import { codDue, FINAL_STATUSES, STATUS_TONE } from "@/lib/status";
 import { formatKg, formatMDL } from "@/lib/money";
 import { fmtDate, fmtDateTime } from "@/lib/dates";
 import { StatusBadge } from "@/components/StatusBadge";
+import { LeaveCash } from "@/components/courier/LeaveCash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Tracking, btnClass, cx } from "@/components/ui";
 import { CourierTop } from "../../CourierTop";
@@ -50,6 +54,7 @@ export default async function CourierParcel({ params }: { params: Promise<{ id: 
   const atPickup = courierSection(s.status) === "pickup";
   const next = courierNextStatuses(s.status);
   const due = codLeft > 0 && !closed;
+  const [accounts, held] = mine && atPickup ? await Promise.all([loadAccounts({ id: s.clientId }), cashHeld(user.id)]) : [[], null];
 
   return (
     <div className="cr-page">
@@ -63,6 +68,7 @@ export default async function CourierParcel({ params }: { params: Promise<{ id: 
         {atPickup && (
           <>
             <Place label={t("pickup")} address={pickupAddress} name={s.senderName ?? s.client.name} phone={s.senderPhone ?? s.client.phone} callLabel={t("call")} mapLabel={t("map")} />
+            {mine && <LeaveCash client={{ id: s.clientId, name: s.client.name, balance: cashToLeave(s.status, accounts[0]?.balance) }} cash={held?.get(user.id)?.amount ?? 0} />}
             <hr className="cr-rule" />
           </>
         )}

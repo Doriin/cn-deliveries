@@ -7,6 +7,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Card, Field, Input, PageHeader } from "@/components/ui";
 import { saveZone } from "@/app/actions/settings";
 import { baniToInput, formatMDL } from "@/lib/money";
+import { VOLUME_ORDERS } from "@/lib/pricing";
 import { zoneName } from "@/lib/zones";
 import type { Locality, Zone } from "@prisma/client";
 import { LocalityChips } from "./LocalityChips";
@@ -26,9 +27,12 @@ async function ZoneForm({ zone }: { zone?: Zone & { localities: Locality[] } }) 
   return (
     <ActionForm action={saveZone} className="grid gap-5">
       {zone && <input type="hidden" name="id" value={zone.id} />}
-      <div className="grid gap-x-4 gap-y-5 md:grid-cols-3">
+      <div className="grid gap-x-4 gap-y-5 md:grid-cols-2 lg:grid-cols-4">
         <Field label={t("basePrice")}>
           <Unit unit="MDL"><Input name="basePrice" inputMode="decimal" required className="w-full pr-14 tabular-nums" defaultValue={zone ? baniToInput(zone.basePrice) : ""} /></Unit>
+        </Field>
+        <Field label={t("volumePrice", { count: VOLUME_ORDERS })}>
+          <Unit unit="MDL"><Input name="volumePrice" inputMode="decimal" className="w-full pr-14 tabular-nums" defaultValue={zone && zone.volumePrice !== null ? baniToInput(zone.volumePrice) : ""} /></Unit>
         </Field>
         <Field label={t("includedKg")}>
           <Unit unit="kg"><Input name="includedKg" type="number" min={0} required className="w-full pr-10 tabular-nums" defaultValue={zone?.includedKg ?? 5} /></Unit>
@@ -36,6 +40,9 @@ async function ZoneForm({ zone }: { zone?: Zone & { localities: Locality[] } }) 
         <Field label={t("extraPerKg")}>
           <Unit unit="MDL"><Input name="extraPerKg" inputMode="decimal" required className="w-full pr-14 tabular-nums" defaultValue={zone ? baniToInput(zone.extraPerKg) : "4"} /></Unit>
         </Field>
+      </div>
+      <p className="-mt-2 text-xs text-slate-500">{t("volumeHint", { count: VOLUME_ORDERS })}</p>
+      <div className="grid gap-x-4 gap-y-5 md:grid-cols-3">
         <Field label={`${t("name")} (RO) *`}><Input name="nameRo" required autoComplete="off" defaultValue={zone?.nameRo} /></Field>
         <Field label={`${t("name")} (RU)`}><Input name="nameRu" autoComplete="off" defaultValue={zone?.nameRu} /></Field>
         <Field label={`${t("name")} (EN)`}><Input name="nameEn" autoComplete="off" defaultValue={zone?.nameEn} /></Field>

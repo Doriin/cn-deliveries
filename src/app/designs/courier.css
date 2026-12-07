@@ -85,6 +85,13 @@
   .cr-pay { align-items: center; margin: 0 calc(var(--cr-pad) * -1); padding: 10px var(--cr-pad); background: var(--d-pay-wash); border-bottom-color: color-mix(in srgb, var(--d-now) 50%, transparent); }
   .cr-pay > span { color: var(--d-pay-ink); font-weight: 500; }
   .cr-pay > b { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* Cash to leave with the client at a pickup. */
+  .cr-leave { --cr-leave: #b85c00; margin-top: 12px; padding: 12px 14px; border-radius: min(var(--d-r-box), 12px); background: var(--d-pay-wash); }
+  .cr-leave-sum { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .cr-leave-sum > span { color: var(--d-pay-ink); font-weight: 500; }
+  .cr-leave-sum > b { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cr-leave .cr-leave-btn { height: 48px; background: var(--cr-leave); border-color: var(--cr-leave); color: #fff; }
+  [data-design="dispecerat"] .cr-leave { margin-inline: calc(var(--cr-pad) * -1); padding: 12px var(--cr-pad); border-radius: 0; }
   .cr-place-label { margin-bottom: 4px; font-size: 0.8125rem; font-weight: 600; color: var(--d-ink-3); }
   .cr-place .cr-quick { margin-top: 14px; }
   .cr-rule { margin: 16px 0; border: 0; border-top: 1px solid var(--d-line); }
@@ -117,6 +124,8 @@
   .cr-li > svg:first-child { width: 18px; height: 18px; color: var(--d-ink-3); }
   .cr-li > svg:last-child { width: 16px; height: 16px; color: var(--d-ink-4); transition: transform 160ms ease; }
   .cr-li > em { flex: none; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cr-li > div > .cr-leave-tag { width: fit-content; max-width: 100%; margin: 3px 0 1px; padding: 1px 7px; border-radius: 5px; background: var(--d-pay-wash); color: var(--d-pay-ink); font-weight: 600; }
+  .cr-li[data-leave] > svg:first-child { color: var(--d-pay-ink); }
   .cr-li[data-bad] > div > b, .cr-li[data-bad] > svg:first-child { color: var(--d-stop); }
   .cr-li[data-done] > svg:first-child { color: var(--d-ok); }
   .cr-li[data-done] > div > b { color: var(--d-ink-2); font-weight: 400; }

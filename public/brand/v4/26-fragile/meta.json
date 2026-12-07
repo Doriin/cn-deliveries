@@ -1,0 +1,30 @@
+{
+  "slug": "26-fragile",
+  "name": "Fragile",
+  "idea": "In a crate-stencil CNX, the gap that splits the X and the space between its arms form a stemmed wine glass, the 'handle with care' mark printed on parcels.",
+  "why": "It promises careful handling with the most familiar parcel symbol and raises a glass to Moldovan wine, and the app icon zooms into the X until the glass fills the frame.",
+  "risks": "Stencil letters can feel military, the low crossing makes the X slightly unusual, the stencil gaps need the logo at least about 25 mm wide on a 203-dpi label, and a glass icon may suggest a wine shop before the name is read.",
+  "bg": "#4B1446",
+  "colors": [
+    {
+      "hex": "#4B1446",
+      "name": "Cellar Plum",
+      "use": "Wordmark on white and light surfaces, app icon field, background behind logo-white"
+    },
+    {
+      "hex": "#F4ECE0",
+      "name": "Linen",
+      "use": "Letters on the app icon and seal, paper, packaging and tape"
+    },
+    {
+      "hex": "#9B3A7A",
+      "name": "Wine",
+      "use": "The pour in the animation and small accents only"
+    },
+    {
+      "hex": "#FFFFFF",
+      "name": "White",
+      "use": "Reversed logo on plum"
+    }
+  ]
+}

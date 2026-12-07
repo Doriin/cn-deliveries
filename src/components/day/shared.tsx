@@ -3,7 +3,6 @@ import { ActionForm } from "@/components/ActionForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { assignCourierAction, changeStatusAction } from "@/app/actions/shipments";
 import { confirmHandover } from "@/app/actions/courier";
-import { baniToInput } from "@/lib/money";
 import type { DayCourier, DayParcel } from "@/lib/day";
 import { AssignSelect } from "./AssignSelect";
 
@@ -16,7 +15,7 @@ export function ReceiveCash({ courier, children, ...btn }: { courier: Pick<DayCo
   return (
     <ActionForm action={confirmHandover} className="contents">
       <input type="hidden" name="courierId" value={courier.id} />
-      <input type="hidden" name="expected" value={baniToInput(courier.cash)} />
+      <input type="hidden" name="expected" value={courier.cash} />
       <SubmitButton {...btn}>{children}</SubmitButton>
     </ActionForm>
   );

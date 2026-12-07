@@ -1,0 +1,35 @@
+{
+  "slug": "31-overhead",
+  "name": "Overhead",
+  "idea": "Look up at a stork in spring and its spread wings and long body make an X, so the X of CNX is a white stork seen from below, carrying a taped parcel at its heart.",
+  "why": "Everyone in Moldova has watched storks pass overhead, so once you spot the bird in the X you never unsee it, and the black-edged wings, red beak and red legs make it a white stork rather than a plane.",
+  "risks": "The X only reads as a letter while the bird keeps its square proportions, it becomes a plain pixel X below 24 px, and the cross-shaped bird must never sit white on a black or blue tile, where it could echo the X (Twitter) logo.",
+  "bg": "#56622F",
+  "colors": [
+    {
+      "hex": "#56622F",
+      "name": "Field olive",
+      "use": "C, N and the stork on light grounds; brand ground behind the reversed logo and the app icon"
+    },
+    {
+      "hex": "#343C1B",
+      "name": "Dark olive",
+      "use": "The stork's flight feathers on light grounds"
+    },
+    {
+      "hex": "#16181B",
+      "name": "Stork black",
+      "use": "The stork's flight feathers on olive"
+    },
+    {
+      "hex": "#FF4D3A",
+      "name": "Stork coral",
+      "use": "Beak, legs and the parcel tape"
+    },
+    {
+      "hex": "#FFFFFF",
+      "name": "White",
+      "use": "Stork and letters on olive; van body"
+    }
+  ]
+}

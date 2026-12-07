@@ -1,9 +1,9 @@
 import type { ShipmentStatus } from "@prisma/client";
 import { db } from "./db";
-import { dayBounds, todayMD } from "./dates";
+import { calendarDate, dayBounds, todayMD } from "./dates";
 import { codDue, FINAL_STATUSES } from "./status";
 import { dayGroup, type DayGroup } from "./dayGroups";
-import { CASH_METHODS } from "./courier";
+import { cashHeld } from "./cash";
 
 /**
  * Everything the "Today" screen shows, loaded once and shaped the same way for every design.
@@ -48,6 +48,7 @@ export type DayParcel = {
   pickup: string | null;
   courierId: string | null;
   courierName: string | null;
+  desiredDate: Date | null;
   /** bani */
   cod: number;
   /** bani still to collect */
@@ -106,7 +107,9 @@ export type Day = {
 };
 
 export async function loadDay(): Promise<Day> {
-  const date = todayMD();
+  const nowDate = new Date();
+  const date = todayMD(nowDate);
+  const today = calendarDate(date);
   const { start, end } = dayBounds(date);
   const [rows, couriers, held, syncErrors, createdToday] = await Promise.all([
     db.shipment.findMany({
@@ -119,7 +122,7 @@ export async function loadDay(): Promise<Day> {
       },
     }),
     db.user.findMany({ where: { role: "COURIER", active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, phone: true } }),
-    db.codPayment.groupBy({ by: ["courierId"], where: { handoverId: null, method: { in: [...CASH_METHODS] }, courierId: { not: null } }, _sum: { amount: true }, _count: true }),
+    cashHeld(),
     db.sheetSyncLog.count({ where: { startedAt: { gte: start }, errors: { gt: 0 } } }),
     db.shipment.count({ where: { createdAt: { gte: start, lt: end } } }),
   ]);
@@ -148,6 +151,7 @@ export async function loadDay(): Promise<Day> {
       pickup: s.senderAddress ?? s.client.address ?? null,
       courierId: s.courierId,
       courierName: s.courier?.name ?? null,
+      desiredDate: s.desiredDate,
       cod: s.codAmount,
       codLeft: codDue(s.status, s.codAmount, paid),
       time: clock.format(moment),
@@ -162,13 +166,14 @@ export async function loadDay(): Promise<Day> {
     order.indexOf(a.group) - order.indexOf(b.group) || (a.group === "done" ? a.at - b.at : 0) || a.trackingNo.localeCompare(b.trackingNo);
   parcels.sort((a, b) => LIST_ORDER.indexOf(a.group) - LIST_ORDER.indexOf(b.group) || (a.group === "done" ? b.at - a.at : 0) || b.trackingNo.localeCompare(a.trackingNo));
 
-  const counts = { all: parcels.length, bad: 0, pickup: 0, depot: 0, road: 0, back: 0, done: 0 } as Day["counts"];
-  for (const p of parcels) counts[p.group] += 1;
+  const todayParcels = parcels.filter((p) => p.group === "done" || !p.desiredDate || p.desiredDate <= today);
+  const counts = { all: todayParcels.length, bad: 0, pickup: 0, depot: 0, road: 0, back: 0, done: 0 } as Day["counts"];
+  for (const p of todayParcels) counts[p.group] += 1;
 
   const dayCouriers: DayCourier[] = couriers.map((c) => {
-    const stops = parcels.filter((p) => p.courierId === c.id).sort(rank(STOP_ORDER));
+    const stops = todayParcels.filter((p) => p.courierId === c.id).sort(rank(STOP_ORDER));
     const done = stops.filter((p) => p.group === "done").length;
-    const h = held.find((x) => x.courierId === c.id);
+    const h = held.get(c.id);
     return {
       id: c.id,
       name: c.name,
@@ -179,15 +184,15 @@ export async function loadDay(): Promise<Day> {
       total: stops.length,
       left: stops.length - done,
       now: stops.find((p) => p.status === "OUT_FOR_DELIVERY") ?? stops.find((p) => p.group !== "done" && p.group !== "bad") ?? stops.find((p) => p.group === "bad") ?? null,
-      cash: h?._sum.amount ?? 0,
-      cashPayments: h?._count ?? 0,
+      cash: h?.amount ?? 0,
+      cashPayments: h?.payments ?? 0,
     };
   });
 
   const active = parcels.filter((p) => p.group !== "done");
   const unassigned = active.filter((p) => !p.courierId);
-  const road = active.filter((p) => p.group !== "depot").reduce((a, p) => a + p.codLeft, 0);
-  const depot = active.filter((p) => p.group === "depot").reduce((a, p) => a + p.codLeft, 0);
+  const road = todayParcels.filter((p) => p.group !== "done" && p.group !== "depot").reduce((a, p) => a + p.codLeft, 0);
+  const depot = todayParcels.filter((p) => p.group === "depot").reduce((a, p) => a + p.codLeft, 0);
 
   const tasks: DayTask[] = [
     ...active.filter((p) => p.group === "bad").map((parcel) => ({ kind: "problem" as const, parcel })),
@@ -198,7 +203,6 @@ export async function loadDay(): Promise<Day> {
     ...(syncErrors > 0 ? [{ kind: "sync" as const, count: syncErrors }] : []),
   ];
 
-  const nowDate = new Date();
   return {
     date,
     now: { at: onDayLine(nowDate), time: clock.format(nowDate) },

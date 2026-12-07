@@ -1,0 +1,25 @@
+{
+  "slug": "29-spot",
+  "name": "Spot",
+  "idea": "X marks the spot: a pin drops into the top notch of the X so its point lands where the strokes cross, and the pin's hole is a taped parcel instead of a circle.",
+  "why": "\"X marks the spot\" is understood in Romanian, Russian and English alike, the X is our own letter, and a green pin on it reads as \"delivered\" on every tracking screen.",
+  "risks": "Pin-on-a-letter is the most conventional of the three, and below 24 px the white pin over the dark X can look like a small person, so the favicon leans on the green tile.",
+  "bg": "#0B9558",
+  "colors": [
+    {
+      "hex": "#0B9558",
+      "name": "Codru green",
+      "use": "Pin, app-icon field, reversed-logo background"
+    },
+    {
+      "hex": "#222228",
+      "name": "Charcoal",
+      "use": "Wordmark, the X, 1-bit labels"
+    },
+    {
+      "hex": "#FFFFFF",
+      "name": "White",
+      "use": "Parcel window in the pin, reversed logo"
+    }
+  ]
+}

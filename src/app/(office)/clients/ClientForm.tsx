@@ -6,6 +6,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { saveClient } from "@/app/actions/clients";
 import { DEFAULT_HEADERS, INPUT_FIELDS, OUTPUT_FIELDS, headersFor } from "@/lib/sheetColumns";
+import { formatPercent } from "@/lib/accounts";
 import { baniToInput, formatMDL } from "@/lib/money";
 import { zoneName } from "@/lib/zones";
 
@@ -35,12 +36,18 @@ export async function ClientForm({ client, zones }: { client?: Client & { prices
       </Card>
 
       <Card title={t("billing")}>
-        <div className="grid gap-x-4 gap-y-5 md:grid-cols-3">
-          <Field label={t("feeMode")}>
+        <div className="grid gap-x-4 gap-y-5 md:grid-cols-2">
+          <Field label={t("feeMode")} hint={t("newOrdersHint")}>
             <Select name="feeMode" defaultValue={client?.feeMode ?? "INVOICE"}>
               <option value="INVOICE">{tc("feeMode.INVOICE")}</option>
               <option value="DEDUCT_FROM_COD">{tc("feeMode.DEDUCT_FROM_COD")}</option>
             </Select>
+          </Field>
+          <Field label={t("codFee")} hint={t("codFeeHint")}>
+            <div className="relative">
+              <Input name="codFee" inputMode="decimal" required className="w-full pr-10 tabular-nums" defaultValue={formatPercent(client?.codFeeBps ?? 100)} />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">%</span>
+            </div>
           </Field>
           <Field label={t("fiscalCode")}><Input name="fiscalCode" inputMode="numeric" autoComplete="off" defaultValue={client?.fiscalCode ?? ""} /></Field>
           <Field label="IBAN"><Input name="iban" autoComplete="off" autoCapitalize="characters" spellCheck={false} className="font-mono" defaultValue={client?.iban ?? ""} /></Field>

@@ -1,0 +1,25 @@
+{
+  "slug": "30-herald",
+  "name": "Herald",
+  "idea": "The white stork, Moldova's bringer of good news, flies level with a big taped parcel riding on its back in the crook of its crescent wing, and that same crescent is the C of the CNX wordmark.",
+  "why": "Nothing hangs from the beak any more, so it no longer echoes the Wine of Moldova or baby-delivery storks, and a stork with a parcel on its back still reads at 32 px and, with its pixel-drawn small cut, at 16 px.",
+  "risks": "A parcel riding on a bird's back is playful rather than serious, the 16 px favicon is a separate pixel drawing that must be kept in step with the main mark, and any stork mark in Moldova still needs a trademark check.",
+  "bg": "#22252A",
+  "colors": [
+    {
+      "hex": "#22252A",
+      "name": "Graphite",
+      "use": "Stork, parcel and wordmark; brand ground behind the reversed logo and the app icon"
+    },
+    {
+      "hex": "#FF4D3A",
+      "name": "Stork coral",
+      "use": "Beak and legs only, the single accent"
+    },
+    {
+      "hex": "#FFFFFF",
+      "name": "White",
+      "use": "Reversed stork, parcel and wordmark on graphite; van body"
+    }
+  ]
+}

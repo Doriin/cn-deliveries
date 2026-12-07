@@ -2,13 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ActionForm } from "@/components/ActionForm";
+import { ActionForm, type FormState } from "@/components/ActionForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Card, Field, Input, Select, Textarea, cx } from "@/components/ui";
 import { saveShipment } from "@/app/actions/shipments";
 import { calculateFee } from "@/lib/pricing";
 import { formatMDL, parseKg, parseMDL } from "@/lib/money";
 import { normalizeLocality } from "@/lib/text";
+import { DeliveryDateField } from "./DeliveryDateField";
 
 export type ShipmentFormData = {
   clients: { id: string; name: string; feeMode: string; prices: Record<string, number> }[];
@@ -25,6 +26,13 @@ function Line({ label, value, strong, muted }: { label: string; value: string; s
       <dd className="whitespace-nowrap tabular-nums">{value}</dd>
     </div>
   );
+}
+
+async function submitShipment(state: FormState, form: FormData): Promise<FormState> {
+  const result = await saveShipment(state, form);
+  // Load the next form or the saved order from the server after a successful save.
+  if (result.nextPath) window.location.assign(result.nextPath);
+  return result;
 }
 
 export function ShipmentForm({ clients, zones, localities, couriers, initial = {} }: ShipmentFormData) {
@@ -58,7 +66,7 @@ export function ShipmentForm({ clients, zones, localities, couriers, initial = {
   }
 
   return (
-    <ActionForm action={saveShipment} className="grid items-start gap-5 xl:grid-cols-3">
+    <ActionForm action={submitShipment} className="grid items-start gap-5 xl:grid-cols-3">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <div className="space-y-5 xl:col-span-2">
         <Card title={t("senderSection")}>
@@ -117,10 +125,10 @@ export function ShipmentForm({ clients, zones, localities, couriers, initial = {
 
         <Card title={t("delivery")}>
           <div className="grid gap-4 md:grid-cols-3">
-            <Field label={t("desiredDate")}><Input name="desiredDate" type="date" defaultValue={initial.desiredDate} /></Field>
+            <DeliveryDateField defaultValue={initial.desiredDate} />
             <Field label={t("courier")}>
               <Select name="courierId" defaultValue={initial.courierId ?? ""}>
-                <option value="">—</option>
+                <option value="">{t("noCourier")}</option>
                 {couriers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </Select>
             </Field>

@@ -1,13 +1,19 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Building2, Plus } from "lucide-react";
+import { loadAccounts } from "@/lib/clientAccounts";
 import { db } from "@/lib/db";
+import { formatMDL } from "@/lib/money";
 import { Badge, Card, EmptyState, LinkButton, PageHeader, Table, Td, Th, cx } from "@/components/ui";
 
 export default async function ClientsPage() {
   const t = await getTranslations("clients");
   const tc = await getTranslations("common");
-  const clients = await db.client.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { shipments: true } } } });
+  const [clients, accounts] = await Promise.all([
+    db.client.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { shipments: true } } } }),
+    loadAccounts(),
+  ]);
+  const balances = new Map(accounts.map((a) => [a.client.id, a.balance]));
   const add = <LinkButton href="/clients/new"><Plus className="h-4 w-4" aria-hidden />{t("new")}</LinkButton>;
   return (
     <>
@@ -17,7 +23,7 @@ export default async function ClientsPage() {
       ) : (
         <Table>
           <thead>
-            <tr><Th>{t("name")}</Th><Th>{t("phone")}</Th><Th>{t("feeMode")}</Th><Th>{t("sheet")}</Th><Th className="text-right">{t("shipments")}</Th></tr>
+            <tr><Th>{t("name")}</Th><Th>{t("phone")}</Th><Th>{t("feeMode")}</Th><Th>{t("sheet")}</Th><Th className="text-right">{t("shipments")}</Th><Th className="text-right">{t("owed")}</Th></tr>
           </thead>
           <tbody>
             {clients.map((c) => (
@@ -42,6 +48,9 @@ export default async function ClientsPage() {
                 </Td>
                 <Td className="text-right">
                   <Link href={`/shipments?client=${c.id}&status=ALL`} className="font-medium tabular-nums text-brand-700 hover:underline">{c._count.shipments}</Link>
+                </Td>
+                <Td className="whitespace-nowrap text-right">
+                  <Link href={`/clients/${c.id}/account`} className="font-medium tabular-nums text-brand-700 hover:underline">{formatMDL(balances.get(c.id) ?? 0)}</Link>
                 </Td>
               </tr>
             ))}

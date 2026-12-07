@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 128" role="img" aria-labelledby="title">
+  <title id="title">CNX Landing</title>
+  <g id="symbol">
+    <path fill="#D62828" fill-rule="evenodd" d="M64 8C50.19 8 39 19.19 39 33c0 14 10 25 23 41q2 2.5 4 0c13-16 23-27 23-41C89 19.19 77.81 8 64 8Z
+      M64 22a11 11 0 1 0 0 22 11 11 0 1 0 0-22Z"/>
+    <path fill="#69A8F6" d="M12 59l20-11.5 12 6.88-20 11.51Z M116 59 96 47.5l-12 6.88 20 11.51Z"/>
+    <path fill="#186ADC" d="m12 59 47 27v33L12 92Z"/>
+    <path fill="#124D9E" d="m69 86 47-27v33l-47 27Z"/>
+  </g>
+  <g id="wordmark" fill="#222228" transform="translate(133 14) scale(.78)">
+    <path d="M102.89 25.11a55 55 0 1 0 0 77.78L86.63 86.63a32 32 0 1 1 0-45.26Z
+      M118 11h20l43 75V11h21v106h-20l-43-75v75h-21Z
+      M216 11h21l24 38 24-38h21l-34 53 34 53h-21l-24-38-24 38h-21l34-53Z"/>
+  </g>
+</svg>

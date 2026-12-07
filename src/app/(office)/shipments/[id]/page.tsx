@@ -8,15 +8,18 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { StatusBadge } from "@/components/StatusBadge";
 import { RouteLine, type RouteStop } from "@/components/RouteLine";
 import { Card, Field, Input, LinkButton, Select, Tracking, cx } from "@/components/ui";
-import { assignCourierAction, recordCodAction } from "@/app/actions/shipments";
+import { recordCodAction } from "@/app/actions/shipments";
 import { codDue, COD_NOT_DUE, MAIN_FLOW, STATUS_COLORS, STATUS_DOT, TRANSITIONS } from "@/lib/status";
+import { chargedFees } from "@/lib/clientAccounts";
 import { mapsUrl } from "@/lib/courier";
 import { fmtDateTime, fmtDayShort } from "@/lib/dates";
+import { dateInput } from "@/lib/form";
 import { formatKg, formatMDL } from "@/lib/money";
 import { zoneName } from "@/lib/zones";
 import { StatusChanger } from "./StatusChanger";
 import { ChangeLines, PaymentFix, UndoStep } from "./Corrections";
 import { undoTarget } from "@/lib/corrections";
+import { DeliveryAssignmentForm } from "./DeliveryAssignmentForm";
 
 const METHODS = ["CASH_RECEIPT", "CASH_NO_RECEIPT", "CARD", "TRANSFER"] as const;
 
@@ -41,17 +44,20 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
     include: {
       client: true,
       zone: true,
-      courier: true,
+      courier: { select: { id: true, name: true } },
       events: { orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } }, undoneBy: { select: { name: true } } } },
       changes: { orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } } } },
       codPayments: { orderBy: { collectedAt: "desc" }, include: { courier: { select: { name: true } } } },
     },
   });
   if (!s) notFound();
-  const [couriers, zones] = await Promise.all([
-    db.user.findMany({ where: { role: "COURIER", active: true }, orderBy: { name: "asc" } }),
+  const [couriers, zones, fees] = await Promise.all([
+    db.user.findMany({ where: { role: "COURIER", active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.zone.findMany(),
+    chargedFees([s]),
   ]);
+  const fee = fees.get(s.id)!;
+  const courierOptions = s.courier && !couriers.some((c) => c.id === s.courierId) ? [s.courier, ...couriers] : couriers;
   /** Steps still in force; steps undone by the office only show in the history. */
   const active = s.events.filter((e) => !e.undoneAt);
   const undo = undoTarget(s.events, s.status);
@@ -140,7 +146,8 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
               <Row label={t("pieces")}>{s.pieces}</Row>
               <Row label={t("contents")}>{s.contents}</Row>
               <Row label={t("fee")}>
-                <span className="font-semibold">{formatMDL(s.deliveryFee)}</span>
+                {fee < s.deliveryFee && <s className="mr-1.5 text-slate-400">{formatMDL(s.deliveryFee)}</s>}
+                <span className="font-semibold">{formatMDL(fee)}</span>
                 <span className="text-slate-500"> · {tc(`feeMode.${s.feeMode}`)}{s.feeOverridden && ` · ${t("manual")}`}</span>
               </Row>
               <Row label={t("sender")}>{[s.senderName, s.senderPhone, s.senderAddress].filter(Boolean).join(", ") || s.client.address}</Row>
@@ -212,15 +219,8 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
             {undo && <UndoStep shipmentId={s.id} step={ts(undo.event.toStatus)} back={ts(undo.back)} t={t} />}
           </Card>
 
-          <Card title={t("courier")}>
-            <ActionForm action={assignCourierAction} className="flex flex-wrap gap-2">
-              <input type="hidden" name="id" value={s.id} />
-              <Select name="courierId" defaultValue={s.courierId ?? ""} aria-label={t("courier")} className="min-w-0 flex-1">
-                <option value="">{t("noCourier")}</option>
-                {couriers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </Select>
-              <SubmitButton variant="secondary">{t("assign")}</SubmitButton>
-            </ActionForm>
+          <Card title={t("delivery")}>
+            <DeliveryAssignmentForm id={s.id} courierId={s.courierId} desiredDate={dateInput(s.desiredDate)} couriers={courierOptions} />
           </Card>
 
           <Card title={t("cod")}>

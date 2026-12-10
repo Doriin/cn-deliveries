@@ -1,0 +1,156 @@
+<div class="panel panel-default" id="cndeliveries-panel" data-api-url="{{ api_url|e }}" data-history-url="{{ history_url|e }}">
+  <div class="panel-heading">
+    <h3 class="panel-title"><i class="fa fa-truck"></i> {{ heading_title|e }}</h3>
+  </div>
+  <div class="panel-body">
+    <div class="cndeliveries-alert"></div>
+    {% if not configured %}
+    <div class="alert alert-warning"><i class="fa fa-exclamation-circle"></i> {{ text_not_configured|e }}</div>
+    {% endif %}
+    {% if not is_cn and not tracking_no %}
+    <p class="text-muted">{{ text_other_method|e }}</p>
+    {% endif %}
+    <table class="table table-bordered">
+      <tbody>
+        <tr>
+          <td style="width: 30%;">{{ text_tracking_no|e }}</td>
+          <td>
+            {% if tracking_no and tracking_url %}
+            <a href="{{ tracking_url|e }}" target="_blank" rel="noopener noreferrer"><strong>{{ tracking_no|e }}</strong> <i class="fa fa-external-link"></i></a>
+            {% elseif tracking_no %}
+            <strong>{{ tracking_no|e }}</strong>
+            {% else %}
+            <span class="text-muted">{{ text_not_sent|e }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% if status_label %}
+        <tr>
+          <td>{{ text_parcel_status|e }}</td>
+          <td>{{ status_label|e }}{% if updated %} <span class="text-muted">({{ text_updated|e }}: {{ updated|e }})</span>{% endif %}</td>
+        </tr>
+        {% endif %}
+        {% if error %}
+        <tr class="danger">
+          <td>{{ text_last_error|e }}</td>
+          <td>{{ error|e }}</td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+    {% if can_modify and configured %}
+    <div class="text-right">
+      {% if tracking_no %}
+      <button type="button" class="btn btn-default" data-cnd-url="{{ refresh_url|e }}" data-loading-text="{{ text_loading|e }}"><i class="fa fa-refresh"></i> {{ button_refresh|e }}</button>
+      {% elseif error %}
+      <button type="button" class="btn btn-primary" data-cnd-url="{{ send_url|e }}" data-loading-text="{{ text_loading|e }}"><i class="fa fa-repeat"></i> {{ button_send_again|e }}</button>
+      <button type="button" class="btn btn-default" data-cnd-url="{{ refresh_url|e }}" data-loading-text="{{ text_loading|e }}"><i class="fa fa-refresh"></i> {{ button_refresh|e }}</button>
+      {% else %}
+      <button type="button" class="btn btn-primary" data-cnd-url="{{ send_url|e }}" data-loading-text="{{ text_loading|e }}"><i class="fa fa-paper-plane"></i> {{ button_send|e }}</button>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+<script type="text/javascript"><!--
+(function ($) {
+	var $panel = $('#cndeliveries-panel');
+
+	if (!$panel.length || $panel.attr('data-ready')) {
+		return;
+	}
+
+	$panel.attr('data-ready', '1');
+
+	function show(ok, text) {
+		var $alert = $('<div class="alert"></div>').addClass(ok ? 'alert-success' : 'alert-danger');
+
+		$alert.append($('<i class="fa"></i>').addClass(ok ? 'fa-check-circle' : 'fa-exclamation-circle'), ' ', document.createTextNode(text || ''));
+		$panel.find('.cndeliveries-alert').empty().append($alert);
+	}
+
+	function unlock() {
+		$panel.find('button[data-cnd-url]').prop('disabled', false).button('reset');
+	}
+
+	// Adds the history line like the order page's own "Add History" button (customer e-mail included);
+	// falls back to a direct save when the storefront API cannot be used.
+	function addHistory(history) {
+		var done = $.Deferred();
+		var apiUrl = $panel.attr('data-api-url');
+
+		function direct() {
+			$.ajax({ url: $panel.attr('data-history-url'), type: 'post', dataType: 'json' }).always(function () {
+				done.resolve();
+			});
+		}
+
+		if (!apiUrl) {
+			direct();
+
+			return done.promise();
+		}
+
+		$.ajax({
+			url: apiUrl,
+			type: 'post',
+			dataType: 'json',
+			data: {
+				order_status_id: history.order_status_id,
+				notify: history.notify ? 1 : 0,
+				override: 0,
+				append: 0,
+				comment: history.comment
+			}
+		}).done(function (json) {
+			if (json && json.success) {
+				done.resolve();
+			} else {
+				direct();
+			}
+		}).fail(direct);
+
+		return done.promise();
+	}
+
+	$panel.on('click', 'button[data-cnd-url]', function () {
+		var $button = $(this);
+
+		$.ajax({
+			url: $button.attr('data-cnd-url'),
+			type: 'post',
+			dataType: 'json',
+			beforeSend: function () {
+				$panel.find('button[data-cnd-url]').prop('disabled', true);
+				$button.button('loading');
+			},
+			success: function (json) {
+				if (!json || json.error) {
+					show(false, json ? json.error : '');
+					unlock();
+
+					return;
+				}
+
+				var finish = function () {
+					show(true, json.success);
+
+					setTimeout(function () {
+						location.reload();
+					}, 1200);
+				};
+
+				if (json.history) {
+					addHistory(json.history).always(finish);
+				} else {
+					finish();
+				}
+			},
+			error: function (xhr) {
+				show(false, xhr.status + ' ' + xhr.statusText);
+				unlock();
+			}
+		});
+	});
+})(jQuery);
+//--></script>

@@ -19,6 +19,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/prisma ./prisma
 COPY --from=build /app/src ./src
 COPY --from=build /app/messages ./messages
+COPY --from=build /app/integrations ./integrations
 COPY --from=build /app/package.json ./package.json
 EXPOSE 3000
 CMD ["node", "server.js"]

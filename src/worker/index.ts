@@ -31,6 +31,23 @@ async function main() {
   console.log(`[worker] Google Sheets sync every ${minutes} min`);
   cron.schedule(`*/${minutes} * * * *`, tick);
   void tick();
+
+  const { pushShopUpdates } = await import("./shops/push");
+  let pushing = false;
+  async function push() {
+    if (pushing) return;
+    pushing = true;
+    try {
+      await pushShopUpdates();
+    } catch (e) {
+      console.error("[shops] status push failed", e);
+    } finally {
+      pushing = false;
+    }
+  }
+  console.log("[worker] shop status updates every 1 min");
+  cron.schedule("* * * * *", push);
+  void push();
 }
 
 void main();

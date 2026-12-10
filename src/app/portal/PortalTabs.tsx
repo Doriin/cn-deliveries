@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Package, PackagePlus, Wallet } from "lucide-react";
+import { Package, PackagePlus, Store, Wallet } from "lucide-react";
 import { useCurrentHref } from "@/components/NavLinks";
 
-const ICONS = { orders: Package, new: PackagePlus, account: Wallet };
+const ICONS = { orders: Package, new: PackagePlus, account: Wallet, shop: Store };
 
 /** The portal's menu on phones. */
 export function PortalTabs({ items }: { items: { key: keyof typeof ICONS; href: string; label: string }[] }) {

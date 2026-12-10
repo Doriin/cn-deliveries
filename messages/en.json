@@ -137,7 +137,15 @@
     "clientRequired": "Choose the client for this account.",
     "invalidPieces": "The number of pieces must be between 1 and 999.",
     "textTooLong": "A text is too long (500 characters at most).",
-    "invalidPhone": "Check the phone number."
+    "invalidPhone": "Check the phone number.",
+    "invalidKey": "The API key is missing, wrong or switched off.",
+    "tooManyRequests": "Too many requests. Try again in a minute.",
+    "currencyNotMdl": "Cash on delivery can only be collected in MDL.",
+    "invalidJson": "The request is not valid JSON.",
+    "invalidUrl": "The address is not a valid http(s) URL.",
+    "invalidShopDomain": "Write the address as example.myshopify.com.",
+    "shopTaken": "This Shopify store is already linked to another client.",
+    "keyInUse": "This key is already used by another shop. Create a new key for this shop."
   },
   "sheetErrors": {
     "missing_recipientName": "Recipient name is missing",
@@ -326,7 +334,8 @@
     "codNone": "Not collected: the parcel wasn't delivered, so the client gets no COD for it.",
     "backupPhone": "Backup phone",
     "backupHint": "We call it if the recipient does not answer.",
-    "backup": "backup"
+    "backup": "backup",
+    "fromShop": "Shop"
   },
   "clients": {
     "title": "Clients",
@@ -391,7 +400,20 @@
     "portalNone": "This client has no account yet.",
     "portalCreate": "Create account",
     "portalNew": "New account",
-    "portalUsers": "All users"
+    "portalUsers": "All users",
+    "shops": "Online shops",
+    "shopsHint": "The client's shops linked to CN Deliveries. The client creates keys in the portal; you prepare the Shopify app.",
+    "shopsNone": "No shop connected.",
+    "shopifyNew": "Connect a Shopify store",
+    "shopifyDomain": "Store address",
+    "shopifyClientId": "Client ID",
+    "shopifyClientSecret": "Client secret",
+    "shopifySecretHint": "From the Dev Dashboard → the store's app → Settings.",
+    "shopifySave": "Save the app",
+    "shopifyUrls": "In the Dev Dashboard, set the App URL and Redirect URL below and the scopes {scopes} on the app's version. Add the server's IP to the IP allowlist and request access to customer data (name, address, phone). Then send the client the install link.",
+    "shopifyAppUrl": "App URL",
+    "shopifyRedirectUrl": "Redirect URL",
+    "shopifyWaiting": "app not installed yet"
   },
   "zones": {
     "title": "Zones & prices",
@@ -1089,6 +1111,59 @@
     "volumeOwnPrice": "{zones}: {count, plural, one {# order} other {# orders}}, you already pay less",
     "backupHint": "We call it if the recipient does not answer.",
     "callRecipient": "Call the recipient",
-    "backupAsk": "The courier could not reach the recipient. Leave another number we can call."
+    "backupAsk": "The courier could not reach the recipient. Leave another number we can call.",
+    "shops": {
+      "nav": "Online shop",
+      "title": "Online shop",
+      "subtitle": "Link your shop to CN Deliveries: orders reach us by themselves, and the parcel's status goes back to the shop.",
+      "connected": "Connected shops",
+      "none": "No shop connected yet.",
+      "waiting": "Key created, the shop has not connected yet",
+      "key": "Key {hint}…",
+      "usedAt": "used {date}",
+      "neverUsed": "not used yet",
+      "pushError": "The last status did not reach the shop: {error}",
+      "disconnect": "Disconnect",
+      "disconnectConfirm": "Disconnect this shop? Its key will stop working.",
+      "add": "Connect a shop",
+      "platformLabel": "Shop platform",
+      "platform": {
+        "WOOCOMMERCE": "WooCommerce",
+        "PRESTASHOP": "PrestaShop",
+        "OPENCART": "OpenCart",
+        "SHOPIFY": "Shopify",
+        "CUSTOM": "Other site (API)"
+      },
+      "createKey": "Create key",
+      "keyTitle": "Shop key",
+      "keyOnce": "Copy the key now: we show it only once. If you lose it, create another one.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "download": "Download the plugin",
+      "another": "Connect another shop",
+      "apiUrl": "API address",
+      "apiHint": "Send each order with POST to /shipments, with the header Authorization: Bearer and the key. The answer holds the tracking number.",
+      "shopifyHint": "For Shopify we prepare the app for your shop. Send us your shop's address (example.myshopify.com) and we will send you the install link.",
+      "steps": {
+        "woocommerce": [
+          "Download the plugin.",
+          "In WordPress: Plugins → Add New → Upload Plugin. Choose the file, then Install Now and Activate.",
+          "WooCommerce → Settings → CN Deliveries tab: paste the key, save and press “Test connection”.",
+          "WooCommerce → Settings → Shipping: add the “CN Deliveries” method to your shipping zone and set the price for buyers."
+        ],
+        "prestashop": [
+          "Download the module.",
+          "In PrestaShop: Modules → Module Manager → Upload a module, then choose the file.",
+          "Press Configure on CN Deliveries: paste the key, save and press “Test connection”.",
+          "Shipping → Carriers: open “CN Deliveries” and set the price for buyers."
+        ],
+        "opencart": [
+          "Download the extension.",
+          "In OpenCart: Extensions → Installer → Upload, then choose the file.",
+          "Extensions → Extensions → Shipping: install “CN Deliveries”, then Edit.",
+          "Paste the key, set the price for buyers, set Status to Enabled and save."
+        ]
+      }
+    }
   }
 }

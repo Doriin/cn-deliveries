@@ -7,6 +7,7 @@ import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import { Badge, LinkButton, PageHeader } from "@/components/ui";
 import { ClientForm } from "../ClientForm";
 import { PortalAccess } from "./PortalAccess";
+import { ShopConnections } from "./ShopConnections";
 
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser(OFFICE_ROLES);
@@ -34,6 +35,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       <div className="space-y-5">
         <ClientForm client={client} zones={zones} />
         <PortalAccess client={client} users={client.users} admin={user.role === "ADMIN"} />
+        <ShopConnections clientId={client.id} admin={user.role === "ADMIN"} />
       </div>
     </div>
   );

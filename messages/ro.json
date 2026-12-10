@@ -137,7 +137,15 @@
     "clientRequired": "Alegeți clientul pentru acest cont.",
     "invalidPieces": "Numărul de bucăți trebuie să fie între 1 și 999.",
     "textTooLong": "Un text este prea lung (maximum 500 de caractere).",
-    "invalidPhone": "Verificați numărul de telefon."
+    "invalidPhone": "Verificați numărul de telefon.",
+    "invalidKey": "Cheia API lipsește, e greșită sau a fost dezactivată.",
+    "tooManyRequests": "Prea multe cereri. Încercați din nou peste un minut.",
+    "currencyNotMdl": "Rambursul se poate încasa doar în MDL.",
+    "invalidJson": "Cererea nu este JSON valid.",
+    "invalidUrl": "Adresa nu este un URL http(s) valid.",
+    "invalidShopDomain": "Scrieți adresa de forma exemplu.myshopify.com.",
+    "shopTaken": "Acest magazin Shopify e deja legat de alt client.",
+    "keyInUse": "Cheia e folosită deja de alt magazin. Creați o cheie nouă pentru acest magazin."
   },
   "sheetErrors": {
     "missing_recipientName": "Lipsește numele destinatarului",
@@ -326,7 +334,8 @@
     "codNone": "Nu se încasează: coletul nu a fost livrat, deci clientul nu primește ramburs pentru el.",
     "backupPhone": "Telefon de rezervă",
     "backupHint": "Îl sunăm dacă destinatarul nu răspunde.",
-    "backup": "rezervă"
+    "backup": "rezervă",
+    "fromShop": "Magazin"
   },
   "clients": {
     "title": "Clienți",
@@ -391,7 +400,20 @@
     "portalNone": "Clientul nu are încă niciun cont.",
     "portalCreate": "Creează contul",
     "portalNew": "Cont nou",
-    "portalUsers": "Toți utilizatorii"
+    "portalUsers": "Toți utilizatorii",
+    "shops": "Magazine online",
+    "shopsHint": "Magazinele clientului legate de CN Deliveries. Cheile le creează clientul din portal; aplicația Shopify o pregătiți voi.",
+    "shopsNone": "Niciun magazin conectat.",
+    "shopifyNew": "Conectează un magazin Shopify",
+    "shopifyDomain": "Adresa magazinului",
+    "shopifyClientId": "Client ID",
+    "shopifyClientSecret": "Client secret",
+    "shopifySecretHint": "Din Dev Dashboard → aplicația magazinului → Settings.",
+    "shopifySave": "Salvează aplicația",
+    "shopifyUrls": "În Dev Dashboard, la versiunea aplicației puneți App URL și Redirect URL de mai jos și scopes {scopes}. Adăugați IP-ul serverului în IP allowlist și cereți acces la datele clienților (nume, adresă, telefon). Apoi trimiteți clientului linkul de instalare.",
+    "shopifyAppUrl": "App URL",
+    "shopifyRedirectUrl": "Redirect URL",
+    "shopifyWaiting": "aplicația nu e instalată încă"
   },
   "zones": {
     "title": "Zone și tarife",
@@ -1089,6 +1111,59 @@
     "volumeOwnPrice": "{zones}: {count, plural, one {# comandă} few {# comenzi} other {# de comenzi}}, aveți deja un preț mai mic",
     "backupHint": "Îl sunăm dacă destinatarul nu răspunde.",
     "callRecipient": "Sună destinatarul",
-    "backupAsk": "Curierul nu a dat de destinatar. Lăsați un alt număr la care îl putem găsi."
+    "backupAsk": "Curierul nu a dat de destinatar. Lăsați un alt număr la care îl putem găsi.",
+    "shops": {
+      "nav": "Magazin online",
+      "title": "Magazin online",
+      "subtitle": "Legați magazinul de CN Deliveries: comenzile ajung singure la noi, iar starea coletului revine în magazin.",
+      "connected": "Magazine conectate",
+      "none": "Niciun magazin conectat încă.",
+      "waiting": "Cheie creată, magazinul nu s-a conectat încă",
+      "key": "Cheia {hint}…",
+      "usedAt": "folosită {date}",
+      "neverUsed": "nefolosită încă",
+      "pushError": "Ultima stare nu a ajuns în magazin: {error}",
+      "disconnect": "Deconectează",
+      "disconnectConfirm": "Deconectați magazinul? Cheia lui nu va mai funcționa.",
+      "add": "Conectează un magazin",
+      "platformLabel": "Platforma magazinului",
+      "platform": {
+        "WOOCOMMERCE": "WooCommerce",
+        "PRESTASHOP": "PrestaShop",
+        "OPENCART": "OpenCart",
+        "SHOPIFY": "Shopify",
+        "CUSTOM": "Alt site (API)"
+      },
+      "createKey": "Creează cheia",
+      "keyTitle": "Cheia magazinului",
+      "keyOnce": "Copiați cheia acum: o arătăm o singură dată. Dacă o pierdeți, creați alta.",
+      "copy": "Copiază",
+      "copied": "Copiat",
+      "download": "Descarcă pluginul",
+      "another": "Conectează alt magazin",
+      "apiUrl": "Adresa API",
+      "apiHint": "Trimiteți fiecare comandă cu POST la /shipments, cu antetul Authorization: Bearer și cheia. Răspunsul conține numărul de urmărire.",
+      "shopifyHint": "Pentru Shopify pregătim noi aplicația magazinului dvs. Trimiteți-ne adresa magazinului (exemplu.myshopify.com) și vă trimitem linkul de instalare.",
+      "steps": {
+        "woocommerce": [
+          "Descărcați pluginul.",
+          "În WordPress: Module → Adaugă modul → Încarcă modul. Alegeți fișierul, apoi Instalează și Activează.",
+          "WooCommerce → Setări → fila CN Deliveries: lipiți cheia, salvați și apăsați „Verifică legătura”.",
+          "WooCommerce → Setări → Livrare: adăugați metoda „CN Deliveries” în zona dvs. de livrare și puneți prețul pentru cumpărători."
+        ],
+        "prestashop": [
+          "Descărcați modulul.",
+          "În PrestaShop: Module → Manager de module → Încarcă un modul, apoi alegeți fișierul.",
+          "Apăsați Configurează la CN Deliveries: lipiți cheia, salvați și apăsați „Verifică legătura”.",
+          "Livrare → Transportatori: deschideți „CN Deliveries” și puneți prețul pentru cumpărători."
+        ],
+        "opencart": [
+          "Descărcați extensia.",
+          "În OpenCart: Extensii → Instalator → Încarcă, apoi alegeți fișierul.",
+          "Extensii → Extensii → Livrare: instalați „CN Deliveries”, apoi Editează.",
+          "Lipiți cheia, puneți prețul pentru cumpărători, alegeți Status activ și salvați."
+        ]
+      }
+    }
   }
 }

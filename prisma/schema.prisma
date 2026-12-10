@@ -34,6 +34,16 @@ enum ShipmentSource {
   MANUAL
   SHEET
   PORTAL
+  /// Sent by the client's online shop (plugin, Shopify app or the client's own code).
+  SHOP
+}
+
+enum ShopPlatform {
+  WOOCOMMERCE
+  PRESTASHOP
+  OPENCART
+  SHOPIFY
+  CUSTOM
 }
 
 enum ShipmentType {
@@ -113,6 +123,46 @@ model Client {
   users     User[]
   syncLogs  SheetSyncLog[]
   payouts   ClientPayout[]
+  shops     ShopConnection[]
+}
+
+/// A client's online shop linked to CN Deliveries, by an API key (plugins, the client's own code) or by the Shopify app.
+model ShopConnection {
+  id            String        @id @default(cuid())
+  clientId      String
+  client        Client        @relation(fields: [clientId], references: [id])
+  platform      ShopPlatform?
+  /// sha256 of the API key. The key itself is shown to the client once.
+  keyHash       String?       @unique
+  /// The key's first characters, to tell keys apart.
+  keyHint       String?
+  shopUrl       String?
+  /// Where the shop wants status changes sent.
+  webhookUrl    String?
+  /// Signs what CN Deliveries sends to the shop.
+  webhookSecret String
+  pluginVersion String?
+  /// Shopify: the store, and the app made for it (secret and tokens sealed with SESSION_SECRET).
+  shopifyDomain         String?   @unique
+  shopifyClientId       String?
+  shopifyClientSecret   String?
+  shopifyToken          String?
+  shopifyRefreshToken   String?
+  shopifyTokenExpiresAt DateTime?
+  shopifyScopes         String?
+  /// The one-time value that ties Shopify's answer to the install we started.
+  shopifyState          String?
+  createdById   String?
+  createdAt     DateTime      @default(now())
+  lastUsedAt    DateTime?
+  revokedAt     DateTime?
+  lastPushAt    DateTime?
+  /// Why the last status change could not reach the shop. Cleared on the next success.
+  lastPushError String?
+
+  shipments Shipment[]
+
+  @@index([clientId])
 }
 
 /// Prices are stored in bani (1 MDL = 100 bani).
@@ -162,6 +212,18 @@ model Shipment {
   source      ShipmentSource @default(MANUAL)
   sheetRowKey String?
 
+  /// The shop that sent the order, the order's id there and the number people see.
+  connectionId    String?
+  connection      ShopConnection? @relation(fields: [connectionId], references: [id])
+  externalRef     String?
+  externalNumber  String?
+  /// A status change still to send to the shop.
+  shopNeedsPush   Boolean         @default(false)
+  shopPushTries   Int             @default(0)
+  shopPushAfter   DateTime?
+  /// Shopify: the fulfillment made at pickup.
+  shopFulfillment String?
+
   senderName    String?
   senderPhone   String?
   senderAddress String?
@@ -208,6 +270,8 @@ model Shipment {
   changes     ShipmentChange[]
 
   @@unique([clientId, sheetRowKey])
+  @@unique([connectionId, externalRef])
+  @@index([shopNeedsPush])
   @@index([status])
   @@index([courierId])
   @@index([createdAt])

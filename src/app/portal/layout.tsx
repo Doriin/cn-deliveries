@@ -25,11 +25,12 @@ export default async function PortalLayout({ children }: { children: React.React
   const orders: NavItem = { href: "/portal", label: t("nav.orders"), icon: "shipments" };
   const add: NavItem = { href: "/portal/new", label: t("nav.new"), icon: "newShipment" };
   const account: NavItem = { href: "/portal/account", label: t("nav.account"), icon: "cod" };
+  const shop: NavItem = { href: "/portal/integrations", label: t("shops.nav"), icon: "shop" };
   return (
     <div className="sh sh-topbar pt">
       <header className="sh-bar pt-bar no-print">
         <Link href="/portal" className="flex items-center" aria-label="CN Deliveries"><Logo /></Link>
-        <div className="pt-wide"><NavLinks items={[orders, account]} all={[orders, add, account]} /></div>
+        <div className="pt-wide"><NavLinks items={[orders, account, shop]} all={[orders, add, account, shop]} /></div>
         <div className="sh-right">
           <span className="pt-client pt-wide">{client.name}</span>
           <div className="pt-wide"><LinkButton href={add.href} className="sh-new"><PackagePlus className="h-4 w-4" aria-hidden /><span>{add.label}</span></LinkButton></div>
@@ -42,7 +43,7 @@ export default async function PortalLayout({ children }: { children: React.React
         </div>
       </header>
       <main className="sh-main pt-main">{children}</main>
-      <PortalTabs items={[{ key: "orders", href: orders.href, label: orders.label }, { key: "new", href: add.href, label: add.label }, { key: "account", href: account.href, label: account.label }]} />
+      <PortalTabs items={[{ key: "orders", href: orders.href, label: orders.label }, { key: "new", href: add.href, label: add.label }, { key: "account", href: account.href, label: account.label }, { key: "shop", href: shop.href, label: shop.label }]} />
     </div>
   );
 }

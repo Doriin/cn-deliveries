@@ -142,7 +142,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
                   <Td className="pr-0"><input type="checkbox" name="ids" value={s.id} aria-label={s.trackingNo} /></Td>
                   <Td>
                     <Link href={`/shipments/${s.id}`} className="text-brand-700 hover:text-brand-900 hover:underline"><Tracking>{s.trackingNo}</Tracking></Link>
-                    <div className="mt-0.5 whitespace-nowrap text-xs text-slate-500">{fmtDate(s.createdAt, locale)}{s.source === "SHEET" ? " · Sheets" : s.source === "PORTAL" ? " · Portal" : ""}</div>
+                    <div className="mt-0.5 whitespace-nowrap text-xs text-slate-500">{fmtDate(s.createdAt, locale)}{s.source === "SHEET" ? " · Sheets" : s.source === "PORTAL" ? " · Portal" : s.source === "SHOP" ? ` · ${t("fromShop")}${s.externalNumber ? ` ${s.externalNumber}` : ""}` : ""}</div>
                   </Td>
                   <Td>
                     <div className="font-semibold text-slate-900">{s.recipientName}</div>

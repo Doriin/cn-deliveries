@@ -80,6 +80,9 @@ async function buildData(input: ShipmentInput, tx: Tx) {
   };
 }
 
+/** Queues the new status for the shop that sent the order. */
+const shopPush = (s: { connectionId: string | null }) => (s.connectionId ? { shopNeedsPush: true, shopPushTries: 0, shopPushAfter: null } : {});
+
 async function checkCourier(tx: Tx, courierId: string | null) {
   if (!courierId) return;
   const courier = await tx.user.findUnique({ where: { id: courierId, role: "COURIER", active: true }, select: { id: true } });
@@ -88,7 +91,7 @@ async function checkCourier(tx: Tx, courierId: string | null) {
 
 export async function createShipment(
   input: ShipmentInput,
-  opts: { userId?: string | null; source?: ShipmentSource; sheetRowKey?: string | null } = {},
+  opts: { userId?: string | null; source?: ShipmentSource; sheetRowKey?: string | null; shop?: { connectionId: string; externalRef: string; externalNumber: string | null } } = {},
 ) {
   return db.$transaction(async (tx) => {
     const data = await buildData(input, tx);
@@ -101,6 +104,7 @@ export async function createShipment(
         source: opts.source ?? "MANUAL",
         sheetRowKey: opts.sheetRowKey ?? null,
         sheetNeedsSync: opts.source === "SHEET",
+        ...opts.shop,
         events: { create: { toStatus: "NEW", userId: opts.userId ?? null } },
       },
     });
@@ -201,6 +205,7 @@ async function changeStatusTx(tx: Tx, c: StatusChange): Promise<void> {
       desiredDate: c.to === "POSTPONED" ? c.newDate : undefined,
       deliveredAt: c.to === "DELIVERED" ? new Date() : undefined,
       sheetNeedsSync: s.source === "SHEET" ? true : undefined,
+      ...shopPush(s),
     },
   });
   await tx.statusEvent.create({
@@ -334,6 +339,7 @@ export function undoLastStatus(u: { shipmentId: string; reason: string | null; u
         statusReason: target.reason,
         deliveredAt: target.event.toStatus === "DELIVERED" ? null : undefined,
         sheetNeedsSync: s.source === "SHEET" ? true : undefined,
+        ...shopPush(s),
       },
     });
   });

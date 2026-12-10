@@ -16,7 +16,6 @@
     "logout": "Log out",
     "forbidden": "You don't have access to this page.",
     "backToLogin": "Back to login",
-    "comingPortal": "The client portal is coming in phase 3.",
     "feeMode": {
       "INVOICE": "Monthly invoice",
       "DEDUCT_FROM_COD": "Deducted from COD"
@@ -27,8 +26,7 @@
       "CARD": "Card (POS)",
       "TRANSFER": "Transfer / MIA"
     },
-    "forbiddenTitle": "No access",
-    "portalTitle": "Client portal"
+    "forbiddenTitle": "No access"
   },
   "nav": {
     "dashboard": "Today",
@@ -134,7 +132,12 @@
     "balanceChanged": "The client's balance changed. Check the amount and try again.",
     "payoutCancelled": "This reimbursement was already cancelled.",
     "cancelReasonRequired": "Write why it is cancelled.",
-    "invalidPercent": "Invalid percentage."
+    "invalidPercent": "Invalid percentage.",
+    "tooLateToChange": "This order can't be changed here any more: the courier picked it up or we are working on it. Please call us.",
+    "clientRequired": "Choose the client for this account.",
+    "invalidPieces": "The number of pieces must be between 1 and 999.",
+    "textTooLong": "A text is too long (500 characters at most).",
+    "invalidPhone": "Check the phone number."
   },
   "sheetErrors": {
     "missing_recipientName": "Recipient name is missing",
@@ -316,10 +319,14 @@
       "feeMode": "Fee payment",
       "desiredDate": "Delivery date",
       "notes": "Notes",
-      "courierId": "Courier"
+      "courierId": "Courier",
+      "backupPhone": "Backup phone"
     },
     "codPaused": "Not collected now: the delivery failed or is blocked. The COD counts again when the parcel goes out for delivery again.",
-    "codNone": "Not collected: the parcel wasn't delivered, so the client gets no COD for it."
+    "codNone": "Not collected: the parcel wasn't delivered, so the client gets no COD for it.",
+    "backupPhone": "Backup phone",
+    "backupHint": "We call it if the recipient does not answer.",
+    "backup": "backup"
   },
   "clients": {
     "title": "Clients",
@@ -378,7 +385,13 @@
     "owed": "Owed",
     "codFee": "COD fee",
     "codFeeHint": "Charged on delivered orders, not on returns. Applies to new orders.",
-    "newOrdersHint": "Applies to new orders."
+    "newOrdersHint": "Applies to new orders.",
+    "portal": "Portal access",
+    "portalHint": "With an account the client enters their own orders and sees their balance.",
+    "portalNone": "This client has no account yet.",
+    "portalCreate": "Create account",
+    "portalNew": "New account",
+    "portalUsers": "All users"
   },
   "zones": {
     "title": "Zones & prices",
@@ -489,7 +502,8 @@
     "cod": "COD",
     "empty": "No labels to print",
     "emptyHint": "Select shipments in the list and choose Print labels.",
-    "back": "Back to shipments"
+    "back": "Back to shipments",
+    "backup": "Backup"
   },
   "sync": {
     "title": "Google Sheets",
@@ -661,7 +675,8 @@
     "payoutOffice": "{amount} from the office",
     "leaveCash": "To leave with the client",
     "leaveButton": "Leave the cash",
-    "leaveTag": "Leave {amount}"
+    "leaveTag": "Leave {amount}",
+    "backupPhone": "Backup phone"
   },
   "scan": {
     "title": "Scan parcels",
@@ -743,7 +758,8 @@
     "status": "Status",
     "reason": "Reason",
     "courier": "Courier",
-    "deliveredAt": "Delivered at"
+    "deliveredAt": "Delivered at",
+    "backupPhone": "Backup phone"
   },
   "design": {
     "title": "Design",
@@ -1017,5 +1033,62 @@
     "volumeToGo": "{zones}: {count} of {from} orders for the lower price",
     "volumeApplied": "{zones}: {count, plural, one {# order} other {# orders}}, lower price applied (−{amount})",
     "volumeOwnPrice": "{zones}: {count, plural, one {# order} other {# orders}}, this client already pays less"
+  },
+  "portal": {
+    "nav": {
+      "orders": "Orders",
+      "new": "New order",
+      "account": "My account"
+    },
+    "count": "{count, plural, one {# order} other {# orders}}",
+    "search": "Order no., name, phone, address…",
+    "tab": {
+      "ACTIVE": "In progress",
+      "PROBLEMS": "Problems",
+      "DELIVERED": "Delivered",
+      "RETURNED": "Returned",
+      "ALL": "All"
+    },
+    "order": "Order",
+    "feeLater": "We'll set it",
+    "emptyTitle": "No orders here",
+    "emptyHint": "Change the filter or add a new order.",
+    "pickupAddress": "Pickup address",
+    "pickupHint": "Leave empty for your address: {address}",
+    "localityUnknown": "This locality is not on our list. We'll set the fee when we confirm the order.",
+    "codHint": "The amount we collect for you. Leave empty if the recipient has nothing to pay.",
+    "courierNotes": "Notes for the courier",
+    "pickupAndDelivery": "Pickup and delivery",
+    "send": "Send order",
+    "sendAndNew": "Send & add another",
+    "sent": "Order {tracking} was sent. We'll confirm it shortly.",
+    "feeNeedsLocality": "Enter the locality to see the fee.",
+    "placed": "Sent {date}",
+    "edit": "Change",
+    "editTitle": "Change {tracking}",
+    "cancel": "Cancel order",
+    "cancelConfirm": "Cancel order {tracking}?",
+    "until": "You can change or cancel this order until the courier picks it up.",
+    "proof": "Proof of delivery",
+    "money": "Money",
+    "toBalance": "Added to your balance",
+    "fromBalance": "Taken from your balance",
+    "toInvoice": "On the month's invoice",
+    "recipientPage": "Page for the recipient",
+    "toReceive": "To receive",
+    "toPay": "To pay CN Deliveries",
+    "collected": "Collected for you",
+    "received": "Paid to you",
+    "invoice": "On the invoice",
+    "payout": "Payment to you",
+    "payoutCancelled": "Payment cancelled",
+    "methods": {
+      "CASH": "Cash",
+      "TRANSFER": "Bank transfer"
+    },
+    "volumeOwnPrice": "{zones}: {count, plural, one {# order} other {# orders}}, you already pay less",
+    "backupHint": "We call it if the recipient does not answer.",
+    "callRecipient": "Call the recipient",
+    "backupAsk": "The courier could not reach the recipient. Leave another number we can call."
   }
 }

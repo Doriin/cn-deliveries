@@ -105,6 +105,7 @@ export function ShipmentForm({ clients, zones, localities, couriers, initial = {
               </Select>
             </Field>
             <Field label={t("address") + " *"} className="md:col-span-2"><Input name="recipientAddress" required autoComplete="off" defaultValue={initial.recipientAddress} /></Field>
+            <Field label={t("backupPhone")} hint={t("backupHint")}><Input name="backupPhone" type="tel" inputMode="tel" autoComplete="off" defaultValue={initial.backupPhone} placeholder="+373 69 123 456" /></Field>
           </div>
         </Card>
 

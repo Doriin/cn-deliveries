@@ -26,3 +26,11 @@ export async function requireUser(roles?: Role[]) {
   }
   return user;
 }
+
+/** The signed-in client user and the company whose portal this is. */
+export async function requireClient() {
+  const user = await requireUser(["CLIENT"]);
+  const client = user.clientId ? await db.client.findUnique({ where: { id: user.clientId } }) : null;
+  if (!client?.active) redirect("/forbidden");
+  return { user, client };
+}

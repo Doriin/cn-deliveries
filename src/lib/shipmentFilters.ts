@@ -38,6 +38,7 @@ export function shipmentWhere(f: ShipmentFilters): Prisma.ShipmentWhereInput {
       { recipientName: { contains: q, mode: "insensitive" } },
       { recipientPhone: { contains: q } },
       { recipientPhone: { contains: normalizePhone(q) } },
+      { backupPhone: { contains: normalizePhone(q) } },
       { recipientAddress: { contains: q, mode: "insensitive" } },
       { recipientLocality: { contains: q, mode: "insensitive" } },
     ];

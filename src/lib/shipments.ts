@@ -1,4 +1,4 @@
-import type { FeeMode, PaymentMethod, Prisma, ShipmentSource, ShipmentStatus, ShipmentType } from "@prisma/client";
+import type { FeeMode, PaymentMethod, Prisma, Shipment, ShipmentSource, ShipmentStatus, ShipmentType } from "@prisma/client";
 import { db } from "./db";
 import { calculateFee, volumeFee } from "./pricing";
 import { validateTransition } from "./status";
@@ -15,6 +15,7 @@ export type ShipmentInput = {
   senderAddress?: string | null;
   recipientName: string;
   recipientPhone: string;
+  backupPhone?: string | null;
   recipientAddress: string;
   recipientLocality?: string | null;
   zoneId?: string | null;
@@ -60,6 +61,7 @@ async function buildData(input: ShipmentInput, tx: Tx) {
     senderAddress: input.senderAddress || null,
     recipientName: input.recipientName,
     recipientPhone: input.recipientPhone,
+    backupPhone: input.backupPhone || null,
     recipientAddress: input.recipientAddress,
     recipientLocality: input.recipientLocality || null,
     zoneId: zoneId || null,
@@ -105,11 +107,20 @@ export async function createShipment(
   });
 }
 
-/** Saves corrected order details. Every changed field is written into the order's history. Throws ActionError. */
-export async function updateShipment(id: string, input: ShipmentInput, userId?: string | null) {
+/** Makes changes to one order wait for each other (a client editing it while the courier picks it up). */
+async function lockShipment(tx: Tx, id: string) {
+  await tx.$queryRaw`SELECT 1 FROM "Shipment" WHERE id = ${id} FOR NO KEY UPDATE`;
+}
+
+/**
+ * Saves corrected order details. Every changed field is written into the order's history. Throws ActionError.
+ * `details` can be worked out from the order as it is at that moment (and may throw ActionError to refuse).
+ */
+export async function updateShipment(id: string, details: ShipmentInput | ((current: Shipment) => ShipmentInput), userId?: string | null) {
   return db.$transaction(async (tx) => {
+    await lockShipment(tx, id);
     const current = await tx.shipment.findUniqueOrThrow({ where: { id }, include: { codPayments: { select: { amount: true } } } });
-    const data = await buildData(input, tx);
+    const data = await buildData(typeof details === "function" ? details(current) : details, tx);
     if (data.courierId !== current.courierId) await checkCourier(tx, data.courierId);
     const err = checkDetailsChange({ status: current.status, codAmount: data.codAmount, paid: current.codPayments.reduce((a, p) => a + p.amount, 0) });
     if (err) throw new ActionError(err);
@@ -123,6 +134,19 @@ export async function updateShipment(id: string, input: ShipmentInput, userId?: 
       await tx.shipmentChange.create({ data: { shipmentId: id, kind: "DETAILS", data: await readableIds(changed, tx), userId: userId ?? null } });
     }
     return saved;
+  });
+}
+
+/** Sets the recipient's backup phone on one of a client's orders, while `allowed` says the order still takes it. Throws ActionError. */
+export async function setBackupPhone(c: { shipmentId: string; clientId: string; phone: string | null; userId: string; allowed: (s: ShipmentStatus) => boolean }) {
+  return db.$transaction(async (tx) => {
+    await lockShipment(tx, c.shipmentId);
+    const current = await tx.shipment.findFirst({ where: { id: c.shipmentId, clientId: c.clientId } });
+    if (!current) throw new ActionError("notFound");
+    if (!c.allowed(current.status)) throw new ActionError("tooLateToChange");
+    if (current.backupPhone === c.phone) return;
+    await tx.shipment.update({ where: { id: current.id }, data: { backupPhone: c.phone } });
+    await tx.shipmentChange.create({ data: { shipmentId: current.id, kind: "DETAILS", data: { backupPhone: [current.backupPhone, c.phone] }, userId: c.userId } });
   });
 }
 
@@ -150,6 +174,8 @@ export type StatusChange = {
   receivedBy?: string | null;
   photoPath?: string | null;
   signaturePath?: string | null;
+  /** Refuse unless the order is still in one of these statuses. */
+  onlyFrom?: ShipmentStatus[];
 };
 
 /** Thrown inside a transaction to roll it back and report an error key (under `errors.`). */
@@ -160,8 +186,10 @@ export class ActionError extends Error {
 }
 
 async function changeStatusTx(tx: Tx, c: StatusChange): Promise<void> {
+  await lockShipment(tx, c.shipmentId);
   const s = await tx.shipment.findUnique({ where: { id: c.shipmentId }, include: { codPayments: true } });
   if (!s) throw new ActionError("notFound");
+  if (c.onlyFrom && !c.onlyFrom.includes(s.status)) throw new ActionError("tooLateToChange");
   const codPaid = s.codPayments.reduce((a, p) => a + p.amount, 0);
   const err = validateTransition({ from: s.status, to: c.to, reason: c.reason, codAmount: s.codAmount, codPaid, newDate: c.newDate });
   if (err) throw new ActionError(err);

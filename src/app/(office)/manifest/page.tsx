@@ -78,7 +78,7 @@ export default async function ManifestPage({ searchParams }: { searchParams: Pro
                   <tr key={s.id} className="break-inside-avoid">
                     <td className={TD + " tabular-nums text-slate-600"}>{i + 1}</td>
                     <td className={TD}><Tracking className="text-xs">{s.trackingNo}</Tracking><div className="text-xs text-slate-600">{s.client.name}</div></td>
-                    <td className={TD}>{s.recipientName}<div className="whitespace-nowrap font-semibold tabular-nums">{s.recipientPhone}</div></td>
+                    <td className={TD}>{s.recipientName}<div className="whitespace-nowrap font-semibold tabular-nums">{s.recipientPhone}</div>{s.backupPhone && <div className="whitespace-nowrap text-xs tabular-nums text-slate-600">{s.backupPhone}</div>}</td>
                     <td className={TD}>{s.recipientAddress}{s.recipientLocality && <div className="text-slate-600">{s.recipientLocality}</div>}</td>
                     <td className={TD + " whitespace-nowrap text-right font-semibold tabular-nums"}>{s.codAmount ? formatMDL(s.codAmount) : "—"}</td>
                     <td className={TD + " text-xs"}>{s.notes}</td>

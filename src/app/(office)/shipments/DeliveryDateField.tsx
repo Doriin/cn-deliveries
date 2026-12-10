@@ -7,7 +7,7 @@ import { addDays, todayMD } from "@/lib/dates";
 
 const SHORTCUTS = [["today", 0], ["tomorrow", 1]] as const;
 
-export function DeliveryDateField({ defaultValue = "" }: { defaultValue?: string }) {
+export function DeliveryDateField({ defaultValue = "", min }: { defaultValue?: string; /** Earliest day allowed (YYYY-MM-DD). */ min?: string }) {
   const t = useTranslations("shipments");
   const [value, setValue] = useState(defaultValue);
   const today = todayMD();
@@ -15,7 +15,7 @@ export function DeliveryDateField({ defaultValue = "" }: { defaultValue?: string
   return (
     <div className="min-w-0">
       <Field label={t("desiredDate")}>
-        <Input name="desiredDate" type="date" value={value} onChange={(e) => setValue(e.target.value)} />
+        <Input name="desiredDate" type="date" min={min} value={value} onChange={(e) => setValue(e.target.value)} />
       </Field>
       <div className="mt-2 flex flex-wrap gap-2">
         {SHORTCUTS.map(([label, offset]) => {

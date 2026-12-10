@@ -127,6 +127,11 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
                 <a href={`tel:${s.recipientPhone.replace(/\s/g, "")}`} className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-brand-50 px-3.5 text-sm font-semibold text-brand-700 transition-[transform,background-color] duration-150 ease-out hover:bg-brand-100 active:scale-[0.97]">
                   <Phone className="h-4 w-4" aria-hidden /> {s.recipientPhone}
                 </a>
+                {s.backupPhone && (
+                  <a href={`tel:${s.backupPhone.replace(/\s/g, "")}`} title={t("backupPhone")} className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-slate-100 px-3.5 text-sm font-semibold text-slate-700 transition-[transform,background-color] duration-150 ease-out hover:bg-slate-200 active:scale-[0.97]">
+                    <Phone className="h-4 w-4" aria-hidden /> {s.backupPhone} <span className="font-normal text-slate-500">· {t("backup")}</span>
+                  </a>
+                )}
                 <a href={mapsUrl([s.recipientAddress, s.recipientLocality])} target="_blank" rel="noreferrer" aria-label={t("openMap")} title={t("openMap")} className="grid h-10 w-10 place-items-center rounded-[10px] bg-slate-100 text-slate-700 transition-[transform,background-color] duration-150 ease-out hover:bg-slate-200 active:scale-[0.97]">
                   <MapPin className="h-4 w-4" aria-hidden />
                 </a>

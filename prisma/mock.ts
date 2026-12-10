@@ -284,6 +284,13 @@ async function main() {
     });
     clients.push({ ...c, id: row.id });
   }
+  // One client signs in to the portal; a reset links the login to the new TechPoint.
+  const techPoint = clients.find((c) => c.name === "TechPoint SRL")!;
+  await db.user.upsert({
+    where: { email: "techpoint@cn-deliveries.com" },
+    create: { email: "techpoint@cn-deliveries.com", name: techPoint.contactName, role: "CLIENT", clientId: techPoint.id, phone: normalizePhone(techPoint.phone), passwordHash: await bcrypt.hash("client123", 10) },
+    update: { clientId: techPoint.id },
+  });
 
   type Draft = { day: string; created: Date; client: (typeof clients)[number]; unassigned?: boolean; stayNew?: boolean; locality?: string };
   const drafts: Draft[] = [];
@@ -523,7 +530,7 @@ async function main() {
   console.log(`Mock data added: ${clients.length} clients, ${made} shipments, ${groups.size} cash handovers.`);
   console.log(byStatus.map((s) => `  ${s.status}: ${s._count}`).join("\n"));
   if (NOW.getTime() > Date.now()) console.log(`Today's activity is drawn up to ${NOW.toLocaleTimeString("ro-MD", { timeZone: "Europe/Chisinau", hour: "2-digit", minute: "2-digit" })} Moldova time.`);
-  console.log("Logins: andrei@ / sergiu@cn-deliveries.com (courier123), elena@cn-deliveries.com (dispatcher123).");
+  console.log("Logins: andrei@ / sergiu@cn-deliveries.com (courier123), elena@cn-deliveries.com (dispatcher123), techpoint@cn-deliveries.com (client123, the client portal).");
   console.log(`Seed ${SEED}. Same data again: npm run seed:mock -- --reset --seed ${SEED}`);
   await db.$disconnect();
 }

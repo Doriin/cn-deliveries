@@ -1,0 +1,45 @@
+/* The client portal: the top bar everywhere, with the menu moving to the bottom of the screen on phones. */
+@layer components {
+  .pt { --pt-tabs-h: calc(3.5rem + env(safe-area-inset-bottom)); }
+  .pt-bar { display: flex; height: calc(3.25rem + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+  .pt-bar .sh-new { width: auto; padding: 0 var(--d-ctl-px); }
+  .pt-bar .sh-new span { display: inline; }
+  .pt-bar .sh-right { gap: 0.75rem; }
+  .pt-client { min-width: 0; font-size: 0.84375rem; font-weight: 500; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pt-main { max-width: 1200px; }
+  .pt-wide { display: none; }
+  .pt-tabs { position: fixed; z-index: 30; inset: auto 0 0; display: grid; grid-template-columns: repeat(3, 1fr); height: var(--pt-tabs-h); padding-bottom: env(safe-area-inset-bottom); background: var(--d-surface); border-top: 1px solid var(--d-line-2); }
+  .pt-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; font-size: 0.75rem; font-weight: 500; color: var(--d-ink-3); touch-action: manipulation; }
+  .pt-tab svg { width: 1.375rem; height: 1.375rem; }
+  .pt-tab[aria-current="page"] { color: var(--d-link); font-weight: 600; }
+  @media (max-width: 767px) { .pt-main { padding-bottom: calc(var(--pt-tabs-h) + 1.5rem); } }
+  @media (min-width: 768px) { .pt-wide { display: flex; } .pt-tabs { display: none; } }
+
+  /* phones: an order or an account entry as one line of a list */
+  .pt-list { margin: 0 -1rem; background: var(--d-surface); border-block: 1px solid var(--d-line); }
+  .pt-list > li + li { border-top: 1px solid var(--d-line); }
+  .pt-item { display: flex; gap: 0.75rem; justify-content: space-between; padding: 0.8rem 1rem; }
+  a.pt-item:active { background: var(--d-dock); }
+  .pt-item > :first-child { min-width: 0; }
+  .pt-item > :last-child { flex: none; text-align: right; }
+  @media (min-width: 640px) { .pt-list { margin: 0 -1.5rem; } .pt-item { padding-inline: 1.5rem; } }
+  @media (min-width: 768px) { .pt-list { display: none; } }
+
+  /* the month's figures, two by two under the balance */
+  @media (max-width: 639px) { .pt-stats > .ui-stat .ui-stat-value { font-size: 1.125rem; } }
+  @media (max-width: 1023px) { .pt-stats > :last-child { grid-column: 1 / -1; } }
+
+  /* sections under a line, not in boxes */
+  .pt section.ui-card { background: none; border-radius: 0; box-shadow: none; }
+  .pt section.ui-card > .ui-card-head { min-height: 0; padding: 0 0 0.5rem; border-bottom: 1px solid var(--d-line-2); }
+  .pt section.ui-card > div { padding-inline: 0 !important; }
+  .pt section.ui-card > div.p-5 { padding-bottom: 0 !important; }
+
+  /* name and value, one under the other */
+  .pt-dl > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.65rem 0; font-size: 0.875rem; }
+  .pt-dl > div + div { border-top: 1px solid var(--d-line); }
+  .pt-dl dt { flex: none; color: var(--d-ink-3); }
+  .pt-dl dd { min-width: 0; text-align: right; overflow-wrap: anywhere; color: var(--d-ink); }
+  .pt-dl .pt-sum { font-weight: 600; }
+  .pt-dl .pt-sum dt { color: var(--d-ink); }
+}

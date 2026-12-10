@@ -54,6 +54,7 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
             <div className="text-[7pt] font-bold uppercase tracking-wide">{t("to")}</div>
             <div className="text-[15pt] font-bold leading-tight">{s.recipientName}</div>
             <div className="text-[13pt] font-semibold">{s.recipientPhone}</div>
+            {s.backupPhone && <div className="text-[9pt]">{t("backup")}: {s.backupPhone}</div>}
             <div className="mt-[1mm] text-[11.5pt] leading-snug">{s.recipientAddress}</div>
             {s.recipientLocality && <div className="mt-[1mm] text-[15pt] font-extrabold uppercase leading-tight tracking-tight">{s.recipientLocality}</div>}
           </div>

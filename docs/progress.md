@@ -117,10 +117,18 @@ The owner asked to be able to fix orders entered by mistake. Office only (admin,
 - A wrong reimbursement is cancelled with a reason, by a second row with opposite amounts; rows are never edited or deleted.
 - The homepage fee tile counts the same fees (`orderFees()`): delivered and returned parcels plus the COD percentage, on the day each order closed.
 
+## Client portal (2026-12-09)
+- [x] `/portal` (role CLIENT): Comenzi (tabs, search), Comandă nouă (`OrderForm`, the fee shown as they type), an order's page (progress, money, proof of delivery, history; change and cancel until pickup), Contul meu (balance and monthly statement, read-only). On phones the menu is at the bottom. Rules in `src/lib/portal.ts` (tested), actions in `src/app/actions/portal.ts`, styles in `src/app/designs/portal.css`.
+- [x] Access: `requireClient()` on every page and action, orders always found by id and client; `src/middleware.ts` keeps clients out of everything else; `/api/files` gives a client only the proof of their own delivered orders. Changing or cancelling locks the order, so it cannot cross with a pickup.
+- [x] Office: "Acces la portal" on the client page lists the accounts and creates one (admins); orders from the portal are marked "· Portal" in the list. Demo logins are in `prisma/seed.ts` (`--demo`) and `prisma/mock.ts`.
+- [x] Backup phone (`Shipment.backupPhone`, 2026-12-10): optional on every order, entered in the portal and the office form; shown to the courier (parcel page, next stop), on the office order page, the label, the manifest and the CSV export, and found by search. The portal's order page has "Sună destinatarul" while the order is open, and both numbers are tap-to-call. After pickup the client can still set or change the backup phone on the order's page while the parcel is on its way (`canSetBackupPhone`: not delivered, refused, returning, returned or cancelled); the change goes into the order's history. Not yet read from Google Sheets.
+- Not verified: a real phone.
+
 ## Phase 3 — Clients & recipients
 - [x] Public tracking page (built early, see design pass)
 - [x] COD payouts & monthly statements (office side, see Client accounts)
-- [ ] Client portal, Telegram + Viber notifications, SMS later
+- [x] Client portal (see above)
+- [ ] Telegram + Viber notifications, SMS later
 
 ## Phase 4 — Deploy
 - [ ] VPS, Docker Compose, Caddy HTTPS, backups

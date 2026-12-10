@@ -96,6 +96,12 @@ export default async function CourierToday({ searchParams }: { searchParams: Pro
               <span>{t("parcel")}</span>
               <b>{[t("pieces", { count: next.pieces }), next.weightGrams ? formatKg(next.weightGrams) : null, next.client].filter(Boolean).join(" · ")}</b>
             </div>
+            {next.backupPhone && (
+              <div className="cr-fact">
+                <span>{t("backupPhone")}</span>
+                <b><a href={`tel:${next.backupPhone.replace(/\s/g, "")}`} className="text-brand-700">{next.backupPhone}</a></b>
+              </div>
+            )}
             {next.notes && (
               <div className="cr-fact cr-note">
                 <span>{t("officeNote")}</span>

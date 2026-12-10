@@ -8,6 +8,7 @@
 @import "./designs/triaj.css";
 @import "./designs/val.css";
 @import "./designs/settings.css";
+@import "./designs/portal.css";
 
 @theme {
   /* Brand blue, taken from cn-deliveries.com (primary) and the logo mark (400). */

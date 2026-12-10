@@ -73,12 +73,18 @@ export default async function CourierParcel({ params }: { params: Promise<{ id: 
           </>
         )}
         <Place label={atPickup ? t("delivery") : undefined} address={s.recipientAddress} locality={s.recipientLocality} name={s.recipientName} phone={s.recipientPhone} callLabel={t("call")} mapLabel={t("map")} />
-        {(due || s.notes) && (
+        {(due || s.notes || s.backupPhone) && (
           <div className="cr-facts">
             {due && (
               <div className="cr-fact cr-pay">
                 <span>{t("due")}</span>
                 <b>{formatMDL(codLeft)}</b>
+              </div>
+            )}
+            {s.backupPhone && (
+              <div className="cr-fact">
+                <span>{t("backupPhone")}</span>
+                <b><a href={`tel:${s.backupPhone.replace(/\s/g, "")}`} className="text-brand-700">{s.backupPhone}</a></b>
               </div>
             )}
             {s.notes && (

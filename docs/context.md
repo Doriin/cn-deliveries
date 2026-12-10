@@ -67,6 +67,13 @@ Zones and prices are editable in settings, and individual clients can have their
 - Couriers set only field statuses (picked up, at warehouse, out for delivery, delivered, failed attempt, postponed, on hold, refused, returning, returned). Confirming and cancelling are office-only.
 - Cash handover: the courier sees cash in hand; the office confirms receipt on the COD page. Card and transfer payments go straight to the bank and are not handed over.
 
+## Client portal (phase 3, built; agreed with the owner 2026-12-08)
+- At `/portal`. Accounts are created by the office; a client sees only their own orders and money.
+- An order sent by a client arrives as NEW and the office confirms it.
+- The client can change or cancel an order until the courier picks it up (NEW, CONFIRMED).
+- The fee comes from the locality and weight; a locality that is not in the list gets its fee from the office.
+- After delivery the client sees who received the parcel, when, the photo and the signature. Staff names and office notes are never shown.
+
 ## Dispatch scheduling
 - The office can choose Today, Tomorrow, or a calendar date and assign a courier when entering an order or opening a received order, including orders imported from Google Sheets.
 - Delivery dates follow Chișinău time. An open order enters its courier's daily route on the scheduled day and stays there if overdue. Orders without a date are eligible immediately.

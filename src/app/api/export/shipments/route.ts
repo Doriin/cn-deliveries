@@ -26,10 +26,10 @@ export async function GET(req: Request) {
     include: { client: { select: { name: true } }, courier: { select: { name: true } }, zone: { select: { nameRo: true } }, codPayments: { select: { amount: true } } },
   });
   const fees = await chargedFees(rows);
-  const head = ["tracking", "created", "client", "recipient", "phone", "locality", "address", "zone", "weight", "pieces", "cod", "codCollected", "fee", "feeMode", "status", "reason", "courier", "deliveredAt"].map((k) => t(k));
+  const head = ["tracking", "created", "client", "recipient", "phone", "backupPhone", "locality", "address", "zone", "weight", "pieces", "cod", "codCollected", "fee", "feeMode", "status", "reason", "courier", "deliveredAt"].map((k) => t(k));
   const lines = rows.map((s) =>
     [
-      s.trackingNo, fmtDateTime(s.createdAt), s.client.name, s.recipientName, s.recipientPhone, s.recipientLocality, s.recipientAddress,
+      s.trackingNo, fmtDateTime(s.createdAt), s.client.name, s.recipientName, s.recipientPhone, s.backupPhone, s.recipientLocality, s.recipientAddress,
       s.zone?.nameRo, (s.weightGrams / 1000).toString().replace(".", ","), s.pieces, num(s.codAmount),
       num(s.codPayments.reduce((a, p) => a + p.amount, 0)), num(fees.get(s.id)!), tc(`feeMode.${s.feeMode}`), ts(s.status),
       s.statusReason ? tr(s.statusReason) : "", s.courier?.name, s.deliveredAt ? fmtDateTime(s.deliveredAt) : "",

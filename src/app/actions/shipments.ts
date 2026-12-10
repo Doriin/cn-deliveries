@@ -32,6 +32,7 @@ function parseShipment(form: FormData): ShipmentInput | string {
     senderAddress: str(form, "senderAddress"),
     recipientName,
     recipientPhone: normalizePhone(recipientPhone),
+    backupPhone: str(form, "backupPhone") && normalizePhone(str(form, "backupPhone")!),
     recipientAddress,
     recipientLocality: str(form, "recipientLocality"),
     zoneId: str(form, "zoneId"),

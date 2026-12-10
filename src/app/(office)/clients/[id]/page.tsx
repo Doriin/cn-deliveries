@@ -3,14 +3,17 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ArrowLeft, Package, PackagePlus, Wallet } from "lucide-react";
 import { db } from "@/lib/db";
+import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import { Badge, LinkButton, PageHeader } from "@/components/ui";
 import { ClientForm } from "../ClientForm";
+import { PortalAccess } from "./PortalAccess";
 
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireUser(OFFICE_ROLES);
   const { id } = await params;
   const t = await getTranslations("clients");
   const [client, zones] = await Promise.all([
-    db.client.findUnique({ where: { id }, include: { prices: true } }),
+    db.client.findUnique({ where: { id }, include: { prices: true, users: { where: { role: "CLIENT" }, orderBy: [{ active: "desc" }, { name: "asc" }], select: { id: true, name: true, email: true, active: true } } } }),
     db.zone.findMany({ orderBy: { sortOrder: "asc" } }),
   ]);
   if (!client) notFound();
@@ -28,7 +31,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           </>
         }
       />
-      <ClientForm client={client} zones={zones} />
+      <div className="space-y-5">
+        <ClientForm client={client} zones={zones} />
+        <PortalAccess client={client} users={client.users} admin={user.role === "ADMIN"} />
+      </div>
     </div>
   );
 }

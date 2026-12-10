@@ -22,6 +22,8 @@ export type CourierStop = {
   /** Who is met there. */
   name: string;
   phone: string | null;
+  /** The recipient's other number, for when they do not answer. */
+  backupPhone: string | null;
   recipientName: string;
   recipientLocality: string | null;
   clientId: string;
@@ -127,6 +129,7 @@ export async function loadCourierDay(courierId: string): Promise<CourierDay> {
         locality: atPickup ? null : s.recipientLocality,
         name: atPickup ? s.senderName ?? s.client.name : s.recipientName,
         phone: atPickup ? s.senderPhone ?? s.client.phone : s.recipientPhone,
+        backupPhone: atPickup ? null : s.backupPhone,
         recipientName: s.recipientName,
         recipientLocality: s.recipientLocality,
         clientId: s.clientId,

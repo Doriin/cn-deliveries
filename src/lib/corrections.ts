@@ -52,7 +52,7 @@ export function diffDetails(before: Record<string, unknown>, after: Record<strin
 
 /** Order fields that are written into the history when they change. */
 export const DETAIL_FIELDS = [
-  "clientId", "senderName", "senderPhone", "senderAddress", "recipientName", "recipientPhone", "recipientAddress", "recipientLocality",
+  "clientId", "senderName", "senderPhone", "senderAddress", "recipientName", "recipientPhone", "backupPhone", "recipientAddress", "recipientLocality",
   "zoneId", "weightGrams", "pieces", "type", "contents", "codAmount", "deliveryFee", "feeMode", "desiredDate", "notes", "courierId",
 ] as const;
 

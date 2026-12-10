@@ -16,7 +16,6 @@
     "logout": "Ieșire",
     "forbidden": "Nu aveți acces la această pagină.",
     "backToLogin": "Înapoi la autentificare",
-    "comingPortal": "Portalul pentru clienți vine în etapa 3.",
     "feeMode": {
       "INVOICE": "Factură lunară",
       "DEDUCT_FROM_COD": "Reținut din ramburs"
@@ -27,8 +26,7 @@
       "CARD": "Card (POS)",
       "TRANSFER": "Transfer / MIA"
     },
-    "forbiddenTitle": "Fără acces",
-    "portalTitle": "Portal clienți"
+    "forbiddenTitle": "Fără acces"
   },
   "nav": {
     "dashboard": "Azi",
@@ -134,7 +132,12 @@
     "balanceChanged": "Soldul clientului s-a schimbat. Verificați suma și încercați din nou.",
     "payoutCancelled": "Această rambursare a fost deja anulată.",
     "cancelReasonRequired": "Scrieți motivul anulării.",
-    "invalidPercent": "Procent invalid."
+    "invalidPercent": "Procent invalid.",
+    "tooLateToChange": "Comanda nu se mai poate schimba de aici: curierul a ridicat-o sau e în lucru. Sunați-ne.",
+    "clientRequired": "Alegeți clientul pentru acest cont.",
+    "invalidPieces": "Numărul de bucăți trebuie să fie între 1 și 999.",
+    "textTooLong": "Un text este prea lung (maximum 500 de caractere).",
+    "invalidPhone": "Verificați numărul de telefon."
   },
   "sheetErrors": {
     "missing_recipientName": "Lipsește numele destinatarului",
@@ -316,10 +319,14 @@
       "feeMode": "Plata taxei",
       "desiredDate": "Data livrării",
       "notes": "Note",
-      "courierId": "Curier"
+      "courierId": "Curier",
+      "backupPhone": "Telefon de rezervă"
     },
     "codPaused": "Nu se încasează acum: livrarea a eșuat sau e blocată. Rambursul contează din nou când coletul pleacă iar în livrare.",
-    "codNone": "Nu se încasează: coletul nu a fost livrat, deci clientul nu primește ramburs pentru el."
+    "codNone": "Nu se încasează: coletul nu a fost livrat, deci clientul nu primește ramburs pentru el.",
+    "backupPhone": "Telefon de rezervă",
+    "backupHint": "Îl sunăm dacă destinatarul nu răspunde.",
+    "backup": "rezervă"
   },
   "clients": {
     "title": "Clienți",
@@ -378,7 +385,13 @@
     "owed": "Datorăm",
     "codFee": "Comision din ramburs",
     "codFeeHint": "Se aplică la comenzile livrate, nu și la retururi. Valabil pentru comenzile noi.",
-    "newOrdersHint": "Valabil pentru comenzile noi."
+    "newOrdersHint": "Valabil pentru comenzile noi.",
+    "portal": "Acces la portal",
+    "portalHint": "Cu un cont, clientul își introduce comenzile și își vede soldul.",
+    "portalNone": "Clientul nu are încă niciun cont.",
+    "portalCreate": "Creează contul",
+    "portalNew": "Cont nou",
+    "portalUsers": "Toți utilizatorii"
   },
   "zones": {
     "title": "Zone și tarife",
@@ -489,7 +502,8 @@
     "cod": "Ramburs",
     "empty": "Nicio etichetă de tipărit",
     "emptyHint": "Selectați expedieri în listă și alegeți „Tipărește etichete”.",
-    "back": "Înapoi la expedieri"
+    "back": "Înapoi la expedieri",
+    "backup": "Rezervă"
   },
   "sync": {
     "title": "Google Sheets",
@@ -661,7 +675,8 @@
     "payoutOffice": "{amount} de la oficiu",
     "leaveCash": "De lăsat clientului",
     "leaveButton": "Lasă banii",
-    "leaveTag": "Lasă {amount}"
+    "leaveTag": "Lasă {amount}",
+    "backupPhone": "Telefon de rezervă"
   },
   "scan": {
     "title": "Scanare colete",
@@ -743,7 +758,8 @@
     "status": "Status",
     "reason": "Motiv",
     "courier": "Curier",
-    "deliveredAt": "Livrat la"
+    "deliveredAt": "Livrat la",
+    "backupPhone": "Telefon de rezervă"
   },
   "design": {
     "title": "Aspect",
@@ -1017,5 +1033,62 @@
     "volumeToGo": "{zones}: {count} din {from} de comenzi pentru prețul redus",
     "volumeApplied": "{zones}: {count, plural, one {# comandă} few {# comenzi} other {# de comenzi}}, preț redus aplicat (−{amount})",
     "volumeOwnPrice": "{zones}: {count, plural, one {# comandă} few {# comenzi} other {# de comenzi}}, clientul are deja un preț mai mic"
+  },
+  "portal": {
+    "nav": {
+      "orders": "Comenzi",
+      "new": "Comandă nouă",
+      "account": "Contul meu"
+    },
+    "count": "{count, plural, one {# comandă} few {# comenzi} other {# de comenzi}}",
+    "search": "Nr. comandă, nume, telefon, adresă…",
+    "tab": {
+      "ACTIVE": "În lucru",
+      "PROBLEMS": "Probleme",
+      "DELIVERED": "Livrate",
+      "RETURNED": "Returnate",
+      "ALL": "Toate"
+    },
+    "order": "Comanda",
+    "feeLater": "Îl stabilim noi",
+    "emptyTitle": "Nicio comandă aici",
+    "emptyHint": "Schimbați filtrul sau introduceți o comandă nouă.",
+    "pickupAddress": "Adresa de ridicare",
+    "pickupHint": "Lăsați gol pentru adresa dvs.: {address}",
+    "localityUnknown": "Localitatea nu e în lista noastră. Tariful îl stabilim noi la confirmare.",
+    "codHint": "Suma pe care o încasăm pentru dvs. Lăsați gol dacă destinatarul nu are de plătit.",
+    "courierNotes": "Note pentru curier",
+    "pickupAndDelivery": "Ridicare și livrare",
+    "send": "Trimite comanda",
+    "sendAndNew": "Trimite și adaugă alta",
+    "sent": "Comanda {tracking} a fost trimisă. O confirmăm în curând.",
+    "feeNeedsLocality": "Scrieți localitatea ca să vedeți tariful.",
+    "placed": "Trimisă {date}",
+    "edit": "Modifică",
+    "editTitle": "Modifică {tracking}",
+    "cancel": "Anulează comanda",
+    "cancelConfirm": "Anulați comanda {tracking}?",
+    "until": "Puteți modifica sau anula comanda până o ridică curierul.",
+    "proof": "Dovada livrării",
+    "money": "Bani",
+    "toBalance": "Intră în soldul dvs.",
+    "fromBalance": "Se scade din soldul dvs.",
+    "toInvoice": "Pe factura lunii",
+    "recipientPage": "Pagina pentru destinatar",
+    "toReceive": "De primit",
+    "toPay": "De plătit către CN Deliveries",
+    "collected": "Încasat pentru dvs.",
+    "received": "Primit de dvs.",
+    "invoice": "Pe factură",
+    "payout": "Plată către dvs.",
+    "payoutCancelled": "Plată anulată",
+    "methods": {
+      "CASH": "Numerar",
+      "TRANSFER": "Transfer bancar"
+    },
+    "volumeOwnPrice": "{zones}: {count, plural, one {# comandă} few {# comenzi} other {# de comenzi}}, aveți deja un preț mai mic",
+    "backupHint": "Îl sunăm dacă destinatarul nu răspunde.",
+    "callRecipient": "Sună destinatarul",
+    "backupAsk": "Curierul nu a dat de destinatar. Lăsați un alt număr la care îl putem găsi."
   }
 }

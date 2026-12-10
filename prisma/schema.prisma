@@ -168,6 +168,8 @@ model Shipment {
 
   recipientName     String
   recipientPhone    String
+  /// Another number to call when the recipient does not answer.
+  backupPhone       String?
   recipientAddress  String
   recipientLocality String?
 

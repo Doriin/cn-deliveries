@@ -60,7 +60,9 @@ export async function saveUser(_: FormState, form: FormData): Promise<FormState>
   const email = str(form, "email")?.toLowerCase();
   const role = str(form, "role") as Role | null;
   const password = str(form, "password");
+  const clientId = role === "CLIENT" ? str(form, "clientId") : null;
   if (!name || !email || !role) return { error: "requiredFields" };
+  if (role === "CLIENT" && !clientId) return { error: "clientRequired" };
   if (!id && (!password || password.length < 6)) return { error: "passwordTooShort" };
   if (password && password.length < 6) return { error: "passwordTooShort" };
   const clash = await db.user.findUnique({ where: { email } });
@@ -71,11 +73,12 @@ export async function saveUser(_: FormState, form: FormData): Promise<FormState>
     role,
     phone: str(form, "phone"),
     active: id ? bool(form, "active") : true,
-    clientId: role === "CLIENT" ? str(form, "clientId") : null,
+    clientId,
     ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}),
   };
   if (id) await db.user.update({ where: { id }, data });
   else await db.user.create({ data: { ...data, passwordHash: await bcrypt.hash(password!, 10) } });
   revalidatePath("/users");
+  if (clientId) revalidatePath(`/clients/${clientId}`);
   return { ok: true };
 }

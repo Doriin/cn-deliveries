@@ -21,6 +21,7 @@ export default async function EditShipmentPage({ params }: { params: Promise<{ i
     senderAddress: s.senderAddress ?? "",
     recipientName: s.recipientName,
     recipientPhone: s.recipientPhone,
+    backupPhone: s.backupPhone ?? "",
     recipientAddress: s.recipientAddress,
     recipientLocality: s.recipientLocality ?? "",
     zoneId: s.zoneId ?? "",

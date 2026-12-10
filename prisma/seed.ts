@@ -62,7 +62,13 @@ async function main() {
       });
       await db.client.create({ data: { name: "Demo Print Agency", contactName: "Mihai", phone: "+373 22 111 111", address: "bd. Dacia 10, Chișinău", feeMode: "INVOICE" } });
     }
-    console.log("Demo couriers (password courier123) and demo clients added.");
+    const shop = await db.client.findFirst({ where: { name: "Demo Shop SRL" } });
+    await db.user.upsert({
+      where: { email: "client@cn-deliveries.com" },
+      create: { email: "client@cn-deliveries.com", name: "Ana", role: "CLIENT", clientId: shop!.id, passwordHash: await bcrypt.hash("client123", 10), phone: "+373 22 000 000" },
+      update: {},
+    });
+    console.log("Demo couriers (password courier123), demo clients and a client login (client@cn-deliveries.com / client123) added.");
   }
 }
 

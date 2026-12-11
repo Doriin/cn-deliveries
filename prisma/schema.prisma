@@ -68,6 +68,36 @@ enum PayoutMethod {
   TRANSFER
 }
 
+enum DocumentKind {
+  CONTRACT
+  ID_CARD
+  LICENSE
+  MEDICAL
+  REGISTRATION
+  INSURANCE
+  INSPECTION
+  OTHER
+}
+
+enum LeaveKind {
+  ANNUAL
+  SICK
+  UNPAID
+  OTHER
+}
+
+enum SalaryEntryKind {
+  ADVANCE
+  SALARY
+  BONUS
+  DEDUCTION
+}
+
+enum ServiceKind {
+  INSPECTION
+  OIL_CHANGE
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
@@ -91,6 +121,9 @@ model User {
   handoversReceived CashHandover[]   @relation("HandoverReceiver")
   payoutsPaid       ClientPayout[]   @relation("PayoutCourier")
   payoutsRecorded   ClientPayout[]   @relation("PayoutRecorder")
+  employee          Employee?
+  vehicles          Vehicle[]
+  refuels           Refuel[]
 }
 
 model Client {
@@ -406,4 +439,148 @@ model ShipmentChange {
   createdAt  DateTime   @default(now())
 
   @@index([shipmentId])
+}
+
+/// A person who works for the company. Not everyone has an account in the app, and an account is not a personnel file.
+model Employee {
+  id        String    @id @default(cuid())
+  name      String
+  position  String?
+  phone     String?
+  userId    String?   @unique
+  user      User?     @relation(fields: [userId], references: [id])
+  hiredAt   DateTime? @db.Date
+  leftAt    DateTime? @db.Date
+  /// Days of annual leave a year.
+  leaveDays Int       @default(28)
+  notes     String?
+  createdAt DateTime  @default(now())
+
+  documents     CompanyDocument[]
+  leaves        Leave[]
+  salaryRates   SalaryRate[]
+  salaryEntries SalaryEntry[]
+}
+
+model Vehicle {
+  id        String   @id @default(cuid())
+  plate     String   @unique
+  name      String
+  year      Int?
+  vin       String?
+  /// Who usually drives it.
+  driverId  String?
+  driver    User?    @relation(fields: [driverId], references: [id])
+  active    Boolean  @default(true)
+  notes     String?
+  createdAt DateTime @default(now())
+
+  documents CompanyDocument[]
+  services  VehicleService[]
+  refuels   Refuel[]
+}
+
+/// A document of an employee or of a vehicle (exactly one of the two).
+model CompanyDocument {
+  id          String       @id @default(cuid())
+  employeeId  String?
+  employee    Employee?    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  vehicleId   String?
+  vehicle     Vehicle?     @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  kind        DocumentKind
+  title       String?
+  /// Relative to UPLOAD_DIR, in page order.
+  files       String[]
+  expiresAt   DateTime?    @db.Date
+  /// Hidden from dispatchers (for example a contract that states the salary).
+  adminOnly   Boolean      @default(false)
+  createdById String?
+  createdAt   DateTime     @default(now())
+
+  @@index([employeeId])
+  @@index([vehicleId])
+}
+
+model Leave {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  kind        LeaveKind
+  startDate   DateTime  @db.Date
+  /// The last day off.
+  endDate     DateTime  @db.Date
+  /// Days counted: the calendar days, less the public holidays the office takes out.
+  days        Int
+  note        String?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@index([employeeId])
+}
+
+/// The monthly salary from a month on, until the next row. Salaries are read and written by admins only.
+model SalaryRate {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  /// First day of the month.
+  fromMonth  DateTime @db.Date
+  /// bani
+  amount     Int
+  createdAt  DateTime @default(now())
+
+  @@unique([employeeId, fromMonth])
+}
+
+/// Money given for a month's salary, or a deduction that lowers what is left to pay.
+model SalaryEntry {
+  id           String          @id @default(cuid())
+  employeeId   String
+  employee     Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  /// First day of the month the money is for.
+  month        DateTime        @db.Date
+  kind         SalaryEntryKind
+  /// bani
+  amount       Int
+  paidAt       DateTime        @db.Date
+  note         String?
+  recordedById String?
+  createdAt    DateTime        @default(now())
+
+  @@index([employeeId])
+}
+
+model VehicleService {
+  id          String      @id @default(cuid())
+  vehicleId   String
+  vehicle     Vehicle     @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  kind        ServiceKind
+  doneAt      DateTime    @db.Date
+  /// Technical inspection only.
+  validUntil  DateTime?   @db.Date
+  odometerKm  Int?
+  note        String?
+  createdById String?
+  createdAt   DateTime    @default(now())
+
+  @@index([vehicleId])
+}
+
+/// Fuel bought with the company card. Drivers add it from the courier app with a photo of the receipt.
+model Refuel {
+  id          String   @id @default(cuid())
+  vehicleId   String
+  vehicle     Vehicle  @relation(fields: [vehicleId], references: [id])
+  driverId    String?
+  driver      User?    @relation(fields: [driverId], references: [id])
+  filledAt    DateTime @default(now())
+  milliliters Int
+  /// bani
+  amount      Int
+  /// Photo of the receipt, relative to UPLOAD_DIR. Missing only when the office adds the refuel by hand.
+  photoPath   String?
+  createdAt   DateTime @default(now())
+
+  @@index([vehicleId, filledAt])
+  @@index([driverId, filledAt])
 }

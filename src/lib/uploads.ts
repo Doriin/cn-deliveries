@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
+import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_FILES } from "./company";
 
 const ROOT = path.resolve(process.env.UPLOAD_DIR ?? "./uploads");
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -22,6 +23,35 @@ export async function saveImageFile(file: FormDataEntryValue | null, prefix: str
   return write(Buffer.from(await file.arrayBuffer()), ext, prefix);
 }
 
+/** What the first bytes say the file is, whatever its name or declared type. */
+function sniff(buf: Buffer): string | null {
+  if (buf.subarray(0, 5).toString("latin1") === "%PDF-") return "pdf";
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpg";
+  if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
+  if (buf.subarray(0, 4).toString("latin1") === "RIFF" && buf.subarray(8, 12).toString("latin1") === "WEBP") return "webp";
+  return null;
+}
+
+/** Saves the pages of a document (PDF or images). All of them are checked before any is written. Throws "invalidDocument". */
+export async function saveDocumentFiles(files: FormDataEntryValue[], prefix: string): Promise<string[]> {
+  const real = files.filter((f): f is File => typeof f !== "string" && f.size > 0);
+  if (real.length > MAX_DOCUMENT_FILES || real.reduce((a, f) => a + f.size, 0) > MAX_DOCUMENT_BYTES) throw new Error("invalidDocument");
+  const pages = await Promise.all(real.map(async (f) => {
+    const buf = Buffer.from(await f.arrayBuffer());
+    return { buf, ext: sniff(buf) };
+  }));
+  if (pages.some((p) => !p.ext)) throw new Error("invalidDocument");
+  return Promise.all(pages.map((p) => write(p.buf, p.ext!, prefix)));
+}
+
+/** Removes stored files. One that is already gone is fine. */
+export async function deleteFiles(rels: string[]): Promise<void> {
+  for (const rel of rels) {
+    const full = resolveUpload(rel);
+    if (full) await fs.rm(full, { force: true });
+  }
+}
+
 /** Saves a `data:image/png;base64,...` string (signature pad). */
 export async function saveDataUrl(dataUrl: FormDataEntryValue | null, prefix: string): Promise<string | null> {
   if (typeof dataUrl !== "string" || !dataUrl) return null;
@@ -40,5 +70,6 @@ export function resolveUpload(rel: string): string | null {
 
 export function contentType(rel: string): string {
   const ext = path.extname(rel).slice(1);
+  if (ext === "pdf") return "application/pdf";
   return Object.entries(TYPES).find(([, e]) => e === ext)?.[0] ?? "application/octet-stream";
 }

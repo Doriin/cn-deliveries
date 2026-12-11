@@ -134,6 +134,18 @@ The owner asked to be able to fix orders entered by mistake. Office only (admin,
 - [x] A key belongs to one shop: `/connect` from another shop address answers `keyInUse` (a staging copy needs its own key).
 - Not verified: a real WooCommerce, PrestaShop or OpenCart shop, and a real Shopify store (needs a Shopify Partner account, the server online over HTTPS and its IP in the app's IP allowlist).
 
+## Staff and vehicles (2026-12-10)
+The owner asked for a place for the company's people (documents, salaries, leave) and vehicles (documents, inspection, oil change, refuels), with drivers sending their fuel receipts.
+- [x] Menu "Firma" (`/company`): Personal and Mașini, a list and a page each (`src/app/(office)/company/`, components in `src/components/company/`). Rules in `src/lib/company.ts` (tested), loading in `src/lib/companyData.ts`, actions in `src/app/actions/company.ts`. Migration `20261210030000_company`.
+- [x] Staff: documents (PDF or photos, 10 files and 20 MB together, optional expiry date), leave (28 days a year by default, per employee; calendar days, the number can be corrected), salary per month from a given month on, and each advance, salary, bonus or deduction, with what is left to pay. An employee can be tied to their login.
+- [x] Vehicles: inspection (valid one year by default), oil change with the mileage, documents, refuels by month with liters, amount, driver and receipt. Older records are kept; a document replaced by a newer one of the same kind stops asking for attention.
+- [x] Courier app: 4th tab "Alimentare" (`/courier/fuel`): receipt photo (required), liters, amount; the vehicle is asked only when there are several. The office can add, correct and delete refuels.
+- [x] Dates that run out within 30 days, or already have, are coloured in the lists and shown as one row in "De rezolvat" on the homepage.
+- [x] Access: salaries and documents marked "Vede doar administratorul" are for admins; dispatchers see the rest; couriers see only their own receipts. `/api/files` decides by what a file belongs to (`src/lib/fileAccess.ts`, tested) and refuses a file nothing refers to, so a new kind of upload has to be added there.
+- [x] Top bar: it was cut off on the right at 1280px in Romanian and more in Russian and English; it now folds in steps (`base.css`).
+- [x] Verified in the browser as admin, dispatcher, courier and client: adding, correcting and deleting everything above, refused files, all three languages, office and courier on a phone-sized screen. 166 tests, typecheck and production build pass.
+- Not verified: a real phone.
+
 ## Phase 3 — Clients & recipients
 - [x] Public tracking page (built early, see design pass)
 - [x] COD payouts & monthly statements (office side, see Client accounts)

@@ -8,9 +8,11 @@ const nextConfig: NextConfig = {
   // A second local dev server (e.g. a preview on another port) needs its own build folder.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   serverExternalPackages: ["bwip-js", "googleapis"],
-  // Delivery photos + signatures are sent through server actions.
+  // Delivery photos, signatures and scanned documents (up to 20 MB) are sent through server actions.
+  // The middleware passes the body on, so it needs the same limit or the upload arrives cut short.
   experimental: {
-    serverActions: { bodySizeLimit: "10mb" },
+    serverActions: { bodySizeLimit: "22mb" },
+    middlewareClientMaxBodySize: "22mb",
     // Icon packs used by the nav designs; without this every page pulls in the whole pack.
     optimizePackageImports: ["@phosphor-icons/react", "@remixicon/react"],
   },

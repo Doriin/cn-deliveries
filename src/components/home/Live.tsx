@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { AlertTriangle, Banknote, ChevronRight, CircleCheck, MapPinOff, PackagePlus, Phone, Plus, RefreshCw, Truck, UserPlus } from "lucide-react";
+import { AlertTriangle, Banknote, CalendarClock, ChevronRight, CircleCheck, MapPinOff, PackagePlus, Phone, Plus, RefreshCw, Truck, UserPlus } from "lucide-react";
 import type { PaymentMethod } from "@prisma/client";
 import type { Day, DayCourier, DayTask } from "@/lib/day";
-import { fmtDayLong } from "@/lib/dates";
+import type { Reminder } from "@/lib/companyData";
+import { fmtDayLong, fmtDayShort } from "@/lib/dates";
 import { btnClass, LinkButton } from "@/components/ui";
 import { AssignMenu, ConfirmOrder, ReceiveCash } from "@/components/day/shared";
 import { Columns, SegBar, type Part } from "./charts";
@@ -18,7 +20,7 @@ const TASKS_SHOWN = 6;
 type Flow = { hours: { today: number[]; typical: number[] }; paid: Record<PaymentMethod, number> };
 
 /** The live half of the homepage: today's progress, money, what needs the office, and each courier. */
-export async function Live({ day, flow }: { day: Day; flow: Flow }) {
+export async function Live({ day, flow, reminders }: { day: Day; flow: Flow; reminders: Reminder[] }) {
   const [t, tg, tr, ts, tc, locale] = await Promise.all([
     getTranslations("home"), getTranslations("day.group"), getTranslations("reason"), getTranslations("status"), getTranslations("common"), getLocale(),
   ]);
@@ -87,7 +89,7 @@ export async function Live({ day, flow }: { day: Day; flow: Flow }) {
       </Tips>
 
       <div className="hm-grid hm-grid-ops">
-        <Attention day={day} t={t} tr={tr} ts={ts} f={f} />
+        <Attention day={day} t={t} tr={tr} ts={ts} f={f}>{reminders.length > 0 && <Renewals reminders={reminders} />}</Attention>
         <section className="hm-couriers" aria-labelledby="hm-couriers">
           <h2 id="hm-couriers" className="hm-h">{t("couriers")}<span>{t("couriersHint")}</span></h2>
           {day.couriers.length === 0 ? <p className="hm-empty">{t("noCouriers")}</p> : (
@@ -104,7 +106,22 @@ type Tr = T;
 type Ts = T;
 type F = ReturnType<typeof formats>;
 
-function Attention({ day, t, tr, ts, f }: { day: Day; t: T; tr: Tr; ts: Ts; f: F }) {
+/** Documents and inspections that ran out or soon will: one row, however many there are. */
+async function Renewals({ reminders }: { reminders: Reminder[] }) {
+  const [t, tc, locale] = await Promise.all([getTranslations("home"), getTranslations("company"), getLocale()]);
+  const name = (r: Reminder) => `${r.who}: ${r.what === "OTHER" ? r.title : tc(`doc.${r.what}`)}, ${fmtDayShort(r.date, locale)}`;
+  const one = reminders.length === 1 ? reminders[0] : null;
+  return (
+    <li data-tone={reminders.some((r) => r.state === "expired") ? "bad" : "assign"}>
+      <CalendarClock size={16} aria-hidden />
+      <div className="txt"><b>{one ? name(one) : t("remindersTitle", { count: reminders.length })}</b><span>{one ? tc(`expiry.${one.state}`, { date: fmtDayShort(one.date, locale) }) : reminders.slice(0, 3).map(name).join(" · ")}</span></div>
+      <div className="acts"><LinkButton href={one || reminders.every((r) => r.href === reminders[0].href) ? reminders[0].href : reminders[0].href.replace(/\/[^/]+$/, "")} variant="secondary" size="sm">{t("reminderSee")}</LinkButton></div>
+    </li>
+  );
+}
+
+/** `children`: a row that does not come from today's parcels, shown first. */
+function Attention({ day, t, tr, ts, f, children }: { day: Day; t: T; tr: Tr; ts: Ts; f: F; children?: ReactNode }) {
   const row = (k: DayTask) => {
     switch (k.kind) {
       case "problem": {
@@ -171,16 +188,18 @@ function Attention({ day, t, tr, ts, f }: { day: Day; t: T; tr: Tr; ts: Ts; f: F
         );
     }
   };
-  const first = day.tasks.slice(0, TASKS_SHOWN);
-  const more = day.tasks.slice(TASKS_SHOWN);
+  const shown = children ? TASKS_SHOWN - 1 : TASKS_SHOWN;
+  const first = day.tasks.slice(0, shown);
+  const more = day.tasks.slice(shown);
+  const count = day.tasks.length + (children ? 1 : 0);
   return (
     <section className="hm-card hm-todo" aria-labelledby="hm-todo">
-      <h2 id="hm-todo" className="hm-h">{t("todo")}<span className="hm-count">{day.tasks.length}</span></h2>
-      {day.tasks.length === 0 ? (
+      <h2 id="hm-todo" className="hm-h">{t("todo")}<span className="hm-count">{count}</span></h2>
+      {count === 0 ? (
         <p className="hm-calm"><CircleCheck size={18} aria-hidden />{t("todoEmpty")}</p>
       ) : (
         <>
-          <ul>{first.map(row)}</ul>
+          <ul>{children}{first.map(row)}</ul>
           {more.length > 0 && (
             <details>
               <summary>{t("showMore", { count: more.length })}</summary>

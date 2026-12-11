@@ -185,7 +185,7 @@
   .cr-manual .cr-qbtn { flex: none; height: 3rem; }
 
   /* ---------- tab bar ---------- */
-  .cr-nav { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; max-width: 32rem; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); padding: var(--cr-nav-pt) 0 max(var(--cr-nav-pb), env(safe-area-inset-bottom)); background: var(--d-surface); border-top: 1px solid var(--d-line-2); }
+  .cr-nav { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; max-width: 32rem; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); padding: var(--cr-nav-pt) 0 max(var(--cr-nav-pb), env(safe-area-inset-bottom)); background: var(--d-surface); border-top: 1px solid var(--d-line-2); }
   .cr-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: var(--cr-tab-h); color: var(--d-ink-3); font-size: 0.71875rem; font-weight: 500; line-height: 1.1; }
   .cr-tab[aria-current="page"] { color: var(--cr-on); }
   .cr-tab-ico { display: grid; place-items: center; }

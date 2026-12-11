@@ -1,4 +1,6 @@
 import { getLocale } from "next-intl/server";
+import { requireUser, OFFICE_ROLES } from "@/lib/auth";
+import { loadReminders } from "@/lib/companyData";
 import { db } from "@/lib/db";
 import { loadDay } from "@/lib/day";
 import { loadStats, loadTodayFlow, parsePeriod } from "@/lib/stats";
@@ -9,19 +11,21 @@ import { Performance } from "@/components/home/Performance";
 
 /** The homepage: today live at the top, how the last 7/30/90 days went below. The same page in every design. */
 export default async function HomePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const user = await requireUser(OFFICE_ROLES);
   const period = parsePeriod((await searchParams).p);
-  const [day, flow, stats, couriers, zones, locale] = await Promise.all([
+  const [day, flow, stats, couriers, zones, locale, reminders] = await Promise.all([
     loadDay(),
     loadTodayFlow(),
     loadStats(period),
     db.user.findMany({ where: { role: "COURIER" }, select: { id: true, name: true } }),
     db.zone.findMany(),
     getLocale(),
+    loadReminders(user.role),
   ]);
   return (
     <div className="hm">
       <AutoRefresh seconds={30} />
-      <Live day={day} flow={flow} />
+      <Live day={day} flow={flow} reminders={reminders} />
       <Performance
         stats={stats}
         period={period}

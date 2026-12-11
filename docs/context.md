@@ -74,6 +74,12 @@ Zones and prices are editable in settings, and individual clients can have their
 - The fee comes from the locality and weight; a locality that is not in the list gets its fee from the office.
 - After delivery the client sees who received the parcel, when, the photo and the signature. Staff names and office notes are never shown.
 
+## Staff and vehicles (built; agreed with the owner 2026-12-10)
+- Dispatchers see staff documents and leave; only the admin sees salaries.
+- Salary is a monthly amount plus each payment made (advance, salary, bonus, deduction), and the month shows what is left to pay.
+- Leave is kept as periods with the days left, 28 days a year unless set otherwise for the employee.
+- Fuel is always paid with the company card, so a refuel never changes the cash a courier hands over.
+
 ## Dispatch scheduling
 - The office can choose Today, Tomorrow, or a calendar date and assign a courier when entering an order or opening a received order, including orders imported from Google Sheets.
 - Delivery dates follow Chișinău time. An open order enters its courier's daily route on the scheduled day and stays there if overdue. Orders without a date are eligible immediately.

@@ -26,6 +26,7 @@ export default async function OfficeLayout({ children }: { children: React.React
     { href: "/manifest", label: t("manifest"), short: t("manifestShort"), icon: "manifest", group: 0 },
     { href: "/cod", label: t("cod"), icon: "cod", group: 1 },
     { href: "/clients", label: t("clients"), icon: "clients", group: 1 },
+    { href: "/company", label: t("company"), icon: "company", group: 1 },
   ];
   const admin: NavItem[] = [
     { href: "/sync", label: t("sync"), icon: "sync", group: 2 },

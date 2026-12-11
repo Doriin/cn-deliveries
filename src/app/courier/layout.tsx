@@ -70,7 +70,7 @@ export default async function CourierLayout({ children }: { children: React.Reac
         </AccountSheet>
       </div>
       <main className="cr-main">{children}</main>
-      <CourierNav route={design === "expres"} labels={{ today: t(design === "expres" ? "navRoute" : "navToday"), scan: t("navScan"), cash: t("navCash") }} />
+      <CourierNav route={design === "expres"} labels={{ today: t(design === "expres" ? "navRoute" : "navToday"), scan: t("navScan"), cash: t("navCash"), fuel: t("navFuel") }} />
     </div>
   );
 }

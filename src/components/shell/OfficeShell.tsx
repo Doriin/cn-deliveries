@@ -151,7 +151,7 @@ export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, lab
 
   /* Triaj: a quiet sidebar with a workspace header, a command line and two-key jumps */
   if (shell === "inbox") {
-    const keys: Record<string, string> = { dashboard: "i", shipments: "s", scan: "b", manifest: "m", cod: "c", clients: "k", sync: "g", users: "u", zones: "z", design: "d" };
+    const keys: Record<string, string> = { dashboard: "i", shipments: "s", scan: "b", manifest: "m", cod: "c", clients: "k", company: "f", sync: "g", users: "u", zones: "z", design: "d" };
     const map = Object.fromEntries(all.map((i) => [keys[i.icon] ?? "", i.href]).filter(([k]) => k));
     return (
       <div className="sh sh-inbox">

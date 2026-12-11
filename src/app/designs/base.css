@@ -174,13 +174,36 @@
   :is([data-design="dispecerat"], [data-design="semnal"]) :is(.sh-bar, .sh-mobile) .sh-new.ui-btn-primary { background: #fff; color: var(--color-brand-700); }
   @media (hover: hover) { :is([data-design="dispecerat"], [data-design="semnal"]) :is(.sh-bar, .sh-mobile) .sh-new.ui-btn-primary:hover { background: var(--color-brand-50); } }
   /* small laptops: the menu keeps its words, the buttons fall back to icons */
-  @media (max-width: 1239px) {
+  @media (max-width: 1439px) {
+    .sh-bar .sh-link { padding: 0 0.6rem; }
+    .sh-bar .sh-only-icon.sh-wide { width: var(--d-ctl-h); padding: 0; }
+    .sh-bar .sh-only-icon.sh-wide span { display: none; }
+  }
+  @media (max-width: 1119px) { .sh-bar .sh-search { min-width: 4rem; } .sh-bar .sh-search kbd { display: none; } }
+  @media (max-width: 1279px) {
     .sh-bar { padding: 0 0.75rem 0 1rem; }
     .sh-bar .sh-brand { margin-right: 0.6rem; }
     .sh-bar .sh-link { padding: 0 0.5rem; }
     .sh-bar .sh-new span { display: none; }
     .sh-bar .sh-new { width: var(--d-ctl-h); padding: 0; }
   }
+  /* the Russian and English menus are longer, so they take the same steps on wider screens */
+  @media (max-width: 1679px) {
+    :is(.sh-bar:not(:lang(ro)), [data-design="verde"] .sh-bar) .sh-link { padding: 0 0.6rem; }
+    :is(.sh-bar:not(:lang(ro)), [data-design="verde"] .sh-bar) .sh-only-icon.sh-wide { width: var(--d-ctl-h); padding: 0; }
+    :is(.sh-bar:not(:lang(ro)), [data-design="verde"] .sh-bar) .sh-only-icon.sh-wide span { display: none; }
+  }
+  @media (max-width: 1519px) {
+    :is(.sh-bar:not(:lang(ro)), [data-design="verde"] .sh-bar) .sh-link { padding: 0 0.5rem; }
+    :is(.sh-bar:not(:lang(ro)), [data-design="verde"] .sh-bar) .sh-new span { display: none; }
+    :is(.sh-bar:not(:lang(ro)), [data-design="verde"] .sh-bar) .sh-new { width: var(--d-ctl-h); padding: 0; }
+    :is(.sh-bar:not(:lang(ro)), [data-design="verde"] .sh-bar) .sh-search { min-width: 4rem; }
+  }
+  @media (max-width: 1279px) {
+    :is(.sh-bar:not(:lang(ro)), [data-design="verde"] .sh-bar) .brand-word { display: none; }
+    :is(.sh-bar:not(:lang(ro)), [data-design="verde"] .sh-bar) .sh-link { padding: 0 0.375rem; font-size: 0.8125rem; }
+  }
+  @media (max-width: 1119px) { :is(.sh-bar:not(:lang(ro)), [data-design="verde"] .sh-bar) .sh-link { padding: 0 0.3rem; } }
   .sh-bar .sh-more, .sh-bar .sh-more .sh-menu { display: flex; }
   .sh-bar .sh-more .sh-link { height: 100%; }
   .sh-bar .sh-more .sh-pop { right: auto; left: 0; transform-origin: 0 0; }

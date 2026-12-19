@@ -5,9 +5,18 @@ import net from "node:net";
 
 /** Sends JSON to an address a client gave us, refusing this server's own network unless `ALLOW_PRIVATE_WEBHOOKS=1`. */
 
+// Every range that is not a plain public address (IANA special-purpose registries): private networks, this host, link-local
+// (cloud metadata), carrier NAT, benchmarking, documentation, multicast and reserved; in IPv6 also the ranges that carry an
+// IPv4 address inside (NAT64, 6to4, Teredo), which could lead back to one of these. IPv4-mapped IPv6 (::ffff:a.b.c.d)
+// is checked against the IPv4 list by BlockList itself.
 const PRIVATE = new net.BlockList();
-for (const [ip, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.168.0.0", 16], ["224.0.0.0", 3]] as const) PRIVATE.addSubnet(ip, bits, "ipv4");
-for (const [ip, bits] of [["::", 127], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]] as const) PRIVATE.addSubnet(ip, bits, "ipv6");
+for (const [ip, bits] of [
+  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24],
+  ["192.0.2.0", 24], ["192.88.99.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 3],
+] as const) PRIVATE.addSubnet(ip, bits, "ipv4");
+for (const [ip, bits] of [
+  ["::", 96], ["64:ff9b::", 96], ["64:ff9b:1::", 48], ["100::", 64], ["2001::", 32], ["2001:db8::", 32], ["2002::", 16], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8],
+] as const) PRIVATE.addSubnet(ip, bits, "ipv6");
 
 export function isPrivateIp(ip: string): boolean {
   const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i)?.[1];

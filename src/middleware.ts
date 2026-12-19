@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { DESIGN_PREVIEW_HEADER } from "@/lib/design";
+import { anonymousBodyRefused } from "@/lib/requestLimits";
 
 const PUBLIC = ["/login", "/track", "/api/health", "/api/v1", "/api/shopify", "/manifest.webmanifest", "/icons", "/brand"];
 /** All a client can open. Guarded here as well as in the pages: a page can be fetched without the layout that checks its user. */
@@ -10,8 +11,11 @@ const under = (pathname: string, pages: string[]) => pages.some((p) => pathname 
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (under(pathname, PUBLIC)) return NextResponse.next();
   const session = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
+  if (!session && anonymousBodyRefused(req.method, req.headers.get("content-length"), req.headers.get("transfer-encoding"))) {
+    return new NextResponse(null, { status: 413 });
+  }
+  if (under(pathname, PUBLIC)) return NextResponse.next();
   if (!session) {
     // A form sent after the session ended: the action itself answers with a redirect to /login that the page can follow.
     // Redirecting the POST here would hand the page HTML it cannot read and break it.

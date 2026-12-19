@@ -1,0 +1,16 @@
+# HTTPS in front of the TMS (docker-compose.yml). Caddy gets and renews the certificate for TMS_DOMAIN on its own:
+# the domain must point at this server, and ports 80 and 443 must be open.
+{$TMS_DOMAIN:localhost} {
+	encode zstd gzip
+
+	# Photos and documents go up to 22 MB; nothing larger reaches the app.
+	request_body {
+		max_size 25MB
+	}
+
+	# The app sends its own security headers; this one only says less about the server.
+	header -Server
+
+	# No access log: addresses hold tracking keys, and who opened what is personal data.
+	reverse_proxy app:3000
+}

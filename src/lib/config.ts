@@ -11,6 +11,8 @@ export function configProblems(env: Record<string, string | undefined> = process
   }
   const session = env.SESSION_SECRET ?? "";
   if (session.length < 32 || session.startsWith("change-me")) problems.push("SESSION_SECRET must be a random string of at least 32 characters (openssl rand -base64 32)");
+  // The local database password from docker-compose.yml and .env.example is public.
+  if ((env.DATABASE_URL ?? "").includes(":cn_local_pw@")) problems.push("DATABASE_URL uses the public local password: set POSTGRES_PASSWORD (letters and digits, e.g. openssl rand -hex 24)");
   const key = env.ENCRYPTION_KEY ?? "";
   if (key.length < 32 || key.startsWith("change-me")) problems.push("ENCRYPTION_KEY must be a random string of at least 32 characters (openssl rand -base64 32)");
   else if (key === session) problems.push("ENCRYPTION_KEY must not be the same as SESSION_SECRET");

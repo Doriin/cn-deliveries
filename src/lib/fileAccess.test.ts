@@ -9,7 +9,7 @@ const client = { id: "k", role: "CLIENT", clientId: "shop" } as const;
 const contract: FileOwner = { kind: "document", adminOnly: true };
 const licence: FileOwner = { kind: "document", adminOnly: false };
 const receipt: FileOwner = { kind: "receipt", driverId: "c" };
-const proof: FileOwner = { kind: "proof", clientId: "shop", shown: true };
+const proof: FileOwner = { kind: "proof", clientId: "shop", shown: true, couriers: ["c"] };
 
 describe("canOpenFile", () => {
   it("company documents are for the office, and some only for admins", () => {
@@ -24,8 +24,10 @@ describe("canOpenFile", () => {
     expect(canOpenFile(dispatcher, receipt)).toBe(true);
     expect(canOpenFile(client, receipt)).toBe(false);
   });
-  it("proofs of delivery: staff, and the client whose order it is", () => {
+  it("proofs of delivery: the office, the parcel's drivers, and the client whose order it is", () => {
     for (const who of [admin, dispatcher, courier, client]) expect(canOpenFile(who, proof)).toBe(true);
+    expect(canOpenFile({ ...courier, id: "other" }, proof)).toBe(false);
+    expect(canOpenFile(courier, { ...proof, couriers: [] })).toBe(false);
     expect(canOpenFile({ ...client, clientId: "other" }, proof)).toBe(false);
     expect(canOpenFile({ ...client, clientId: null }, proof)).toBe(false);
     expect(canOpenFile(client, { ...proof, shown: false })).toBe(false);

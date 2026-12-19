@@ -212,6 +212,17 @@ The owner asked to go on with the review's second priority.
 - Not verified: the phone camera under the new policy (the test browser has no camera), a real Shopify install.
 - Later: Next 16 and Prisma 7 (both major upgrades).
 
+## Security, third part and the server (2026-12-19)
+- [x] Photos (delivery, fuel receipts, pictures in documents) and signatures are judged by their bytes, turned upright and written again without EXIF/GPS on the server (`cleanImage()` in `src/lib/uploads.ts`, `sharp`), even when the phone's own resize failed.
+- [x] A driver opens a delivery photo or signature only if they took it or the parcel is theirs now (`src/lib/fileAccess.ts`); the office sees all, a client only its own delivered parcels.
+- [x] Without a session the middleware turns away any body over 1 MB, or of unknown size (`src/lib/requestLimits.ts`); Caddy stops anything over 25 MB.
+- [x] Shop status updates also refuse benchmarking, documentation and NAT64/6to4/Teredo ranges (`src/lib/safePost.ts`).
+- [x] Login answers as fast for an unknown email as for a wrong password (checked: dummy compare in `actions/auth.ts`).
+- [x] Docker: the app runs as `node` with its code read-only; uploads live in the `uploads` volume; health checks on db and app; the live server refuses the public `cn_local_pw` database password; `.dockerignore` keeps `.git`, `.env*` and dev folders out of the image.
+- [x] `deploy/Caddyfile` (HTTPS for `TMS_DOMAIN`, Caddy service in `docker-compose.yml`), `deploy/backup.sh` (daily, encrypted with an age public key, database and uploads, optional copy to another server with rclone, old ones removed), `deploy/firewall.sh` (ufw: SSH, 80, 443 only; SSH keys only; automatic security updates).
+- Verified on a copy of the database: large anonymous requests get 413, small ones pass; a driver gets 403 on another driver's photo and 200 on their own; a fuel receipt with GPS data is saved without it. The built image runs as `node`, answers `/api/health`, writes only to uploads, loads `sharp`, refuses `cn_local_pw`. 278 tests and typecheck pass.
+- Not verified: Caddy, the backup and the firewall scripts (no server yet; shellcheck passes).
+
 ## Phase 3 — Clients & recipients
 - [x] Public tracking page (built early, see design pass)
 - [x] COD payouts & monthly statements (office side, see Client accounts)
@@ -220,7 +231,8 @@ The owner asked to go on with the review's second priority.
 - [ ] Telegram + Viber notifications, SMS later
 
 ## Phase 4 — Deploy
-- [ ] VPS, Docker Compose, Caddy HTTPS, backups
+- [x] Docker Compose, Caddy HTTPS, encrypted backups, firewall script (`deploy/`)
+- [ ] VPS, DNS for `TMS_DOMAIN`, first run of `deploy/firewall.sh` and the backup cron
 
 ## Open items / waiting on owner
 - Google Cloud service account JSON (needed for the Sheets sync).
@@ -229,7 +241,9 @@ The owner asked to go on with the review's second priority.
 - Google Sheets sync is not yet tested against a real sheet (needs the service account).
 - Local DB contains demo data (Demo Shop SRL, Demo Print Agency, couriers Ion/Vasile, 3 test shipments). Reset with `npx prisma migrate reset` before real use.
 - Label + tracking page phone number: set `COMPANY_PHONE` in `.env`.
-- On the server set `PUBLIC_URL` (https), `SESSION_SECRET` and `ENCRYPTION_KEY` (two different random strings, keep a copy of the second): it does not start without them.
+- On the server set `PUBLIC_URL` (https), `SESSION_SECRET` and `ENCRYPTION_KEY` (two different random strings, keep a copy of the second) and `POSTGRES_PASSWORD`: it does not start without them. Also `TMS_DOMAIN` and `BACKUP_AGE_RECIPIENT` (the private backup key stays off the server).
+- Owner: check who the Google Sheet is shared with (only the service account and the office).
+- Owner: decide how long phones, addresses, delivery photos and signatures are kept (Law 133/2011); nothing is deleted on its own yet.
 - List of localities per zone (seeded with a starter list; owner can extend it in settings).
 
 ## Log

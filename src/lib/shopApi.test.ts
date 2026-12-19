@@ -76,7 +76,8 @@ describe("API keys and signatures", () => {
     expect(cleanUrl("javascript:alert(1)")).toBeNull();
     expect(cleanUrl("ftp://shop.md")).toBeNull();
     expect(["127.0.0.1", "10.1.2.3", "192.168.1.1", "169.254.169.254", "::1", "fd00::1", "::ffff:127.0.0.1"].every(isPrivateIp)).toBe(true);
-    expect(["8.8.8.8", "185.10.10.10", "2a00:1450::1"].some(isPrivateIp)).toBe(false);
+    expect(["198.18.0.1", "198.19.255.1", "192.0.0.8", "64:ff9b::7f00:1", "2002:7f00:1::1", "2001:0:4136::1", "::ffff:7f00:1", "::"].every(isPrivateIp)).toBe(true);
+    expect(["8.8.8.8", "185.10.10.10", "198.20.0.1", "2a00:1450::1", "::ffff:8.8.8.8"].some(isPrivateIp)).toBe(false);
   });
 
   it("tells one shop from another, whatever the scheme or www", () => {

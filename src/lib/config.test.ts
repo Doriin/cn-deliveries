@@ -6,6 +6,7 @@ const good = {
   PUBLIC_URL: "https://tms.cn-deliveries.com",
   SESSION_SECRET: "a".repeat(32),
   ENCRYPTION_KEY: "b".repeat(32),
+  DATABASE_URL: "postgresql://cn:3f9a1c0e7b@db:5432/cn_tms",
 };
 
 describe("configProblems", () => {
@@ -26,5 +27,6 @@ describe("configProblems", () => {
     expect(configProblems({ ...good, SESSION_SECRET: "change-me-to-a-long-random-string-at-least-32-chars" })[0]).toMatch(/^SESSION_SECRET/);
     expect(configProblems({ ...good, ENCRYPTION_KEY: "short" })[0]).toMatch(/^ENCRYPTION_KEY/);
     expect(configProblems({ ...good, ENCRYPTION_KEY: good.SESSION_SECRET })[0]).toMatch(/not be the same/);
+    expect(configProblems({ ...good, DATABASE_URL: "postgresql://cn:cn_local_pw@db:5432/cn_tms" })[0]).toMatch(/^DATABASE_URL/);
   });
 });

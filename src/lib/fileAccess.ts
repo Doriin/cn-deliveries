@@ -5,8 +5,11 @@ import { db } from "./db";
 export type FileOwner =
   | { kind: "document"; adminOnly: boolean }
   | { kind: "receipt"; driverId: string | null }
-  /** `shown`: the client may see it (proof of a delivery that stands, for an active client). */
-  | { kind: "proof"; clientId: string; shown: boolean };
+  /**
+   * `shown`: the client may see it (proof of a delivery that stands, for an active client).
+   * `couriers`: the drivers who may see it: whoever took the photo or signature, and whoever has the parcel now.
+   */
+  | { kind: "proof"; clientId: string; shown: boolean; couriers: string[] };
 
 type Viewer = { id: string; role: Role; clientId: string | null };
 
@@ -19,7 +22,8 @@ export function canOpenFile(user: Viewer, owner: FileOwner | null): boolean {
     case "receipt":
       return office || (user.role === "COURIER" && owner.driverId === user.id);
     case "proof":
-      return user.role === "CLIENT" ? owner.shown && !!user.clientId && owner.clientId === user.clientId : true;
+      if (user.role === "CLIENT") return owner.shown && !!user.clientId && owner.clientId === user.clientId;
+      return office || (user.role === "COURIER" && owner.couriers.includes(user.id));
   }
 }
 
@@ -34,8 +38,13 @@ export async function fileOwner(path: string, user: Viewer): Promise<FileOwner |
       OR: [{ photoPath: path }, { signaturePath: path }],
       ...(user.role === "CLIENT" && { toStatus: "DELIVERED", undoneAt: null, shipment: { clientId: user.clientId ?? "", client: { active: true } } }),
     },
-    select: { toStatus: true, undoneAt: true, shipment: { select: { clientId: true, client: { select: { active: true } } } } },
+    select: { toStatus: true, undoneAt: true, userId: true, shipment: { select: { clientId: true, courierId: true, client: { select: { active: true } } } } },
   });
   if (!proof) return null;
-  return { kind: "proof", clientId: proof.shipment.clientId, shown: proof.toStatus === "DELIVERED" && !proof.undoneAt && proof.shipment.client.active };
+  return {
+    kind: "proof",
+    clientId: proof.shipment.clientId,
+    shown: proof.toStatus === "DELIVERED" && !proof.undoneAt && proof.shipment.client.active,
+    couriers: [proof.userId, proof.shipment.courierId].filter((id): id is string => !!id),
+  };
 }

@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
+import sharp from "sharp";
 import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_FILES } from "./company";
 
 const ROOT = path.resolve(process.env.UPLOAD_DIR ?? "./uploads");
@@ -15,12 +16,30 @@ async function write(buf: Buffer, ext: string, prefix: string): Promise<string> 
   return rel;
 }
 
+/**
+ * A photo as it is kept: judged by its bytes (not its name or declared type), turned upright, and written again without
+ * EXIF, GPS or other metadata. The courier app already does this in the phone; this covers a phone where that failed,
+ * and anything sent some other way. Throws "invalidFile" for anything that is not a JPEG, PNG or WebP picture.
+ */
+export async function cleanImage(buf: Buffer): Promise<{ buf: Buffer; ext: string }> {
+  const ext = sniff(buf);
+  if (ext !== "jpg" && ext !== "png" && ext !== "webp") throw new Error("invalidFile");
+  try {
+    // 100 megapixels: any phone photo, but not a small file that unpacks into gigabytes.
+    const img = sharp(buf, { limitInputPixels: 100_000_000 }).rotate();
+    const out = ext === "jpg" ? img.jpeg({ quality: 88 }) : ext === "png" ? img.png() : img.webp({ quality: 88 });
+    return { buf: await out.toBuffer(), ext };
+  } catch {
+    throw new Error("invalidFile");
+  }
+}
+
 /** Saves an uploaded image. Returns the relative path, null when empty, or throws "invalidFile". */
 export async function saveImageFile(file: FormDataEntryValue | null, prefix: string): Promise<string | null> {
   if (!file || typeof file === "string" || file.size === 0) return null;
-  const ext = TYPES[file.type];
-  if (!ext || file.size > MAX_BYTES) throw new Error("invalidFile");
-  return write(Buffer.from(await file.arrayBuffer()), ext, prefix);
+  if (file.size > MAX_BYTES) throw new Error("invalidFile");
+  const image = await cleanImage(Buffer.from(await file.arrayBuffer()));
+  return write(image.buf, image.ext, prefix);
 }
 
 /** What the first bytes say the file is, whatever its name or declared type. */
@@ -38,7 +57,10 @@ export async function saveDocumentFiles(files: FormDataEntryValue[], prefix: str
   if (real.length > MAX_DOCUMENT_FILES || real.reduce((a, f) => a + f.size, 0) > MAX_DOCUMENT_BYTES) throw new Error("invalidDocument");
   const pages = await Promise.all(real.map(async (f) => {
     const buf = Buffer.from(await f.arrayBuffer());
-    return { buf, ext: sniff(buf) };
+    const ext = sniff(buf);
+    // Pictures of a document lose their metadata too (a phone photo carries where it was taken).
+    if (ext === "jpg" || ext === "png" || ext === "webp") return cleanImage(buf).catch(() => ({ buf, ext: null }));
+    return { buf, ext };
   }));
   if (pages.some((p) => !p.ext)) throw new Error("invalidDocument");
   return Promise.all(pages.map((p) => write(p.buf, p.ext!, prefix)));
@@ -59,7 +81,8 @@ export async function saveDataUrl(dataUrl: FormDataEntryValue | null, prefix: st
   if (!m) throw new Error("invalidFile");
   const buf = Buffer.from(m[2], "base64");
   if (buf.length > MAX_BYTES) throw new Error("invalidFile");
-  return write(buf, TYPES[m[1]], prefix);
+  const image = await cleanImage(buf);
+  return write(image.buf, image.ext, prefix);
 }
 
 /** Resolves a stored relative path safely inside the upload root (null if it escapes). */

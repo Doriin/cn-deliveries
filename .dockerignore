@@ -1,6 +1,12 @@
 node_modules
 .next
+.next-*
+.git
+.claude
+.playwright-mcp
 .env
+.env.*
+!.env.example
 secrets
 .data
 uploads

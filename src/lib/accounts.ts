@@ -1,4 +1,4 @@
-import type { FeeMode, PaymentMethod, ShipmentStatus } from "@prisma/client";
+import type { EntryKind, FeeMode, PaymentMethod, ShipmentStatus } from "@prisma/client";
 import { todayMD } from "./dates";
 import { VOLUME_ORDERS } from "./pricing";
 
@@ -28,6 +28,27 @@ export type OrderRow = {
 
 /** Money paid to the client. A cancelled reimbursement is a second row with the opposite amount. */
 export type PayoutRow = { id: string; amount: number; createdAt: Date };
+
+/**
+ * Money the office writes in the account: a payment received from the client (RECEIPT) or a compensation for a lost parcel
+ * (COMPENSATION). Both raise what we owe the client. A cancelled one is a second row with the opposite amount.
+ */
+export type EntryRow = { id: string; kind: EntryKind; amount: number; createdAt: Date };
+
+/** An order as a closed month booked it (see `src/lib/statements.ts`). */
+export type BookedItem = {
+  id: string;
+  /** A correction booked in that month, for an order of an earlier one. */
+  fix?: true;
+  at: string;
+  order: Omit<OrderRow, "closedAt" | "codPending"> & { closedAt: string };
+  change: number;
+  invoice: number;
+  effect?: OrderEffect;
+};
+
+/** Months closed so far: everything before `until`, and what they booked. */
+export type Closed = { until: Date; booked: BookedItem[] };
 
 export type OrderEffect = { collected: number; deliveryFee: number; commission: number; balance: number; invoice: number };
 
@@ -94,21 +115,56 @@ export function checkPayout(i: { amount: number; payable: number; expected: numb
   return null;
 }
 
-export type LedgerLine<O extends OrderRow = OrderRow, P extends PayoutRow = PayoutRow> = { id: string; at: Date; change: number; balance: number } & (
-  | { kind: "order"; order: O; effect: OrderEffect }
+export type LedgerLine<P extends PayoutRow = PayoutRow, E extends EntryRow = EntryRow> = { id: string; at: Date; change: number; balance: number } & (
+  | { kind: "order"; order: OrderRow; effect: OrderEffect }
+  /** A change to an order of a closed month, counted in the open months. */
+  | { kind: "fix"; order: OrderRow; invoice: number }
   | { kind: "payout"; payout: P }
+  | { kind: "entry"; entry: E }
 );
 
-/** Every movement of one client's account in date order, with the balance after each. */
-export function clientLedger<O extends OrderRow, P extends PayoutRow>(orders: O[], payouts: P[]): LedgerLine<O, P>[] {
-  const lines: LedgerLine<O, P>[] = [];
-  const charged = applyVolume(orders);
-  for (const [i, order] of orders.entries()) {
+const thaw = (o: BookedItem["order"]): OrderRow => ({ ...o, closedAt: new Date(o.closedAt) });
+
+/**
+ * Every movement of one client's account in date order, with the balance after each. Closed months show what they booked;
+ * whatever changed since is one correction per order at the start of the open months.
+ */
+export function clientLedger<P extends PayoutRow, E extends EntryRow = EntryRow>(orders: OrderRow[], payouts: P[], entries: E[] = [], closed?: Closed | null): LedgerLine<P, E>[] {
+  const lines: LedgerLine<P, E>[] = [];
+  const until = closed?.until ?? null;
+  const inClosed = (o: OrderRow) => until !== null && o.closedAt < until;
+  const open = orders.filter((o) => !inClosed(o));
+  const charged = applyVolume(open);
+  for (const [i, order] of open.entries()) {
     // `order` keeps its normal fee; `effect` has the one charged.
     const effect = orderEffect(charged[i]!);
     if (effect) lines.push({ kind: "order", id: order.id, at: order.closedAt, change: effect.balance, balance: 0, order, effect });
   }
+  if (closed) {
+    for (const b of closed.booked) {
+      const at = new Date(b.at);
+      const order = thaw(b.order);
+      if (b.fix) lines.push({ kind: "fix", id: `fix:${b.id}:${b.at}`, at, change: b.change, balance: 0, order, invoice: b.invoice });
+      else lines.push({ kind: "order", id: `${b.id}:${b.at}`, at, change: b.change, balance: 0, order, effect: b.effect! });
+    }
+    const live = new Map(orders.filter(inClosed).map((o) => [o.id, o]));
+    const booked = Map.groupBy(closed.booked, (b) => b.id);
+    for (const id of new Set([...booked.keys(), ...live.keys()])) {
+      const items = booked.get(id) ?? [];
+      const first = items.find((b) => !b.fix);
+      const now = live.get(id);
+      // The fee it was charged stays, volume price included, unless the order's own fee changed.
+      const fee = now && first && first.order.deliveryFee === now.deliveryFee ? first.effect!.deliveryFee : now?.deliveryFee;
+      const effect = now ? orderEffect({ ...now, deliveryFee: fee! }) : null;
+      const change = (effect?.balance ?? 0) - items.reduce((a, b) => a + b.change, 0);
+      const invoice = (effect?.invoice ?? 0) - items.reduce((a, b) => a + b.invoice, 0);
+      if (change === 0 && invoice === 0) continue;
+      const order = now ?? thaw(items.at(-1)!.order);
+      lines.push({ kind: "fix", id: `fix:${id}:${until!.toISOString()}`, at: until!, change, balance: 0, order, invoice });
+    }
+  }
   for (const payout of payouts) lines.push({ kind: "payout", id: payout.id, at: payout.createdAt, change: -payout.amount, balance: 0, payout });
+  for (const entry of entries) lines.push({ kind: "entry", id: entry.id, at: entry.createdAt, change: entry.amount, balance: 0, entry });
   lines.sort((a, b) => a.at.getTime() - b.at.getTime());
   let balance = 0;
   for (const l of lines) l.balance = balance += l.change;
@@ -116,14 +172,24 @@ export function clientLedger<O extends OrderRow, P extends PayoutRow>(orders: O[
 }
 
 /** One period of an account, [start, end). */
-export function summarize<O extends OrderRow, P extends PayoutRow>(ledger: LedgerLine<O, P>[], start: Date, end: Date) {
+export function summarize<L extends LedgerLine<PayoutRow, EntryRow>>(ledger: L[], start: Date, end: Date) {
   const before = ledger.filter((l) => l.at < start);
   const lines = ledger.filter((l) => l.at >= start && l.at < end);
   const opening = before.at(-1)?.balance ?? 0;
-  const sum = { orders: 0, collected: 0, deliveryFees: 0, commission: 0, reimbursed: 0, invoice: 0, invoiceOrders: 0, volumeOrders: 0, discount: 0 };
+  const sum = { orders: 0, collected: 0, deliveryFees: 0, commission: 0, reimbursed: 0, invoice: 0, invoiceOrders: 0, volumeOrders: 0, discount: 0, receipts: 0, compensations: 0, corrections: 0 };
   for (const l of lines) {
     if (l.kind === "payout") {
       sum.reimbursed += l.payout.amount;
+      continue;
+    }
+    if (l.kind === "entry") {
+      if (l.entry.kind === "RECEIPT") sum.receipts += l.entry.amount;
+      else sum.compensations += l.entry.amount;
+      continue;
+    }
+    if (l.kind === "fix") {
+      sum.corrections += l.change;
+      sum.invoice += l.invoice;
       continue;
     }
     sum.orders += 1;

@@ -145,10 +145,11 @@ export async function findParcel(_: FindState, form: FormData): Promise<FindStat
   return { error: "nothingFound" };
 }
 
-/** Office confirms it received all cash the courier is holding. */
+/** Office counted the cash the courier handed in; a difference needs a note and a shortage stays with the courier. */
 export async function confirmHandover(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser(OFFICE_ROLES);
-  const err = await receiveCash({ courierId: str(form, "courierId") ?? "", receivedById: user.id, expected: int(form, "expected", NaN), note: str(form, "note") });
+  const counted = parseMDL(str(form, "counted") ?? "");
+  const err = await receiveCash({ courierId: str(form, "courierId") ?? "", receivedById: user.id, expected: int(form, "expected", NaN), counted, note: str(form, "note") });
   if (err) return { error: err };
   revalidatePath("/cod");
   revalidatePath("/");

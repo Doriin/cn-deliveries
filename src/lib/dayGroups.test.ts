@@ -12,6 +12,6 @@ describe("dayGroup", () => {
   it("drops parcels that left the day and covers every other status", () => {
     expect(dayGroup("RETURNED")).toBeNull();
     expect(dayGroup("CANCELLED")).toBeNull();
-    expect(STATUSES.filter((s) => dayGroup(s) === null)).toEqual(["RETURNED", "CANCELLED"]);
+    expect(STATUSES.filter((s) => dayGroup(s) === null)).toEqual(["RETURNED", "CANCELLED", "LOST"]);
   });
 });

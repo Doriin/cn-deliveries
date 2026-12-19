@@ -5,6 +5,7 @@ import { codDue, FINAL_STATUSES } from "./status";
 import { dayGroup, type DayGroup } from "./dayGroups";
 import { cashHeld } from "./cash";
 import { BANK_METHODS } from "./accounts";
+import { stuckReason } from "./stuck";
 import { arrangeStops, loadRouteOrders } from "./routeOrder";
 
 /**
@@ -46,6 +47,10 @@ export type DayParcel = {
   reason: string | null;
   /** Failed delivery attempts so far. */
   attempts: number;
+  /** Why it should probably go back to its sender (see `src/lib/stuck.ts`). */
+  stuck: "attempts" | "days" | null;
+  /** Whole days since it reached its current status. */
+  daysWaiting: number;
   who: string;
   phone: string;
   city: string | null;
@@ -93,6 +98,7 @@ export type DayCourier = {
 
 export type DayTask =
   | { kind: "problem"; parcel: DayParcel }
+  | { kind: "stuck"; parcel: DayParcel }
   | { kind: "sheet"; parcel: DayParcel }
   | { kind: "confirm"; parcel: DayParcel }
   | { kind: "assign"; parcel: DayParcel }
@@ -128,7 +134,7 @@ export async function loadDay(): Promise<Day> {
     client: { select: { name: true, address: true } },
     courier: { select: { name: true } },
     codPayments: { select: { amount: true, collectedAt: true } },
-    events: { where: { toStatus: "FAILED_ATTEMPT", undoneAt: null }, select: { id: true } },
+    events: { where: { toStatus: { in: ["FAILED_ATTEMPT", "AT_WAREHOUSE"] }, undoneAt: null }, select: { toStatus: true, createdAt: true }, orderBy: { createdAt: "desc" } },
   } satisfies Prisma.ShipmentInclude;
   const [rows, unpriced, allCouriers, held, syncErrors, createdToday, orders, bank] = await Promise.all([
     db.shipment.findMany({ where: { OR: [{ status: { notIn: FINAL_STATUSES } }, { deliveredAt: { gte: start, lt: end } }] }, include }),
@@ -147,6 +153,9 @@ export async function loadDay(): Promise<Day> {
   const toParcel = (s: (typeof rows)[number], group: DayGroup): DayParcel => {
     const paid = s.codPayments.reduce((a, p) => a + p.amount, 0);
     const moment = s.deliveredAt ?? s.updatedAt;
+    const attempts = s.events.filter((e) => e.toStatus === "FAILED_ATTEMPT").length;
+    // When it reached its current status (events come newest first).
+    const since = s.events.find((e) => e.toStatus === s.status)?.createdAt ?? s.updatedAt;
     return {
       id: s.id,
       trackingNo: s.trackingNo,
@@ -154,7 +163,9 @@ export async function loadDay(): Promise<Day> {
       status: s.status,
       group,
       reason: s.statusReason,
-      attempts: s.events.length,
+      attempts,
+      stuck: stuckReason({ status: s.status, attempts, since }, nowDate),
+      daysWaiting: Math.floor((nowDate.getTime() - since.getTime()) / 86_400_000),
       who: s.recipientName,
       phone: s.recipientPhone,
       city: s.recipientLocality,
@@ -222,7 +233,8 @@ export async function loadDay(): Promise<Day> {
   const depot = todayParcels.filter((p) => p.group === "depot").reduce((a, p) => a + p.codLeft, 0);
 
   const tasks: DayTask[] = [
-    ...active.filter((p) => p.group === "bad").map((parcel) => ({ kind: "problem" as const, parcel })),
+    ...active.filter((p) => p.group === "bad" && !p.stuck).map((parcel) => ({ kind: "problem" as const, parcel })),
+    ...active.filter((p) => p.stuck).map((parcel) => ({ kind: "stuck" as const, parcel })),
     ...active.filter((p) => p.sheetIssue === "CHANGED" || p.sheetIssue === "REMOVED").map((parcel) => ({ kind: "sheet" as const, parcel })),
     ...active.filter((p) => p.status === "NEW").map((parcel) => ({ kind: "confirm" as const, parcel })),
     ...unassigned.filter((p) => p.status !== "NEW" && p.group !== "bad").map((parcel) => ({ kind: "assign" as const, parcel })),

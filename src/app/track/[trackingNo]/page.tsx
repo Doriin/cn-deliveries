@@ -3,7 +3,8 @@ import { Banknote, CalendarClock, ClipboardCheck, LockKeyhole, PackageCheck, Pac
 import type { ShipmentStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { fmtDateTime, fmtDayShort, todayMD } from "@/lib/dates";
-import { codDue, STATUS_DOT } from "@/lib/status";
+import { formatMDL } from "@/lib/money";
+import { FINAL_STATUSES, STATUS_DOT } from "@/lib/status";
 import { PUBLIC_STEPS, publicStep } from "@/lib/tracking-public";
 import { sameKey } from "@/lib/trackLink";
 import { RouteLine, type RouteStop } from "@/components/RouteLine";
@@ -14,13 +15,14 @@ import { parseTracking } from "../trackingQuery";
 
 const ICON: Record<ShipmentStatus, LucideIcon> = {
   NEW: ClipboardCheck, CONFIRMED: ClipboardCheck, PICKED_UP: PackageCheck, AT_WAREHOUSE: Warehouse, OUT_FOR_DELIVERY: Truck, DELIVERED: PackageCheck,
-  FAILED_ATTEMPT: PhoneMissed, POSTPONED: CalendarClock, ON_HOLD: PauseCircle, REFUSED: Undo2, RETURNING: Undo2, RETURNED: Undo2, CANCELLED: XCircle,
+  FAILED_ATTEMPT: PhoneMissed, POSTPONED: CalendarClock, ON_HOLD: PauseCircle, REFUSED: Undo2, RETURNING: Undo2, RETURNED: Undo2, CANCELLED: XCircle, LOST: PackageX,
 };
 
 /**
  * Public page (no login) opened from the QR code on the label, or from the shop's link: both carry the parcel's key (`?k=`).
  * With the number alone it asks for the recipient's phone ending first (see `src/lib/trackLink.ts`), the same way for
- * numbers that do not exist. Even then it shows no name, phone, street or amount: only status, dates, locality and sender.
+ * numbers that do not exist. Even then it shows no name, phone or street: only status, dates, locality, sender and the cash
+ * still to pay (printed on the label too), which is never shown once the parcel is closed or its personal data was removed.
  */
 export default async function TrackPage({ params, searchParams }: { params: Promise<{ trackingNo: string }>; searchParams: Promise<{ k?: string | string[] }> }) {
   const typed = decodeURIComponent((await params).trackingNo);
@@ -33,7 +35,7 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
   const s = await db.shipment.findUnique({
     where: { trackingNo },
     select: {
-      trackingNo: true, trackKey: true, status: true, recipientLocality: true, desiredDate: true, deliveredAt: true, createdAt: true, codAmount: true,
+      trackingNo: true, trackKey: true, status: true, recipientLocality: true, desiredDate: true, deliveredAt: true, createdAt: true, codAmount: true, personalDataRemovedAt: true,
       client: { select: { name: true } },
       codPayments: { select: { amount: true } },
       events: { where: { undoneAt: null }, orderBy: { createdAt: "desc" }, select: { toStatus: true, createdAt: true } },
@@ -87,8 +89,9 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
   const updated = s.events[0]?.createdAt ?? s.createdAt;
   // "On the way to you today" only on the day the courier set out with it.
   const late = s.status === "OUT_FOR_DELIVERY" && todayMD(s.events.find((e) => e.toStatus === s.status)?.createdAt ?? updated) !== todayMD();
-  // Whether the recipient pays on delivery; never the amount, since tracking numbers can be guessed.
-  const pay = codDue(s.status, s.codAmount, s.codPayments.reduce((a, p) => a + p.amount, 0)) > 0;
+  // What the recipient still pays on delivery, also after a failed attempt. The page opens only with the parcel's key or the phone's last digits.
+  const goingBack = FINAL_STATUSES.includes(s.status) || s.status === "REFUSED" || s.status === "RETURNING";
+  const pay = goingBack || s.personalDataRemovedAt ? 0 : Math.max(0, s.codAmount - s.codPayments.reduce((a, p) => a + p.amount, 0));
   const phone = process.env.COMPANY_PHONE;
 
   return (
@@ -115,14 +118,12 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
         </div>
 
         {step >= 0 && <div className="px-2 pt-5 sm:px-5"><RouteLine stops={stops} size="lg" line={delivered ? "bg-emerald-500" : undefined} /></div>}
-        {exception && !delivered && (
+        {exception && !delivered && phone && (
           <div className="mx-5 mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl bg-accent-100 px-4 py-3 text-sm font-medium text-amber-900 sm:mx-7">
             <span>{t("contactUs")}</span>
-            {phone && (
-              <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-white px-3 font-semibold text-amber-950 shadow-sm ring-1 ring-amber-900/10 transition-colors duration-150 hover:bg-amber-50">
-                <Phone className="h-4 w-4" aria-hidden />{t("call")}
-              </a>
-            )}
+            <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-white px-3 font-semibold text-amber-950 shadow-sm ring-1 ring-amber-900/10 transition-colors duration-150 hover:bg-amber-50">
+              <Phone className="h-4 w-4" aria-hidden />{phone}
+            </a>
           </div>
         )}
 
@@ -131,10 +132,12 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
           {s.recipientLocality && <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">{t("to")}</dt><dd className="text-right font-semibold text-slate-900">{s.recipientLocality}</dd></div>}
           {s.deliveredAt ? (
             <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">{t("deliveredAt")}</dt><dd className="text-right font-semibold text-slate-900">{fmtDateTime(s.deliveredAt, locale)}</dd></div>
+          ) : s.status === "OUT_FOR_DELIVERY" && !late ? (
+            <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">{t("planned")}</dt><dd className="text-right font-semibold text-slate-900">{t("today")}</dd></div>
           ) : s.desiredDate ? (
             <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">{t("planned")}</dt><dd className="text-right font-semibold text-slate-900">{fmtDayShort(s.desiredDate, locale)}</dd></div>
           ) : null}
-          {pay && <div className="flex items-center gap-2.5 py-3 font-semibold text-slate-900"><Banknote className="h-[18px] w-[18px] shrink-0 text-slate-500" aria-hidden /><dd>{t("payOnDelivery")}</dd></div>}
+          {pay > 0 && <div className="flex items-center gap-2.5 py-3 font-semibold text-slate-900"><Banknote className="h-[18px] w-[18px] shrink-0 text-slate-500" aria-hidden /><dd>{t("payOnDelivery", { amount: formatMDL(pay) })}</dd></div>}
         </dl>
       </section>
 

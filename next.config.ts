@@ -49,8 +49,6 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: { bodySizeLimit: "22mb" },
     middlewareClientMaxBodySize: "22mb",
-    // Icon packs used by the nav designs; without this every page pulls in the whole pack.
-    optimizePackageImports: ["@phosphor-icons/react", "@remixicon/react"],
   },
   // Lets couriers test the app from a phone on the office Wi-Fi during development.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.16.*.*", "*.local"],

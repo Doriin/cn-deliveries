@@ -21,6 +21,17 @@ export function AssignMenu({ parcel, options, label, className }: { parcel: DayP
   );
 }
 
+/** Send a parcel that is stuck with us back to its sender (→ RETURNING). */
+export function ReturnToSender({ parcel, children, ...btn }: { parcel: DayParcel; children: ReactNode } & BtnProps) {
+  return (
+    <ActionForm action={changeStatusAction} className="contents">
+      <input type="hidden" name="id" value={parcel.id} />
+      <input type="hidden" name="to" value="RETURNING" />
+      <SubmitButton {...btn}>{children}</SubmitButton>
+    </ActionForm>
+  );
+}
+
 /** Confirm a new order (NEW → CONFIRMED). */
 export function ConfirmOrder({ parcel, children, ...btn }: { parcel: DayParcel; children: ReactNode } & BtnProps) {
   return (

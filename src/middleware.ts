@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
-import { DESIGN_PREVIEW_HEADER } from "@/lib/design";
 import { anonymousBodyRefused } from "@/lib/requestLimits";
 
 const PUBLIC = ["/login", "/track", "/api/health", "/api/v1", "/api/shopify", "/manifest.webmanifest", "/icons", "/brand"];
@@ -30,13 +29,6 @@ export async function middleware(req: NextRequest) {
     url.pathname = "/portal";
     url.search = "";
     return NextResponse.redirect(url);
-  }
-  // Settings → Design draws each design live in a small frame: `?__design=<id>` renders that design for this one request.
-  const preview = req.nextUrl.searchParams.get("__design");
-  if (preview) {
-    const headers = new Headers(req.headers);
-    headers.set(DESIGN_PREVIEW_HEADER, preview);
-    return NextResponse.next({ request: { headers } });
   }
   return NextResponse.next();
 }

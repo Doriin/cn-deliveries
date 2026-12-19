@@ -1,6 +1,8 @@
-import type { PayoutMethod, Prisma, ShipmentStatus } from "@prisma/client";
+import type { EntryKind, PayoutMethod, Prisma, ShipmentStatus } from "@prisma/client";
 import { db } from "./db";
-import { ACCOUNT_STATUSES, applyVolume, awaitingBank, BANK_METHODS, checkPayout, clientLedger, closedAt, needsBankCheck, payableNow, splitPayout } from "./accounts";
+import { ACCOUNT_STATUSES, applyVolume, awaitingBank, BANK_METHODS, checkPayout, clientLedger, closedAt, needsBankCheck, payableNow, splitPayout, type BookedItem, type Closed } from "./accounts";
+import { monthBounds, todayMD } from "./dates";
+import { bookMonth, firstOpenMonth, monthOver, type StatementSummary } from "./statements";
 import { cashHeld, lockCourier } from "./cash";
 import { ActionError, run } from "./shipments";
 
@@ -11,6 +13,7 @@ type Tx = Prisma.TransactionClient;
  * `pending`: card and transfer money the office has not seen in the bank yet; `payable`: what may be paid to them now.
  */
 export async function loadAccounts(where?: Prisma.ClientWhereInput, tx: Tx = db) {
+  const lastClosed = await lastClosedMonth(tx);
   const clients = await tx.client.findMany({
     where,
     orderBy: { name: "asc" },
@@ -30,16 +33,25 @@ export async function loadAccounts(where?: Prisma.ClientWhereInput, tx: Tx = db)
           courier: { select: { name: true } }, recordedBy: { select: { name: true } }, reversal: { select: { id: true } },
         },
       },
+      entries: {
+        select: {
+          id: true, kind: true, amount: true, method: true, note: true, createdAt: true, reversalOfId: true,
+          recordedBy: { select: { name: true } }, reversedBy: { select: { id: true } }, shipment: { select: { id: true, trackingNo: true } },
+        },
+      },
+      statements: lastClosed ? { select: { data: true }, orderBy: { month: "asc" } } : false,
     },
   });
-  return clients.map(({ shipments, payouts, ...client }) => {
+  const until = lastClosed ? monthBounds(lastClosed).end : null;
+  return clients.map(({ shipments, payouts, entries, statements, ...client }) => {
     const orders = shipments.map(({ codPayments, events, deliveredAt, updatedAt, ...s }) => ({
       ...s,
       codPaid: codPayments.reduce((a, p) => a + p.amount, 0),
       codPending: codPayments.reduce((a, p) => a + (needsBankCheck(p.method) && !p.confirmedAt ? p.amount : 0), 0),
       closedAt: closedAt({ status: s.status, deliveredAt, returnedAt: events[0]?.createdAt }) ?? updatedAt,
     }));
-    const ledger = clientLedger(orders, payouts);
+    const closed: Closed | null = until && { until, booked: (statements ?? []).flatMap((st) => (st.data as unknown as StatementData).items) };
+    const ledger = clientLedger(orders, payouts, entries, closed);
     const balance = ledger.at(-1)?.balance ?? 0;
     const pending = awaitingBank(orders);
     return { client, ledger, balance, pending, payable: payableNow(balance, pending) };
@@ -47,6 +59,90 @@ export async function loadAccounts(where?: Prisma.ClientWhereInput, tx: Tx = db)
 }
 
 export type ClientAccount = Awaited<ReturnType<typeof loadAccounts>>[number];
+
+/** What a Statement row keeps in `data`. */
+export type StatementData = { items: BookedItem[]; summary: StatementSummary };
+
+/** The last month closed for every client, YYYY-MM, or null. */
+export async function lastClosedMonth(tx: Tx = db): Promise<string | null> {
+  const last = await tx.monthClose.findFirst({ orderBy: { month: "desc" }, select: { month: true } });
+  return last?.month ?? null;
+}
+
+/** The month to close next and whether it is over already. Null: nothing to close yet. */
+export async function nextMonthToClose(accounts: ClientAccount[], tx: Tx = db): Promise<{ month: string; ready: boolean } | null> {
+  const first = accounts.flatMap((a) => a.ledger.slice(0, 1).map((l) => todayMD(l.at).slice(0, 7))).sort()[0] ?? null;
+  const month = firstOpenMonth(await lastClosedMonth(tx), first);
+  return month ? { month, ready: monthOver(month, todayMD()) } : null;
+}
+
+/**
+ * Closes a month for every client: each one with activity gets a statement, numbered within its year, that freezes the
+ * month's orders. Months close in order and only once over. Returns an error key or null.
+ */
+export function closeMonth(month: string, userId: string): Promise<string | null> {
+  return run(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('month-close'))`;
+    const accounts = await loadAccounts(undefined, tx);
+    const next = await nextMonthToClose(accounts, tx);
+    if (!next || next.month !== month) throw new ActionError("monthNotNext");
+    if (!next.ready) throw new ActionError("monthNotOver");
+    const { start, end } = monthBounds(month);
+    const year = Number(month.slice(0, 4));
+    let seq = (await tx.statement.aggregate({ where: { year }, _max: { seq: true } }))._max.seq ?? 0;
+    for (const a of accounts) {
+      const { items, summary, active } = bookMonth(a.ledger, start, end);
+      if (!active) continue;
+      const data: StatementData = { items, summary };
+      await tx.statement.create({
+        data: { clientId: a.client.id, month, year, seq: ++seq, data: data as unknown as Prisma.InputJsonValue, invoice: summary.invoice, closedById: userId },
+      });
+    }
+    await tx.monthClose.create({ data: { month, closedById: userId } });
+  });
+}
+
+/** The client paid a statement's invoice, or the office takes that back. Returns an error key or null. */
+export async function setStatementPaid(id: string, paid: boolean, userId: string): Promise<string | null> {
+  const r = await db.statement.updateMany({ where: { id, paidAt: paid ? null : { not: null } }, data: paid ? { paidAt: new Date(), paidById: userId } : { paidAt: null, paidById: null } });
+  return r.count ? null : "notFound";
+}
+
+/**
+ * The office writes money in a client's account: a payment received from them, or a compensation for a lost parcel
+ * (one per parcel). Returns an error key or null.
+ */
+export function recordEntry(e: { clientId: string; kind: EntryKind; amount: number | null; method?: PayoutMethod | null; shipmentId?: string | null; note?: string | null; userId: string }): Promise<string | null> {
+  return run(async (tx) => {
+    if (e.amount === null || e.amount <= 0) throw new ActionError("invalidAmount");
+    await lockClient(tx, e.clientId);
+    if (e.kind === "COMPENSATION") {
+      const s = e.shipmentId ? await tx.shipment.findUnique({ where: { id: e.shipmentId }, select: { clientId: true, status: true } }) : null;
+      if (!s || s.clientId !== e.clientId) throw new ActionError("notFound");
+      if (s.status !== "LOST") throw new ActionError("notLost");
+      const open = await tx.clientEntry.count({ where: { shipmentId: e.shipmentId, kind: "COMPENSATION", reversalOfId: null, reversedBy: null } });
+      if (open > 0) throw new ActionError("alreadyCompensated");
+    } else if (e.method !== "CASH" && e.method !== "TRANSFER") throw new ActionError("methodRequired");
+    await tx.clientEntry.create({
+      data: { clientId: e.clientId, kind: e.kind, amount: e.amount, method: e.kind === "RECEIPT" ? e.method : null, shipmentId: e.kind === "COMPENSATION" ? e.shipmentId : null, note: e.note || null, recordedById: e.userId },
+    });
+  });
+}
+
+/** Cancels an entry written by mistake: a second row with the opposite amount. Returns an error key or null. */
+export function cancelEntry(p: { entryId: string; reason: string | null; userId: string }): Promise<string | null> {
+  return run(async (tx) => {
+    if (!p.reason) throw new ActionError("cancelReasonRequired");
+    const found = await tx.clientEntry.findUnique({ where: { id: p.entryId }, select: { clientId: true } });
+    if (!found) throw new ActionError("notFound");
+    await lockClient(tx, found.clientId);
+    const o = await tx.clientEntry.findUniqueOrThrow({ where: { id: p.entryId }, include: { reversedBy: { select: { id: true } } } });
+    if (o.reversedBy || o.reversalOfId) throw new ActionError("payoutCancelled");
+    await tx.clientEntry.create({
+      data: { clientId: o.clientId, kind: o.kind, amount: -o.amount, method: o.method, shipmentId: o.shipmentId, note: p.reason, recordedById: p.userId, reversalOfId: o.id },
+    });
+  });
+}
 
 /** Whether an order's fee can depend on its client's monthly volume. */
 const countsForVolume = (o: { status: ShipmentStatus; volumeFee: number | null }) => o.volumeFee !== null && ACCOUNT_STATUSES.includes(o.status);

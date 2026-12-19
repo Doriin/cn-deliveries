@@ -23,7 +23,8 @@ type Props = {
   rows: StatementRow[];
   month: string;
   opening: number;
-  total: { collected: number; deliveryFees: number; commission: number; reimbursed: number; closing: number };
+  /** `moves`: payments both ways, compensations and corrections, signed. */
+  total: { collected: number; deliveryFees: number; commission: number; moves: number; closing: number };
 };
 
 const NUM = "whitespace-nowrap text-right tabular-nums";
@@ -35,7 +36,6 @@ const fee = (value: number, invoice: number) => (value ? `${invoice > 0 ? "" : "
 
 /** The month's orders and payments: a list on phones, a table from tablets up. Drawn in the browser, so that a long month stays a light page. */
 export function Statement({ rows, month, opening, total }: Props) {
-  const t = useTranslations("portal");
   const ta = useTranslations("account");
   const empty = ta("empty", { month });
 
@@ -70,7 +70,7 @@ export function Statement({ rows, month, opening, total }: Props) {
         <thead>
           <tr>
             <Th>{ta("date")}</Th><Th>{ta("entry")}</Th><Th className="text-right">{ta("collected")}</Th><Th className="text-right">{ta("deliveryFee")}</Th>
-            <Th className="text-right">{ta("commission")}</Th><Th className="text-right">{t("received")}</Th><Th className="text-right">{ta("balance")}</Th>
+            <Th className="text-right">{ta("commission")}</Th><Th className="text-right">{ta("moves")}</Th><Th className="text-right">{ta("balance")}</Th>
           </tr>
         </thead>
         <tbody>
@@ -107,7 +107,7 @@ export function Statement({ rows, month, opening, total }: Props) {
             <Td className={NUM}>{formatMDL(total.collected)}</Td>
             <Td className={NUM}>{formatMDL(total.deliveryFees)}</Td>
             <Td className={NUM}>{formatMDL(total.commission)}</Td>
-            <Td className={NUM}>{formatMDL(total.reimbursed)}</Td>
+            <Td className={NUM}>{total.moves ? signed(total.moves) : NONE}</Td>
             <Td className={NUM}>{formatMDL(total.closing)}</Td>
           </tr>
         </tfoot>

@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { AlertTriangle, ArrowLeftRight, Banknote, CalendarClock, ChevronRight, CircleCheck, FileSpreadsheet, Landmark, MapPinOff, PackagePlus, Phone, Plus, RefreshCw, Truck, UserPlus } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Undo2, Banknote, CalendarClock, ChevronRight, CircleCheck, FileSpreadsheet, Landmark, MapPinOff, PackagePlus, Phone, Plus, RefreshCw, Truck, UserPlus } from "lucide-react";
 import type { PaymentMethod } from "@prisma/client";
 import type { Day, DayCourier, DayTask } from "@/lib/day";
 import type { TakenParcel } from "@/lib/claims";
 import type { Reminder } from "@/lib/companyData";
 import { fmtDayLong, fmtDayShort } from "@/lib/dates";
 import { btnClass, LinkButton } from "@/components/ui";
-import { AssignMenu, ConfirmOrder, ReceiveCash } from "@/components/day/shared";
+import { AssignMenu, ConfirmOrder, ReceiveCash, ReturnToSender } from "@/components/day/shared";
 import { Columns, SegBar, type Part } from "./charts";
 import { Tips } from "./Tips";
 import { formats, GROUP_HREF, GROUP_ORDER, groupColor, reasonOrStatus } from "./format";
@@ -156,6 +156,19 @@ function Attention({ day, t, tr, ts, f, extra: rows = [] }: { day: Day; t: T; tr
             <div className="txt"><b>{p.who}{p.city ? `, ${p.city}` : ""}</b><span>{reasonOrStatus(p.status, p.reason, tr, ts)}{p.attempts ? ` · ${t("attempt", { n: p.attempts })}` : ""}{p.codLeft ? ` · ${f.mdl(p.codLeft)}` : ""}</span></div>
             <div className="acts">
               <a className={btnClass("secondary", "sm")} href={`tel:${p.phone.replace(/\s/g, "")}`}><Phone size={14} aria-hidden />{t("call")}</a>
+              <LinkButton href={`/shipments/${p.id}`} variant="ghost" size="sm">{t("open")}</LinkButton>
+            </div>
+          </li>
+        );
+      }
+      case "stuck": {
+        const p = k.parcel;
+        return (
+          <li key={`r${p.id}`} data-tone="bad">
+            <Undo2 size={16} aria-hidden />
+            <div className="txt"><b>{p.who}{p.city ? `, ${p.city}` : ""}</b><span>{p.stuck === "attempts" ? t("stuckAttempts", { count: p.attempts }) : t("stuckDays", { count: p.daysWaiting })} · {p.client}</span></div>
+            <div className="acts">
+              <ReturnToSender parcel={p} variant="secondary" size="sm">{t("returnToSender")}</ReturnToSender>
               <LinkButton href={`/shipments/${p.id}`} variant="ghost" size="sm">{t("open")}</LinkButton>
             </div>
           </li>

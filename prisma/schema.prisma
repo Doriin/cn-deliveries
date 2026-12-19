@@ -28,6 +28,8 @@ enum ShipmentStatus {
   RETURNING
   RETURNED
   CANCELLED
+  /// Lost or destroyed while CN Deliveries had it: no fee is charged; the office writes the compensation in the client's account.
+  LOST
 }
 
 enum ShipmentSource {
@@ -109,19 +111,19 @@ enum ServiceKind {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  name         String
-  phone        String?
-  passwordHash String
-  role         Role
-  locale       String   @default("ro")
-  active       Boolean  @default(true)
-  clientId     String?
-  client       Client?  @relation(fields: [clientId], references: [id])
-  createdAt    DateTime @default(now())
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  name               String
+  phone              String?
+  passwordHash       String
+  role               Role
+  locale             String    @default("ro")
+  active             Boolean   @default(true)
+  clientId           String?
+  client             Client?   @relation(fields: [clientId], references: [id])
+  createdAt          DateTime  @default(now())
   /// Set when someone else chose the password (an admin, the first set-up): the user picks their own at the next sign-in.
-  mustChangePassword Boolean  @default(false)
+  mustChangePassword Boolean   @default(false)
   /// Two-step verification: the authenticator secret, sealed. Turned on once `totpEnabledAt` is set.
   totpSecret         String?
   totpEnabledAt      DateTime?
@@ -140,6 +142,10 @@ model User {
   handoversReceived CashHandover[]   @relation("HandoverReceiver")
   payoutsPaid       ClientPayout[]   @relation("PayoutCourier")
   payoutsRecorded   ClientPayout[]   @relation("PayoutRecorder")
+  entriesRecorded   ClientEntry[]    @relation("EntryRecorder")
+  statementsClosed  Statement[]      @relation("StatementCloser")
+  monthsClosed      MonthClose[]     @relation("MonthCloser")
+  statementsPaid    Statement[]      @relation("StatementPayer")
   employee          Employee?
   vehicles          Vehicle[]
   refuels           Refuel[]
@@ -207,32 +213,34 @@ model Client {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  shipments Shipment[]
-  prices    ClientZonePrice[]
-  users     User[]
-  syncLogs  SheetSyncLog[]
-  payouts   ClientPayout[]
-  shops     ShopConnection[]
+  shipments  Shipment[]
+  prices     ClientZonePrice[]
+  users      User[]
+  syncLogs   SheetSyncLog[]
+  payouts    ClientPayout[]
+  entries    ClientEntry[]
+  statements Statement[]
+  shops      ShopConnection[]
 }
 
 /// A client's online shop linked to CN Deliveries, by an API key (plugins, the client's own code) or by the Shopify app.
 model ShopConnection {
-  id            String        @id @default(cuid())
-  clientId      String
-  client        Client        @relation(fields: [clientId], references: [id])
-  platform      ShopPlatform?
+  id                    String        @id @default(cuid())
+  clientId              String
+  client                Client        @relation(fields: [clientId], references: [id])
+  platform              ShopPlatform?
   /// sha256 of the API key. The key itself is shown to the client once.
-  keyHash       String?       @unique
+  keyHash               String?       @unique
   /// The key's first characters, to tell keys apart.
-  keyHint       String?
-  shopUrl       String?
+  keyHint               String?
+  shopUrl               String?
   /// Where the shop wants status changes sent.
-  webhookUrl    String?
+  webhookUrl            String?
   /// Signs what CN Deliveries sends to the shop.
-  webhookSecret String
-  pluginVersion String?
+  webhookSecret         String
+  pluginVersion         String?
   /// Shopify: the store, and the app made for it (secret and tokens sealed with SESSION_SECRET).
-  shopifyDomain         String?   @unique
+  shopifyDomain         String?       @unique
   shopifyClientId       String?
   shopifyClientSecret   String?
   shopifyToken          String?
@@ -241,13 +249,13 @@ model ShopConnection {
   shopifyScopes         String?
   /// The one-time value that ties Shopify's answer to the install we started.
   shopifyState          String?
-  createdById   String?
-  createdAt     DateTime      @default(now())
-  lastUsedAt    DateTime?
-  revokedAt     DateTime?
-  lastPushAt    DateTime?
+  createdById           String?
+  createdAt             DateTime      @default(now())
+  lastUsedAt            DateTime?
+  revokedAt             DateTime?
+  lastPushAt            DateTime?
   /// Why the last status change could not reach the shop. Cleared on the next success.
-  lastPushError String?
+  lastPushError         String?
 
   shipments Shipment[]
 
@@ -351,21 +359,22 @@ model Shipment {
   courierId    String?
   courier      User?          @relation("ShipmentCourier", fields: [courierId], references: [id])
 
-  sheetNeedsSync Boolean   @default(false)
+  sheetNeedsSync        Boolean     @default(false)
   /// The order as last taken from the client's sheet, to notice what the client changes there later.
-  sheetInput     Json?
+  sheetInput            Json?
   /// The sheet's new values while `sheetIssue` is CHANGED: what the office still has to look at.
-  sheetPending   Json?
-  sheetIssue     SheetIssue?
-  deliveredAt    DateTime?
+  sheetPending          Json?
+  sheetIssue            SheetIssue?
+  deliveredAt           DateTime?
   /// When the recipient's and sender's details, notes and proof photos were removed, 12 months after the parcel closed (src/lib/retention.ts).
   personalDataRemovedAt DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
 
   events      StatusEvent[]
   codPayments CodPayment[]
   changes     ShipmentChange[]
+  entries     ClientEntry[]
 
   @@unique([clientId, sheetRowKey])
   @@unique([connectionId, externalRef])
@@ -402,21 +411,21 @@ model StatusEvent {
 }
 
 model CodPayment {
-  id           String        @id @default(cuid())
-  shipmentId   String
-  shipment     Shipment      @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  id            String        @id @default(cuid())
+  shipmentId    String
+  shipment      Shipment      @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
   /// bani
-  amount       Int
-  method       PaymentMethod
-  receiptNo    String?
-  courierId    String?
-  courier      User?         @relation("CodCourier", fields: [courierId], references: [id])
-  recordedById String?
-  recordedBy   User?         @relation("CodRecorder", fields: [recordedById], references: [id])
-  collectedAt  DateTime      @default(now())
+  amount        Int
+  method        PaymentMethod
+  receiptNo     String?
+  courierId     String?
+  courier       User?         @relation("CodCourier", fields: [courierId], references: [id])
+  recordedById  String?
+  recordedBy    User?         @relation("CodRecorder", fields: [recordedById], references: [id])
+  collectedAt   DateTime      @default(now())
   /// Set when the office confirms it received this cash from the courier.
-  handoverId   String?
-  handover     CashHandover? @relation(fields: [handoverId], references: [id])
+  handoverId    String?
+  handover      CashHandover? @relation(fields: [handoverId], references: [id])
   /// Card or transfer: when the office saw the money arrive in the bank. Until then it is not paid out to the client.
   confirmedAt   DateTime?
   confirmedById String?
@@ -435,12 +444,18 @@ model CashHandover {
   courier      User           @relation("HandoverCourier", fields: [courierId], references: [id])
   receivedById String
   receivedBy   User           @relation("HandoverReceiver", fields: [receivedById], references: [id])
-  /// bani
+  /// bani counted by the office.
   amount       Int
+  /// bani the records said the courier had, a shortage from an earlier handover included. `amount - expected` < 0: missing.
+  expected     Int            @default(0)
   note         String?
   createdAt    DateTime       @default(now())
   payments     CodPayment[]
   payouts      ClientPayout[]
+  /// A shortage stays with the courier until a later handover includes it.
+  settledInId  String?
+  settledIn    CashHandover?  @relation("ShortageSettled", fields: [settledInId], references: [id])
+  settles      CashHandover[] @relation("ShortageSettled")
 }
 
 /// Money paid to a client from what was collected for them. Never edited or deleted: a mistake is cancelled by a second
@@ -667,4 +682,68 @@ model RouteOrder {
   updatedAt DateTime @updatedAt
 
   @@id([courierId, day])
+}
+
+enum EntryKind {
+  /// Money the client paid CN Deliveries (a debt from returns, say).
+  RECEIPT
+  /// Paid to the client for a parcel lost or damaged.
+  COMPENSATION
+}
+
+/// A movement of a client's account written by the office. Never edited or deleted: a mistake is cancelled by a second row
+/// with the opposite amount (`reversalOf`). Raises what CN Deliveries owes the client by `amount`.
+model ClientEntry {
+  id           String        @id @default(cuid())
+  clientId     String
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  kind         EntryKind
+  /// bani
+  amount       Int
+  method       PayoutMethod?
+  shipmentId   String?
+  shipment     Shipment?     @relation(fields: [shipmentId], references: [id], onDelete: SetNull)
+  note         String?
+  recordedById String?
+  recordedBy   User?         @relation("EntryRecorder", fields: [recordedById], references: [id])
+  createdAt    DateTime      @default(now())
+  reversalOfId String?       @unique
+  reversalOf   ClientEntry?  @relation("EntryReversal", fields: [reversalOfId], references: [id], onDelete: Cascade)
+  reversedBy   ClientEntry?  @relation("EntryReversal")
+
+  @@index([clientId, createdAt])
+}
+
+/// A client's closed month: its lines are kept as they were, later changes show up as corrections in an open month.
+/// Numbered per year in the order months are closed.
+/// A month closed for every client: its statements are made and its orders keep the amounts they had (see `src/lib/statements.ts`).
+model MonthClose {
+  /// YYYY-MM
+  month      String   @id
+  closedAt   DateTime @default(now())
+  closedById String?
+  closedBy   User?    @relation("MonthCloser", fields: [closedById], references: [id])
+}
+
+model Statement {
+  id         String    @id @default(cuid())
+  clientId   String
+  client     Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// YYYY-MM
+  month      String
+  year       Int
+  seq        Int
+  /// The month's totals and every line, as closed (see `src/lib/statements.ts`).
+  data       Json
+  /// bani the client owes for fees on invoice; 0 when fees are kept from the COD.
+  invoice    Int       @default(0)
+  closedAt   DateTime  @default(now())
+  closedById String?
+  closedBy   User?     @relation("StatementCloser", fields: [closedById], references: [id])
+  paidAt     DateTime?
+  paidById   String?
+  paidBy     User?     @relation("StatementPayer", fields: [paidById], references: [id])
+
+  @@unique([clientId, month])
+  @@unique([year, seq])
 }

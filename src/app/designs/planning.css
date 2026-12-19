@@ -1,4 +1,4 @@
-/* Planificare: the week of every courier and the board of one day. Drawn from the design tokens, so it follows every design. */
+/* Planificare: the week of every courier and the board of one day. Drawn from the design tokens. */
 @layer components {
   .pl-page { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 
@@ -81,8 +81,6 @@
 
   .pl-bar { position: sticky; bottom: 0.75rem; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.6rem 0.75rem 0.6rem 1rem; border: 1px solid var(--d-line-2); border-radius: min(var(--d-r-box), 14px); background: var(--d-surface); box-shadow: var(--d-pop-shadow, 0 12px 32px -12px rgb(0 0 0 / 0.3)); animation: pl-up 220ms var(--ease-out, ease) both; }
   @keyframes pl-up { from { opacity: 0; transform: translateY(8px); } }
-  /* Insula's menu floats at the bottom of the screen: the bar waits above it. */
-  .sh-island .pl-bar { bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 4.5rem); }
   .pl-bar-count { font-size: 0.875rem; font-weight: 600; color: var(--d-ink); }
   .pl-bar-actions { display: flex; gap: 0.5rem; }
 

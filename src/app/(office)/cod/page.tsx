@@ -1,9 +1,9 @@
 import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { Banknote, CheckCircle2, HandCoins, Landmark, Truck, Wallet } from "lucide-react";
+import { Banknote, CalendarCheck, CheckCircle2, HandCoins, Landmark, Truck, Wallet } from "lucide-react";
 import { db } from "@/lib/db";
-import { dayBounds, fmtDateTime, isDay, todayMD } from "@/lib/dates";
+import { dayBounds, fmtDateTime, fmtMonth, isDay, todayMD } from "@/lib/dates";
 import { Card, EmptyState, Input, PageHeader, Table, Td, Th, Tracking, colMDL, cx } from "@/components/ui";
 import { AutoForm } from "@/components/office/AutoForm";
 import { SectionTitle, Stat } from "@/components/office/Stat";
@@ -11,7 +11,10 @@ import { ReceiveCash } from "@/components/day/ReceiveCash";
 import { codDue } from "@/lib/status";
 import { summarize } from "@/lib/accounts";
 import { cashHeld } from "@/lib/cash";
-import { loadAccounts, loadBankChecks } from "@/lib/clientAccounts";
+import { loadAccounts, loadBankChecks, nextMonthToClose } from "@/lib/clientAccounts";
+import { ActionForm } from "@/components/ActionForm";
+import { SubmitButton } from "@/components/SubmitButton";
+import { closeMonthAction } from "@/app/actions/accounts";
 import { BankChecks } from "@/components/office/BankChecks";
 import { formatMDL } from "@/lib/money";
 
@@ -58,7 +61,10 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
   }
 
   // Client accounts: what moved in this period, and what is owed now.
-  const accounts = (await loadAccounts())
+  const all = await loadAccounts();
+  const toClose = await nextMonthToClose(all);
+  const unpaid = await db.statement.aggregate({ where: { paidAt: null, invoice: { gt: 0 } }, _count: true, _sum: { invoice: true } });
+  const accounts = all
     .map(({ client, ledger, balance, pending, payable }) => ({ id: client.id, name: client.name, balance, pending, payable, ...summarize(ledger, range.gte, range.lt) }))
     .filter((c) => c.lines.length > 0 || c.balance !== 0);
   const deducted = (c: (typeof accounts)[number]) => c.deliveryFees + c.commission - c.invoice;
@@ -71,6 +77,10 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
   // Cash currently held by couriers (not yet handed over to the office), regardless of the date filter.
   const held = [...(await cashHeld())].map(([courierId, h]) => ({ courierId, ...h }));
   const heldCouriers = await db.user.findMany({ where: { id: { in: held.map((h) => h.courierId) } }, select: { id: true, name: true } });
+  // Parcels still in each van: on the way, not delivered yet (the end-of-day check).
+  const inVan = new Map(
+    (await db.shipment.groupBy({ by: ["courierId"], where: { status: "OUT_FOR_DELIVERY", courierId: { not: null } }, _count: true })).map((g) => [g.courierId!, g._count]),
+  );
   const handovers = await db.cashHandover.findMany({
     where: { createdAt: range },
     orderBy: { createdAt: "desc" },
@@ -128,6 +138,24 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
       </div>
 
       <div className="mt-6 space-y-8">
+        {(toClose?.ready || unpaid._count > 0) && (
+          <Card title={<span className="inline-flex items-center gap-2"><CalendarCheck className="h-4 w-4 text-slate-500" aria-hidden />{t("closeTitle")}</span>}>
+            {toClose?.ready && (
+              <details key={toClose.month} className="group">
+                <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+                  <span className="text-sm text-slate-700">{t("closeReady", { month: fmtMonth(toClose.month, locale) })}</span>
+                  <span className="inline-flex h-9 items-center rounded-[var(--d-r-ctl)] bg-white px-3.5 text-sm font-semibold text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 group-open:hidden">{t("closeButton", { month: fmtMonth(toClose.month, locale) })}</span>
+                </summary>
+                <ActionForm action={closeMonthAction} className="mt-3 grid gap-3 rounded-xl bg-slate-50 p-4">
+                  <input type="hidden" name="month" value={toClose.month} />
+                  <p className="text-sm text-slate-700">{t("closeConfirm")}</p>
+                  <SubmitButton className="justify-self-start">{t("closeYes", { month: fmtMonth(toClose.month, locale) })}</SubmitButton>
+                </ActionForm>
+              </details>
+            )}
+            {unpaid._count > 0 && <p className={cx("text-sm text-slate-700", toClose?.ready && "mt-3 border-t border-slate-100 pt-3")}>{t("unpaidStatements", { count: unpaid._count, amount: money(unpaid._sum.invoice ?? 0) })}</p>}
+          </Card>
+        )}
         {bankChecks.length > 0 && (
           <Card title={<span className="inline-flex items-center gap-2"><Landmark className="h-4 w-4 text-slate-500" aria-hidden />{t("bankTitle")}</span>} actions={<span className="hidden text-xs text-slate-500 md:inline">{t("bankHint")}</span>}>
             <BankChecks
@@ -150,10 +178,17 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
                       <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-100 text-xs font-bold text-amber-900" aria-hidden>{initials(name)}</div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-semibold text-slate-900">{name}</div>
-                        <div className="text-xs text-slate-600">{t("heldPayments", { count: h.payments })}{h.reimbursed !== 0 && ` · ${t("heldReimbursed", { amount: money(h.reimbursed) })}`}</div>
+                        <div className="text-xs text-slate-600">
+                          {[
+                            h.payments > 0 && t("heldPayments", { count: h.payments }),
+                            h.reimbursed !== 0 && t("heldReimbursed", { amount: money(h.reimbursed) }),
+                            (inVan.get(h.courierId) ?? 0) > 0 && t("inVan", { count: inVan.get(h.courierId)! }),
+                          ].filter(Boolean).join(" · ")}
+                        </div>
+                        {h.short > 0 && <div className="text-xs font-medium text-red-700">{t("heldShort", { amount: money(h.short) })}</div>}
                       </div>
                       <div className="text-2xl font-bold tabular-nums tracking-tight text-ink-950">{money(h.amount)}</div>
-                      <ReceiveCash courier={{ id: h.courierId, name, cash: h.amount }} variant="success"><CheckCircle2 className="h-4 w-4" aria-hidden />{t("confirmReceived")}</ReceiveCash>
+                      <ReceiveCash courier={{ id: h.courierId, name, cash: h.amount, short: h.short }} variant="success"><CheckCircle2 className="h-4 w-4" aria-hidden />{t("confirmReceived")}</ReceiveCash>
                   </li>
                 );
               })}
@@ -169,7 +204,14 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
                       <span className="font-medium text-slate-900">{h.courier.name}</span>
                       <span className="text-slate-500"> · {fmtDateTime(h.createdAt, locale)} · {t("receivedBy", { by: h.receivedBy.name })}</span>
                     </span>
-                    <span className="shrink-0 font-semibold tabular-nums text-slate-900">{money(h.amount)}</span>
+                    <span className="shrink-0 text-right">
+                      <span className="font-semibold tabular-nums text-slate-900">{money(h.amount)}</span>
+                      {h.amount !== h.expected && (
+                        <span className={cx("ml-2 text-xs font-medium tabular-nums", h.amount < h.expected ? "text-red-700" : "text-amber-800")} title={h.note ?? undefined}>
+                          {h.amount < h.expected ? t("handoverShort", { amount: money(h.expected - h.amount) }) : t("handoverOver", { amount: money(h.amount - h.expected) })}
+                        </span>
+                      )}
+                    </span>
                   </li>
                 ))}
               </ul>

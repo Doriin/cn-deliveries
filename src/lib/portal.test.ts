@@ -18,7 +18,7 @@ describe("changing an order", () => {
   });
 
   it("keeps the backup phone open while the parcel is still on its way to the recipient", () => {
-    expect(STATUSES.filter((s) => !canSetBackupPhone(s))).toEqual(["DELIVERED", "REFUSED", "RETURNING", "RETURNED", "CANCELLED"]);
+    expect(STATUSES.filter((s) => !canSetBackupPhone(s))).toEqual(["DELIVERED", "REFUSED", "RETURNING", "RETURNED", "CANCELLED", "LOST"]);
   });
 });
 

@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import type { PayoutMethod } from "@prisma/client";
 import { requireUser, COURIER_APP_ROLES, OFFICE_ROLES } from "@/lib/auth";
-import { cancelPayout, confirmBankPayments, recordPayout } from "@/lib/clientAccounts";
+import { cancelEntry, cancelPayout, closeMonth, confirmBankPayments, recordEntry, recordPayout, setStatementPaid } from "@/lib/clientAccounts";
 import { getTranslations } from "next-intl/server";
 import { int, str } from "@/lib/form";
 import { parseMDL } from "@/lib/money";
@@ -67,4 +67,49 @@ export async function cancelPayoutAction(_: FormState, form: FormData): Promise<
   if (err) return { error: err };
   revalidatePath("/clients", "layout");
   return { ok: true };
+}
+
+/** The office received money from a client (a negative balance paid back). */
+export async function recordReceiptAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser(OFFICE_ROLES);
+  const clientId = str(form, "clientId") ?? "";
+  const err = await recordEntry({ clientId, kind: "RECEIPT", amount: parseMDL(str(form, "amount") ?? ""), method: str(form, "method") as PayoutMethod, note: str(form, "note"), userId: user.id });
+  revalidatePath(`/clients/${clientId}/account`);
+  return err ? { error: err } : { ok: true };
+}
+
+/** The office pays a client back for a lost parcel, in their account. */
+export async function recordCompensationAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser(OFFICE_ROLES);
+  const shipmentId = str(form, "shipmentId") ?? "";
+  const s = await db.shipment.findUnique({ where: { id: shipmentId }, select: { clientId: true } });
+  if (!s) return { error: "notFound" };
+  const err = await recordEntry({ clientId: s.clientId, kind: "COMPENSATION", amount: parseMDL(str(form, "amount") ?? ""), shipmentId, note: str(form, "note"), userId: user.id });
+  revalidatePath(`/shipments/${shipmentId}`);
+  revalidatePath(`/clients/${s.clientId}/account`);
+  return err ? { error: err } : { ok: true };
+}
+
+/** Cancels a payment received or a compensation written by mistake. */
+export async function cancelEntryAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser(OFFICE_ROLES);
+  const err = await cancelEntry({ entryId: str(form, "entryId") ?? "", reason: str(form, "reason"), userId: user.id });
+  revalidatePath("/", "layout");
+  return err ? { error: err } : { ok: true };
+}
+
+/** Closes the next month for every client and makes their statements. */
+export async function closeMonthAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser(OFFICE_ROLES);
+  const err = await closeMonth(str(form, "month") ?? "", user.id);
+  revalidatePath("/", "layout");
+  return err ? { error: err } : { ok: true };
+}
+
+/** A statement's invoice was paid, or that is taken back. */
+export async function statementPaidAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser(OFFICE_ROLES);
+  const err = await setStatementPaid(str(form, "id") ?? "", str(form, "paid") === "1", user.id);
+  revalidatePath("/", "layout");
+  return err ? { error: err } : { ok: true };
 }

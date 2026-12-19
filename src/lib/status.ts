@@ -14,29 +14,34 @@ export const STATUSES: ShipmentStatus[] = [
   "RETURNING",
   "RETURNED",
   "CANCELLED",
+  "LOST",
 ];
 
-/** RETURNED can follow any undeliverable state directly when the parcel goes straight back to the sender; RETURNING is for a return that takes time. */
+/**
+ * RETURNED can follow any undeliverable state directly when the parcel goes straight back to the sender; RETURNING is for a return that takes time.
+ * LOST (office only) is possible whenever CN Deliveries has the parcel.
+ */
 export const TRANSITIONS: Record<ShipmentStatus, ShipmentStatus[]> = {
   NEW: ["CONFIRMED", "PICKED_UP", "ON_HOLD", "CANCELLED"],
   CONFIRMED: ["PICKED_UP", "ON_HOLD", "CANCELLED"],
-  PICKED_UP: ["AT_WAREHOUSE", "OUT_FOR_DELIVERY", "ON_HOLD"],
-  AT_WAREHOUSE: ["OUT_FOR_DELIVERY", "POSTPONED", "ON_HOLD", "RETURNING", "RETURNED"],
-  OUT_FOR_DELIVERY: ["DELIVERED", "FAILED_ATTEMPT", "POSTPONED", "REFUSED", "AT_WAREHOUSE", "ON_HOLD"],
-  FAILED_ATTEMPT: ["OUT_FOR_DELIVERY", "AT_WAREHOUSE", "POSTPONED", "ON_HOLD", "RETURNING", "RETURNED"],
-  POSTPONED: ["OUT_FOR_DELIVERY", "AT_WAREHOUSE", "ON_HOLD", "RETURNING", "RETURNED"],
-  ON_HOLD: ["CONFIRMED", "PICKED_UP", "AT_WAREHOUSE", "OUT_FOR_DELIVERY", "RETURNING", "RETURNED", "CANCELLED"],
-  REFUSED: ["RETURNING", "RETURNED", "AT_WAREHOUSE"],
-  RETURNING: ["RETURNED", "AT_WAREHOUSE"],
+  PICKED_UP: ["AT_WAREHOUSE", "OUT_FOR_DELIVERY", "ON_HOLD", "LOST"],
+  AT_WAREHOUSE: ["OUT_FOR_DELIVERY", "POSTPONED", "ON_HOLD", "RETURNING", "RETURNED", "LOST"],
+  OUT_FOR_DELIVERY: ["DELIVERED", "FAILED_ATTEMPT", "POSTPONED", "REFUSED", "AT_WAREHOUSE", "ON_HOLD", "LOST"],
+  FAILED_ATTEMPT: ["OUT_FOR_DELIVERY", "AT_WAREHOUSE", "POSTPONED", "ON_HOLD", "RETURNING", "RETURNED", "LOST"],
+  POSTPONED: ["OUT_FOR_DELIVERY", "AT_WAREHOUSE", "ON_HOLD", "RETURNING", "RETURNED", "LOST"],
+  ON_HOLD: ["CONFIRMED", "PICKED_UP", "AT_WAREHOUSE", "OUT_FOR_DELIVERY", "RETURNING", "RETURNED", "CANCELLED", "LOST"],
+  REFUSED: ["RETURNING", "RETURNED", "AT_WAREHOUSE", "LOST"],
+  RETURNING: ["RETURNED", "AT_WAREHOUSE", "LOST"],
   RETURNED: [],
   DELIVERED: [],
   CANCELLED: [],
+  LOST: [],
 };
 
-export const FINAL_STATUSES: ShipmentStatus[] = ["DELIVERED", "RETURNED", "CANCELLED"];
+export const FINAL_STATUSES: ShipmentStatus[] = ["DELIVERED", "RETURNED", "CANCELLED", "LOST"];
 
 /** Steps that mean the courier has the parcel: once one of them happened, the order can no longer be cancelled or confirmed again. */
-export const PICKED_UP_STATUSES: ShipmentStatus[] = ["PICKED_UP", "AT_WAREHOUSE", "OUT_FOR_DELIVERY", "DELIVERED", "FAILED_ATTEMPT", "POSTPONED", "REFUSED", "RETURNING", "RETURNED"];
+export const PICKED_UP_STATUSES: ShipmentStatus[] = ["PICKED_UP", "AT_WAREHOUSE", "OUT_FOR_DELIVERY", "DELIVERED", "FAILED_ATTEMPT", "POSTPONED", "REFUSED", "RETURNING", "RETURNED", "LOST"];
 
 /** Whether the parcel was ever picked up, from its history (steps undone by the office do not count). */
 export const wasPickedUp = (events: { toStatus: ShipmentStatus; undoneAt: Date | null }[]): boolean =>
@@ -52,7 +57,7 @@ export function allowedNext(from: ShipmentStatus, pickedUp: boolean): ShipmentSt
  * No COD is expected while a delivery failed or is blocked, nor once the parcel goes back or the order is cancelled.
  * Nothing is collected, so nothing is owed to the client; the COD counts again only when the parcel is sent out again.
  */
-export const COD_NOT_DUE: ShipmentStatus[] = ["FAILED_ATTEMPT", "ON_HOLD", "REFUSED", "RETURNING", "RETURNED", "CANCELLED"];
+export const COD_NOT_DUE: ShipmentStatus[] = ["FAILED_ATTEMPT", "ON_HOLD", "REFUSED", "RETURNING", "RETURNED", "CANCELLED", "LOST"];
 
 /** COD still to collect on a parcel, bani. */
 export function codDue(status: ShipmentStatus, codAmount: number, paid: number): number {
@@ -99,6 +104,7 @@ export const STATUS_COLORS: Record<ShipmentStatus, string> = {
   RETURNING: "bg-purple-50 text-purple-800",
   RETURNED: "bg-stone-100 text-stone-700",
   CANCELLED: "bg-slate-100 text-slate-500 line-through",
+  LOST: "bg-red-100 text-red-900",
 };
 
 /** Solid colours: badge dots, the dashboard flow, timelines. */
@@ -116,13 +122,14 @@ export const STATUS_DOT: Record<ShipmentStatus, string> = {
   RETURNING: "bg-purple-500",
   RETURNED: "bg-stone-400",
   CANCELLED: "bg-slate-300",
+  LOST: "bg-red-700",
 };
 
 /** What a status means at a glance; the chosen design decides how each tone is drawn. */
 export type StatusTone = "wait" | "hold" | "road" | "bad" | "back" | "done" | "off";
 export const STATUS_TONE: Record<ShipmentStatus, StatusTone> = {
   NEW: "wait", CONFIRMED: "wait", PICKED_UP: "road", AT_WAREHOUSE: "hold", OUT_FOR_DELIVERY: "road", DELIVERED: "done",
-  FAILED_ATTEMPT: "bad", POSTPONED: "hold", ON_HOLD: "bad", REFUSED: "bad", RETURNING: "back", RETURNED: "back", CANCELLED: "off",
+  FAILED_ATTEMPT: "bad", POSTPONED: "hold", ON_HOLD: "bad", REFUSED: "bad", RETURNING: "back", RETURNED: "back", CANCELLED: "off", LOST: "bad",
 };
 
 /** The normal journey of a parcel, used wherever progress is drawn as a route. */

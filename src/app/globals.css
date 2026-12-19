@@ -3,11 +3,6 @@
 @import "./designs/base.css";
 @import "./designs/home.css";
 @import "./designs/courier.css";
-@import "./designs/insula.css";
-@import "./designs/radar.css";
-@import "./designs/triaj.css";
-@import "./designs/val.css";
-@import "./designs/settings.css";
 @import "./designs/portal.css";
 @import "./designs/planning.css";
 
@@ -39,7 +34,7 @@
   --color-floor: #f3f6fa;
 
   --font-sans: "DM Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);

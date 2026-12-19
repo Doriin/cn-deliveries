@@ -92,6 +92,8 @@ export async function changeStatusAction(_: FormState, form: FormData): Promise<
   const id = str(form, "id")!;
   const to = str(form, "to") as ShipmentStatus;
   if (!STATUSES.includes(to)) return { error: "invalidTransition" };
+  // A lost parcel closes the order for good: the office writes down what happened.
+  if (to === "LOST" && !str(form, "note")) return { error: "lostNote" };
   const err = await changeStatus({ shipmentId: id, to, reason: str(form, "reason"), note: str(form, "note"), newDate: date(form, "newDate"), userId: user.id });
   if (err) return { error: err };
   revalidatePath(`/shipments/${id}`);

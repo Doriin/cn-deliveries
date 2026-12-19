@@ -11,6 +11,7 @@ import { StatusBadge, statusFill } from "@/components/StatusBadge";
 import { RouteLine, type RouteStop } from "@/components/RouteLine";
 import { BackLink, Card, Field, Input, LinkButton, Select, btnClass, colMDL, cx } from "@/components/ui";
 import { recordCodAction, resolveSheetAction } from "@/app/actions/shipments";
+import { recordCompensationAction } from "@/app/actions/accounts";
 import { changedFields, snapshot, type SheetSnapshot } from "@/worker/sheets/changes";
 import { allowedNext, codDue, COD_NOT_DUE, MAIN_FLOW, STATUS_TONE, wasPickedUp } from "@/lib/status";
 import { needsBankCheck } from "@/lib/accounts";
@@ -55,6 +56,7 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
       events: { orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } }, undoneBy: { select: { name: true } } } },
       changes: { orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } } } },
       codPayments: { orderBy: { collectedAt: "desc" }, include: { courier: { select: { name: true } } } },
+      entries: { where: { kind: "COMPENSATION", reversalOfId: null, reversedBy: null }, include: { recordedBy: { select: { name: true } } } },
     },
   });
   if (!s) notFound();
@@ -78,7 +80,7 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
   const fixed = (bani: number) => formatMDL(bani, { fixed: true });
   /** Delivery failed, blocked or going back: the missing COD is not expected, and nothing is owed to the client for it. */
   const codNotDue = COD_NOT_DUE.includes(s.status) && codPaid < s.codAmount;
-  const codGone = ["REFUSED", "RETURNING", "RETURNED", "CANCELLED"].includes(s.status);
+  const codGone = ["REFUSED", "RETURNING", "RETURNED", "CANCELLED", "LOST"].includes(s.status);
   const fmt = (d: Date) => fmtDateTime(d, locale);
 
   // On the normal journey the route shows where the parcel is; on an exception it shows how far it got.
@@ -275,6 +277,26 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
             {/* Keyed by the step, so after an undo the form starts closed and empty for the step before. */}
             {undo && <UndoStep key={undo.event.id} shipmentId={s.id} eventId={undo.event.id} step={ts(undo.event.toStatus)} back={ts(undo.back)} t={t} />}
           </Card>
+
+          {s.status === "LOST" && (
+            <Card title={t("compensation")}>
+              {s.entries[0] ? (
+                <>
+                  <div className="text-2xl font-bold tracking-tight text-ink-950 tabular-nums">{colMDL(s.entries[0].amount)}</div>
+                  <p className="mt-1 text-[13px] text-slate-600">{[fmt(s.entries[0].createdAt), s.entries[0].recordedBy?.name, s.entries[0].note].filter(Boolean).join(" · ")}</p>
+                  <Link href={`/clients/${s.clientId}/account`} className="mt-2 inline-flex text-sm font-medium text-brand-700 hover:underline">{t("compensationInAccount")}</Link>
+                </>
+              ) : (
+                <ActionForm action={recordCompensationAction} className="grid gap-3">
+                  <input type="hidden" name="shipmentId" value={s.id} />
+                  <p className="text-[13px] text-slate-600">{t("compensationHint")}</p>
+                  <Field label={t("amount")}><Input name="amount" inputMode="decimal" required autoComplete="off" defaultValue={s.codAmount ? baniToInput(s.codAmount) : ""} /></Field>
+                  <Field label={t("statusNote")}><Input name="note" autoComplete="off" maxLength={500} /></Field>
+                  <SubmitButton variant="secondary" className="w-full">{t("compensationButton")}</SubmitButton>
+                </ActionForm>
+              )}
+            </Card>
+          )}
 
           <Card title={t("cod")}>
             {s.codAmount === 0 ? (

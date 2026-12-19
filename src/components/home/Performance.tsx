@@ -14,7 +14,7 @@ const A_MONDAY = "2026-11-16";
 
 type T = Awaited<ReturnType<typeof getTranslations>>;
 
-/** The trend half of the homepage: how the last 7, 30 or 90 days went, against the period before. */
+/** The Reports page: how the last 7, 30 or 90 days went, against the period before. */
 export async function Performance({ stats, period, couriers, zones }: { stats: Stats; period: Period; couriers: Map<string, string>; zones: Map<string, string> }) {
   const [t, tr, ts, tc, locale] = await Promise.all([getTranslations("home"), getTranslations("reason"), getTranslations("status"), getTranslations("common"), getLocale()]);
   const f = formats(locale);
@@ -35,7 +35,7 @@ export async function Performance({ stats, period, couriers, zones }: { stats: S
         <h2 id="hm-perf">{t("performance")}<span>{t("vsBefore")}</span></h2>
         <nav className="hm-period" aria-label={t("period")}>
           {PERIODS.map((p) => (
-            <Link key={p} href={p === 30 ? "/" : `/?p=${p}`} aria-current={p === period ? "page" : undefined} scroll={false}>{t("lastDays", { count: p })}</Link>
+            <Link key={p} href={p === 30 ? "/reports" : `/reports?p=${p}`} aria-current={p === period ? "page" : undefined} scroll={false}>{t("lastDays", { count: p })}</Link>
           ))}
         </nav>
       </header>

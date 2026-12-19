@@ -62,7 +62,7 @@ The owner asked for the seven candidate designs to be built into the app with a 
 - [x] `src/app/designs/tokens.css`: each design's colours, type, radii, control sizes, and a remap of the Tailwind tokens (brand, ink, slate, floor, radius, fonts) so every shared page follows the design. `base.css`: shared controls (`.ui-*`, used by `src/components/ui.tsx`) and the four office menus (`.sh-*`): top bar, side menu, floating capsule, rail (`src/components/shell/OfficeShell.tsx`). Below 1024px every design uses a compact bar with a slide-in menu.
 - [x] ~~"Azi" day screen per design~~ replaced on 2026-11-21 by one homepage for all designs (see "Homepage and courier day"); `loadDay()` and the actions in `src/components/day/shared.tsx` remain.
 - [x] ~~Courier app follows the design~~ it has one look of its own since 2026-12-11 (see "Courier app, second version").
-- When the owner chooses: delete the other designs' token blocks, day screens and CSS files, the `design` cookie/action/settings page, and `public/drafts/`.
+- [x] 2026-12-19: only Dispecerat is kept. The other 10 designs (tokens, CSS, shells, icon packs, fonts) and the switch (`design` cookie, Settings → Aspect, `?__design=` preview) are deleted; its tokens are plain `:root` values in `tokens.css` and the top bar is the only office menu. `public/drafts/` is still there.
 - Gotchas: design CSS lives in `@layer components` so utilities can still override; shadows are inlined in Tailwind utilities, so `.shadow-card` is restated per design in `tokens.css`; a client module's non-component exports are not readable from server components (menu icons live in `src/components/navIcons.ts` for that reason).
 
 ## Second round of designs (2026-11-17)
@@ -223,6 +223,14 @@ The owner asked to go on with the review's second priority.
 - Verified on a copy of the database: large anonymous requests get 413, small ones pass; a driver gets 403 on another driver's photo and 200 on their own; a fuel receipt with GPS data is saved without it. The built image runs as `node`, answers `/api/health`, writes only to uploads, loads `sharp`, refuses `cn_local_pw`. 278 tests and typecheck pass.
 - Not verified: Caddy, the backup and the firewall scripts (no server yet; shellcheck passes).
 
+## Keeping personal data 12 months (2026-12-19)
+The owner decided: recipients' data is kept 12 months (Law 133/2011).
+- [x] Every night at 03:30 (Chișinău) the worker clears parcels closed 12 months ago with nothing done since (`src/lib/retention.ts`): recipient and sender names, phones and addresses, backup phone, notes, the sheet row copy, who received it, courier notes, delivery photos and signatures (files too), and the values of those fields in the change history. Number, dates, locality, weight, money and status history stay. `Shipment.personalDataRemovedAt` (migration `20261219202209_personal_data_removal`) marks them; the worker now mounts the uploads volume.
+- [x] Short-lived records go too: tracking checks and failed sign-ins after a day, ended sessions, Sheets sync logs after 12 months.
+- [x] Office and portal show "Date șterse" in lists and a note on the parcel; a cleared parcel can no longer be edited or have its label printed.
+- Verified on a copy of the database run as of 2027-12-31: all 3256 closed parcels cleared, the 78 open ones untouched, status dates kept, proof files deleted, a second run changes nothing; office page, list, edit redirect and client portal checked in the browser. 302 tests and typecheck pass.
+- Not covered: the clients' own Google Sheets and backups (kept 14 days) still hold the data until they are cleared or expire.
+
 ## Money and Sheets fixes from the review (2026-12-19)
 The owner chose the review's first wave. Decisions: card and transfer payments are paid to the client only after the office confirms them in the bank; a Sheets row changed after import changes its order until pickup, after that only the office is told; a row that disappears never cancels its order.
 - [x] Card and transfer COD waits for the bank: `CodPayment.confirmedAt`/`confirmedById` (existing ones counted as confirmed). Client account gives `pending` and `payable` (`src/lib/accounts.ts`, `loadAccounts()`); payouts, "Lasă banii" and the driver's pay screen use `payable`. The COD page lists them to tick and confirm (`BankChecks`); the homepage shows a task; the order shows "waiting for the bank" or the confirmation date; a confirmed payment keeps its amount and method, and undoing the delivery leaves it.
@@ -232,13 +240,18 @@ The owner chose the review's first wave. Decisions: card and transfer payments a
 - Verified in the browser: bank list and confirm, payout dialog and limit, homepage tasks, sheet alerts and both resolutions, driver undo. 299 tests and typecheck pass.
 - Not verified: against a real Google Sheet (no service account yet); the portal's "waiting for the bank" line.
 
-## Keeping personal data 12 months (2026-12-19)
-The owner decided: recipients' data is kept 12 months (Law 133/2011).
-- [x] Every night at 03:30 (Chișinău) the worker clears parcels closed 12 months ago with nothing done since (`src/lib/retention.ts`): recipient and sender names, phones and addresses, backup phone, notes, the sheet row copy, who received it, courier notes, delivery photos and signatures (files too), and the values of those fields in the change history. Number, dates, locality, weight, money and status history stay. `Shipment.personalDataRemovedAt` (migration `20261219202209_personal_data_removal`) marks them; the worker now mounts the uploads volume.
-- [x] Short-lived records go too: tracking checks and failed sign-ins after a day, ended sessions, Sheets sync logs after 12 months.
-- [x] Office and portal show "Date șterse" in lists and a note on the parcel; a cleared parcel can no longer be edited or have its label printed.
-- Verified on a copy of the database run as of 2027-12-31: all 3256 closed parcels cleared, the 78 open ones untouched, status dates kept, proof files deleted, a second run changes nothing; office page, list, edit redirect and client portal checked in the browser. 302 tests and typecheck pass.
-- Not covered: the clients' own Google Sheets and backups (kept 14 days) still hold the data until they are cleared or expire.
+## Review, second wave (2026-12-19)
+The owner chose the review's second wave. Decisions: one office design (Dispecerat); words "comandă" for what the office and the client record, "colet" for the box in the driver's hands, "șofer" everywhere, "dvs." to clients and recipients; each closed month gets a numbered statement with a "paid" mark, the tax invoice stays with the accountant; a parcel is flagged after its 3rd failed delivery or 5 days in the depot, nothing goes back on its own; a lost parcel pays no fee and the office writes the compensation.
+- [x] Statuses: `LOST` (office only, needs a note; final, no fee, no COD due). The tracking page explains it. On a lost order the office writes a compensation (`ClientEntry` COMPENSATION, one per parcel).
+- [x] Stuck parcels (`src/lib/stuck.ts`): 3 failed attempts, or 5 days in the depot since it got there, show in "De rezolvat" after the problems, with the days waiting and "Returnează la expeditor" (→ RETURNING).
+- [x] Day close: the office types the cash it counted (`ReceiveCash`); a difference needs a note. `CashHandover.amount` is what was counted, `expected` what the records said; a shortage stays on the driver (`cashHeld().short`) until a later handover includes it (`settledInId`). The COD page shows shortages, each handover's difference and the parcels still in each van.
+- [x] Client money: payments received from a client (`ClientEntry` RECEIPT, cash or transfer) and compensations raise the balance; mistakes are cancelled by a reversal row. The account page has the receipt form (open when the client owes us).
+- [x] Month close (`src/lib/statements.ts`, `closeMonth()` in `src/lib/clientAccounts.ts`): from the COD page, months close in order once over, for every client at once (`MonthClose`). Each client with activity gets a `Statement` numbered per year (2026/0001) that freezes the month's orders (fee charged, volume price included). Later changes to those orders show as one correction per order at the start of the open months (`clientLedger(..., closed)`), so a closed month never changes; one undone order does not reprice the month's others. Printable statement at `/statements/[id]` (office and the client's own); account page and portal list statements; invoice statements get "Marchează plătit".
+- [x] Tracking page: language from the browser when there is no cookie, the amount to pay on delivery while still due, "Azi" when out for delivery, the call box only with `COMPANY_PHONE`.
+- [x] Stats moved from "Azi" to "Rapoarte" (`/reports`); "Azi" keeps only the live day. On desktops under 1280px the top bar shows only the logo mark and the "Comandă nouă" icon so the menu fits.
+- [x] Glossary applied to the three message files (curier → șofer, expediere → comandă or colet, Russian and English to match, login and security pages in "dvs."); driver app title "CN Șofer".
+- Verified in the browser: Rapoarte, month close (balances unchanged, statement page, paid mark), lost order and compensation with its cancellation, a short cash count carried to the driver, "Returnează la expeditor"; test data restored after. 329 tests and typecheck pass.
+- Not verified: the client portal's statement list and the driver app after the word changes (not opened); printing to PDF.
 
 ## Phase 3 — Clients & recipients
 - [x] Public tracking page (built early, see design pass)

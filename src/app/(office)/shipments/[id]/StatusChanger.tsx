@@ -49,7 +49,8 @@ export function StatusChanger({ id, next }: { id: string; next: ShipmentStatus[]
         </Field>
       )}
       {to === "POSTPONED" && <Field label={t("newDate") + " *"}><Input type="date" name="newDate" required /></Field>}
-      <Field label={t("statusNote")}><Input name="note" autoComplete="off" /></Field>
+      {to === "LOST" && <p className="text-[13px] text-slate-600">{t("lostHint")}</p>}
+      <Field label={to === "LOST" ? t("lostNote") + " *" : t("statusNote")}><Input name="note" autoComplete="off" required={to === "LOST"} key={to === "LOST" ? "lost" : "note"} /></Field>
       <SubmitButton disabled={!to} className="w-full">{to ? t("changeTo", { status: ts(to) }) : t("setStatus")}</SubmitButton>
     </ActionForm>
   );

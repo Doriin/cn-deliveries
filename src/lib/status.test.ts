@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedNext, checkCodPayment, codDue, validateTransition, wasPickedUp } from "./status";
+import { allowedNext, checkCodPayment, codDue, FINAL_STATUSES, PICKED_UP_STATUSES, TRANSITIONS, validateTransition, wasPickedUp } from "./status";
 
 describe("codDue", () => {
   it("is what is left to collect on a parcel still on its way", () => {
@@ -84,5 +84,21 @@ describe("validateTransition", () => {
   it("requires COD to be collected before delivery", () => {
     expect(validateTransition({ from: "OUT_FOR_DELIVERY", to: "DELIVERED", codAmount: 50000, codPaid: 0 })).toBe("codNotCollected");
     expect(validateTransition({ from: "OUT_FOR_DELIVERY", to: "DELIVERED", codAmount: 50000, codPaid: 50000 })).toBeNull();
+  });
+});
+
+describe("a lost parcel", () => {
+  it("can be marked lost by the office while CN Deliveries has it", () => {
+    for (const from of ["PICKED_UP", "AT_WAREHOUSE", "OUT_FOR_DELIVERY", "FAILED_ATTEMPT", "POSTPONED", "ON_HOLD", "REFUSED", "RETURNING"] as const) {
+      expect(TRANSITIONS[from]).toContain("LOST");
+    }
+    expect(TRANSITIONS.NEW).not.toContain("LOST");
+    expect(TRANSITIONS.DELIVERED).not.toContain("LOST");
+  });
+  it("is closed, owes no COD and was picked up", () => {
+    expect(TRANSITIONS.LOST).toEqual([]);
+    expect(FINAL_STATUSES).toContain("LOST");
+    expect(codDue("LOST", 50_000, 0)).toBe(0);
+    expect(PICKED_UP_STATUSES).toContain("LOST");
   });
 });

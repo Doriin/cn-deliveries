@@ -33,6 +33,6 @@ export async function GET(req: Request) {
     ].map(cell).join(";"),
   );
   const body = "﻿" + [head.map(cell).join(";"), ...lines].join("\r\n");
-  const name = `cn-expedieri-${new Date().toISOString().slice(0, 10)}.csv`;
+  const name = `cn-comenzi-${new Date().toISOString().slice(0, 10)}.csv`;
   return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}"` } });
 }

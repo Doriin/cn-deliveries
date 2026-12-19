@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import { Stat } from "@/components/office/Stat";
 import { PageHeader } from "@/components/ui";
 import { formatPercent, summarize } from "@/lib/accounts";
 import { requireClient } from "@/lib/auth";
 import { loadAccounts } from "@/lib/clientAccounts";
-import { fmtDateTime, fmtMonth, isMonth, monthBounds, shiftMonth, todayMD } from "@/lib/dates";
+import { fmtDate, fmtDateTime, fmtMonth, isMonth, monthBounds, shiftMonth, todayMD } from "@/lib/dates";
+import { statementNumber } from "@/lib/statements";
 import { db } from "@/lib/db";
 import { formatMDL } from "@/lib/money";
 import { VOLUME_ORDERS } from "@/lib/pricing";
@@ -28,9 +29,10 @@ export default async function PortalAccountPage({ searchParams }: { searchParams
   const ta = await getTranslations("account");
   const tc = await getTranslations("common");
   const locale = await getLocale();
-  const [[account], volumeZones] = await Promise.all([
+  const [[account], volumeZones, statements] = await Promise.all([
     loadAccounts({ id: client.id }),
     db.zone.findMany({ where: { volumePrice: { not: null } }, orderBy: { sortOrder: "asc" }, include: { clientPrices: { where: { clientId: client.id } } } }),
+    db.statement.findMany({ where: { clientId: client.id }, orderBy: { month: "desc" }, take: 12, select: { id: true, month: true, year: true, seq: true, invoice: true, paidAt: true } }),
   ]);
   const { balance, pending } = account!;
   const ledger = withoutCancelled(account!.ledger);
@@ -49,6 +51,8 @@ export default async function PortalAccountPage({ searchParams }: { searchParams
   const rows = s.lines.toReversed().map((l): StatementRow => {
     const line = { id: l.id, at: fmtDateTime(l.at, locale), change: l.change, balance: l.balance };
     if (l.kind === "payout") return { ...line, title: t("payout"), detail: t(`methods.${l.payout.method}`) };
+    if (l.kind === "entry") return { ...line, title: ta(l.entry.kind === "RECEIPT" ? "receiptFromYou" : "compensation"), detail: l.entry.shipment?.trackingNo ?? (l.entry.method ? ta(`receiptMethods.${l.entry.method}`) : "") };
+    if (l.kind === "fix") return { ...line, title: ta("fix"), detail: l.order.trackingNo };
     const { order, effect } = l;
     return {
       ...line,
@@ -91,7 +95,29 @@ export default async function PortalAccountPage({ searchParams }: { searchParams
         )}
       </div>
 
-      <Statement rows={rows} month={monthName} opening={s.opening} total={{ collected: s.collected, deliveryFees: s.deliveryFees, commission: s.commission, reimbursed: s.reimbursed, closing: s.closing }} />
+      <Statement rows={rows} month={monthName} opening={s.opening} total={{ collected: s.collected, deliveryFees: s.deliveryFees, commission: s.commission, moves: s.receipts + s.compensations + s.corrections - s.reimbursed, closing: s.closing }} />
+
+      {statements.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-2 text-sm font-semibold text-slate-900">{ta("statements")}</h2>
+          <ul className="pt-list">
+            {statements.map((st) => (
+              <li key={st.id}>
+                <Link href={`/statements/${st.id}`} prefetch={false} className="pt-item">
+                  <div className="flex items-center gap-2">
+                    <FileText className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+                    <div>
+                      <div className="font-semibold text-slate-900">{statementNumber(st)}</div>
+                      <div className="text-[13px] text-slate-500 first-letter:uppercase">{fmtMonth(st.month, locale)}</div>
+                    </div>
+                  </div>
+                  {st.invoice > 0 && <div className="text-right text-sm tabular-nums text-slate-700">{st.paidAt ? ta("paidOn", { date: fmtDate(st.paidAt) }) : ta("invoiceDue", { amount: formatMDL(st.invoice) })}</div>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }

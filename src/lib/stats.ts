@@ -158,6 +158,7 @@ export function computeStats({ today, period, shipments, payments, events }: { t
     if (s.status === "DELIVERED") s.failed === 0 ? outcomes.firstTry++ : outcomes.retry++;
     else if (RETURNED.includes(s.status)) outcomes.returned++;
     else if (s.status === "CANCELLED") outcomes.cancelled++;
+    else if (s.status === "LOST") outcomes.returned++;
     else outcomes.open++;
   }
 

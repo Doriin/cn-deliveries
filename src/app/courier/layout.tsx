@@ -14,9 +14,9 @@ import { TopActions } from "./TopActions";
 import { getDay } from "./day";
 
 export const metadata: Metadata = {
-  title: "CN Curier",
+  title: "CN Șofer",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "CN Curier", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "CN Șofer", statusBarStyle: "black-translucent" },
   icons: { apple: "/icons/180" },
 };
 

@@ -1,7 +1,5 @@
 import Link from "next/link";
-import { LogOut, PackagePlus, Plus, ScanLine, Settings, ShieldCheck } from "lucide-react";
-import type { IconSet, Shell } from "@/lib/design";
-import type { Pulse } from "@/lib/pulse";
+import { LogOut, PackagePlus, ScanLine, Settings, ShieldCheck } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import { NavLinks } from "@/components/NavLinks";
 import { NAV_ICONS, type NavItem } from "@/components/navIcons";
@@ -11,45 +9,24 @@ import { MobileDrawer } from "@/components/MobileDrawer";
 import { HeaderSearch } from "@/components/HeaderSearch";
 import { LinkButton } from "@/components/ui";
 import { UserMenu } from "./UserMenu";
-import { Island } from "./Island";
-import { TabBar } from "./TabBar";
-import { CommandPalette } from "./CommandPalette";
-import { GoKeys } from "./GoKeys";
-import { RailToggle } from "./RailToggle";
-import { RiAddLine, RiExpandUpDownLine } from "@remixicon/react";
-
-const NEW_KEY = { n: "/shipments/new" };
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 
 type Props = {
-  shell: Shell;
-  icons: IconSet;
-  /** Live figures for Insula's Dynamic Island. */
-  pulse?: Pulse;
-  /** Words only the three newer menus use. */
-  extra: {
-    more: string;
-    island: { title: string; problems: string; allGood: string; at: string; idle: string; open: string; held: string; of: string };
-    palette: { trigger: string; placeholder: string; go: string; actions: string; find: string; empty: string; close: string };
-  };
-  /** Daily work: shown in every menu. */
+  /** Daily work: the links of the top bar. */
   main: NavItem[];
-  /** Set-up pages: listed in the side menu, tucked into a menu elsewhere. */
+  /** Set-up pages: tucked into the settings menu. */
   admin: NavItem[];
   user: { name: string; role: string };
   labels: { menu: string; search: string; scan: string; newShipment: string; logout: string; settings: string; language: string; security: string };
   children: React.ReactNode;
 };
 
-/**
- * The office frame. Each design picks one of four menus (top bar, side menu, floating capsule, rail);
- * below 1024px all of them become a compact bar with a slide-in menu.
- */
-export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, labels, children }: Props) {
+/** The office frame: a top bar, which below 1024px becomes a compact bar with a slide-in menu. */
+export function OfficeShell({ main, admin, user, labels, children }: Props) {
   const all = [...main, ...admin];
   const search = <HeaderSearch placeholder={labels.search} />;
-  // Only on the phone bar: every desktop menu already lists the scan page.
+  // Only on the phone bar: the desktop menu already lists the scan page.
   const scan = (
     <LinkButton variant="secondary" href="/scan" aria-label={labels.scan} title={labels.scan} className="sh-only-icon sh-wide">
       <ScanLine className="h-4 w-4" aria-hidden /><span>{labels.scan}</span>
@@ -73,8 +50,8 @@ export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, lab
     const Icon = NAV_ICONS[i.icon];
     return <Link key={i.href} href={i.href}><Icon aria-hidden />{i.label}</Link>;
   });
-  const menu = (side: "down" | "up" = "down") => (
-    <UserMenu label={user.name} trigger={initials(user.name)} side={side}>
+  const menu = (
+    <UserMenu label={user.name} trigger={initials(user.name)}>
       {account}
     </UserMenu>
   );
@@ -89,7 +66,7 @@ export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, lab
       <MobileDrawer label={labels.menu}>
         <div className="sh-drawer">
           <Logo />
-          <NavLinks items={all} gaps icons={icons} />
+          <NavLinks items={all} gaps />
           <div className="sh-drawer-foot">
             <div className="sh-pop-who" style={{ border: 0, margin: 0, padding: "0 0.5rem" }}><b>{user.name}</b><span>{user.role}</span></div>
             <div className="px-2"><LocaleSwitcher /></div>
@@ -103,168 +80,6 @@ export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, lab
     </div>
   );
 
-  /* Insula: a Dynamic Island on top, the menu as a floating glass tab bar at the bottom */
-  if (shell === "island") {
-    return (
-      <div className="sh sh-island">
-        {mobile}
-        <header className="isl-top sh-desktop no-print">
-          <Link href="/" className="isl-brand"><Logo size={32} /></Link>
-          <div className="isl-slot">{pulse && <Island pulse={pulse} labels={extra.island} />}</div>
-          <div className="isl-acts">
-            <LinkButton href="/shipments/new" className="isl-new"><Plus aria-hidden /><span>{labels.newShipment}</span></LinkButton>
-            {menu()}
-          </div>
-        </header>
-        <main className="sh-main">{children}</main>
-        <div className="sh-desktop"><TabBar main={main} admin={admin} moreLabel={extra.more} search={search} /></div>
-      </div>
-    );
-  }
-
-  /* Radar: a floating vertical dock that opens into labels on hover, tools floating top right */
-  if (shell === "dock") {
-    return (
-      <div className="sh sh-dock">
-        {mobile}
-        <header className="rd-top sh-desktop no-print">
-          <Link href="/" className="rd-brand"><Logo size={30} /></Link>
-          <div className="rd-tools">
-            {search}
-            <LinkButton href="/shipments/new" className="rd-new"><Plus aria-hidden /><span>{labels.newShipment}</span></LinkButton>
-            {menu()}
-          </div>
-        </header>
-        <aside className="rd-dock sh-desktop no-print">
-          <NavLinks items={main} all={all} icons={icons} />
-          <span className="rd-dock-sep" aria-hidden />
-          <NavLinks items={admin} all={all} icons={icons} />
-        </aside>
-        <main className="sh-main">{children}</main>
-      </div>
-    );
-  }
-
-  /* Triaj: a quiet sidebar with a workspace header, a command line and two-key jumps */
-  if (shell === "inbox") {
-    const keys: Record<string, string> = { dashboard: "i", shipments: "s", scan: "b", manifest: "m", planning: "p", cod: "c", clients: "k", company: "f", sync: "g", users: "u", zones: "z", design: "d" };
-    const map = Object.fromEntries(all.map((i) => [keys[i.icon] ?? "", i.href]).filter(([k]) => k));
-    return (
-      <div className="sh sh-inbox">
-        <GoKeys map={map} single={NEW_KEY} />
-        <aside className="tj-side sh-desktop no-print">
-          <UserMenu label={user.name} triggerClass="tj-ws" trigger={<><Logo size={22} /><RiExpandUpDownLine className="tj-ws-chev" aria-hidden /></>}>
-            {account}
-          </UserMenu>
-          <CommandPalette
-            pages={all}
-            actions={[
-              { href: "/shipments/new", label: labels.newShipment, icon: "newShipment" },
-              { href: "/scan", label: labels.scan, icon: "scan" },
-            ]}
-            labels={extra.palette}
-          />
-          <Link href="/shipments/new" className="tj-new"><RiAddLine aria-hidden /><span>{labels.newShipment}</span><kbd>N</kbd></Link>
-          <div className="tj-nav" data-keys>
-            <NavLinks items={main} all={all} icons={icons} />
-            <p className="tj-sec">{labels.settings}</p>
-            <NavLinks items={admin} all={all} icons={icons} />
-          </div>
-          <div className="tj-foot">
-            <span className="sh-avatar">{initials(user.name)}</span>
-            <span><b>{user.name}</b><span>{user.role}</span></span>
-          </div>
-        </aside>
-        <div className="min-w-0">
-          {mobile}
-          <main className="sh-main">{children}</main>
-        </div>
-      </div>
-    );
-  }
-
-  /* Val: Material 3 Expressive navigation rail with a FAB; opens into the expanded rail */
-  if (shell === "navrail") {
-    return (
-      <div className="sh sh-navrail" data-open="false">
-        <aside className="vr-rail sh-desktop no-print">
-          <RailToggle label={labels.menu} />
-          <Link href="/shipments/new" className="vr-fab" aria-label={labels.newShipment}><Plus aria-hidden /><span>{labels.newShipment}</span></Link>
-          <NavLinks items={main} all={all} icons={icons} short />
-          <div className="vr-admin"><NavLinks items={admin} all={all} icons={icons} /></div>
-        </aside>
-        <div className="min-w-0">
-          {mobile}
-          <header className="vr-top sh-desktop no-print">
-            <div className="vr-search">{search}</div>
-            {menu()}
-          </header>
-          <main className="sh-main">{children}</main>
-        </div>
-      </div>
-    );
-  }
-
-  if (shell === "sidebar") {
-    return (
-      <div className="sh sh-sidebar">
-        <aside className="sh-side sh-desktop no-print">
-          <Link href="/"><Logo /></Link>
-          <NavLinks items={all} gaps />
-          <div className="sh-side-foot">
-            <UserMenu label={user.name} side="up" triggerClass="sh-who" trigger={<><span className="sh-avatar">{initials(user.name)}</span><span><b>{user.name}</b><span>{user.role}</span></span></>}>
-              {account}
-            </UserMenu>
-          </div>
-        </aside>
-        <div className="min-w-0">
-          {mobile}
-          <header className="sh-head sh-desktop no-print">{search}<div className="sh-right"><div className="sh-actions">{add}</div></div></header>
-          <main className="sh-main">{children}</main>
-        </div>
-      </div>
-    );
-  }
-
-  if (shell === "capsule") {
-    return (
-      <div className="sh sh-capsule">
-        {mobile}
-        <header className="sh-cap sh-desktop no-print">
-          <Link href="/"><Logo /></Link>
-          <NavLinks items={main} all={all} />
-          {settingsMenu}
-          <span className="sh-sep" aria-hidden />
-          {search}
-          {add}
-          {menu()}
-        </header>
-        <main className="sh-main">{children}</main>
-      </div>
-    );
-  }
-
-  if (shell === "rail") {
-    return (
-      <div className="sh sh-rail">
-        <aside className="sh-railbar sh-desktop no-print">
-          <Link href="/"><Logo size={40} /></Link>
-          <LinkButton href="/shipments/new" aria-label={labels.newShipment} title={labels.newShipment} className="sh-fab"><Plus aria-hidden /></LinkButton>
-          <NavLinks items={main} all={all} short />
-          <div className="sh-rail-end">
-            {settingsMenu}
-            {menu("up")}
-          </div>
-        </aside>
-        <div className="min-w-0">
-          {mobile}
-          <header className="sh-railhead sh-desktop no-print">{search}</header>
-          <main className="sh-main">{children}</main>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="sh sh-topbar">
       {mobile}
@@ -274,7 +89,7 @@ export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, lab
         <div className="sh-more">{settingsMenu}</div>
         <div className="sh-right">
           {search}
-          <div className="sh-actions">{add}{menu()}</div>
+          <div className="sh-actions">{add}{menu}</div>
         </div>
       </header>
       <main className="sh-main">{children}</main>

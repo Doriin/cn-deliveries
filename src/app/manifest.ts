@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "CN Deliveries — Curier",
-    short_name: "CN Curier",
+    name: "CN Deliveries — Șofer",
+    short_name: "CN Șofer",
     start_url: "/courier",
     scope: "/",
     display: "standalone",

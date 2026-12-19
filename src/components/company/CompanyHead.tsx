@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { ArrowLeft } from "lucide-react";
 import { PageHeader, cx } from "@/components/ui";
 
 /** The top of the two lists: the company's people and its vehicles, one click apart. */
@@ -26,6 +25,4 @@ export async function CompanyHead({ tab, actions }: { tab: "staff" | "vehicles";
   );
 }
 
-export function BackLink({ href, children }: { href: string; children: ReactNode }) {
-  return <Link href={href} className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors duration-150 hover:text-slate-900"><ArrowLeft className="h-4 w-4" aria-hidden />{children}</Link>;
-}
+export { BackLink } from "@/components/ui";

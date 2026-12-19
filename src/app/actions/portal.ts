@@ -50,7 +50,11 @@ export async function saveOrder(_: FormState, form: FormData): Promise<FormState
       const s = await createShipment(orderInput(client.id, order, null), { userId: user.id, source: "PORTAL" });
       return { nextPath: str(form, "next") === "new" ? `/portal/new?created=${s.trackingNo}` : `/portal/orders/${s.id}?created=1` };
     }
-    if (!(await ownOrder(id, client.id))) return { error: "notFound" };
+    const own = await ownOrder(id, client.id);
+    if (!own) return { error: "notFound" };
+    if (!canChange(own.status)) return { error: "tooLateToChange" };
+    // The order's `updatedAt` as the client saw it: changes made meanwhile are not overwritten.
+    const version = str(form, "version") ? int(form, "version") : null;
     await updateShipment(
       id,
       (current) => {
@@ -61,6 +65,7 @@ export async function saveOrder(_: FormState, form: FormData): Promise<FormState
         return orderInput(client.id, order, current);
       },
       user.id,
+      version,
     );
     return { nextPath: `/portal/orders/${id}` };
   } catch (e) {
@@ -97,4 +102,4 @@ export async function cancelOrder(_: FormState, form: FormData): Promise<FormSta
   return error ? { error } : { ok: true };
 }
 
-const ownOrder = (id: string, clientId: string) => db.shipment.findFirst({ where: { id, clientId }, select: { id: true } });
+const ownOrder = (id: string, clientId: string) => db.shipment.findFirst({ where: { id, clientId }, select: { id: true, status: true } });

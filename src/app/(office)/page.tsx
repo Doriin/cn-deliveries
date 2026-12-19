@@ -1,5 +1,6 @@
 import { getLocale } from "next-intl/server";
 import { requireUser, OFFICE_ROLES } from "@/lib/auth";
+import { loadTakenToday } from "@/lib/claims";
 import { loadReminders } from "@/lib/companyData";
 import { db } from "@/lib/db";
 import { loadDay } from "@/lib/day";
@@ -13,7 +14,7 @@ import { Performance } from "@/components/home/Performance";
 export default async function HomePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireUser(OFFICE_ROLES);
   const period = parsePeriod((await searchParams).p);
-  const [day, flow, stats, couriers, zones, locale, reminders] = await Promise.all([
+  const [day, flow, stats, couriers, zones, locale, reminders, taken] = await Promise.all([
     loadDay(),
     loadTodayFlow(),
     loadStats(period),
@@ -21,11 +22,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     db.zone.findMany(),
     getLocale(),
     loadReminders(user.role),
+    loadTakenToday(),
   ]);
   return (
     <div className="hm">
       <AutoRefresh seconds={30} />
-      <Live day={day} flow={flow} reminders={reminders} />
+      <Live day={day} flow={flow} reminders={reminders} taken={taken} />
       <Performance
         stats={stats}
         period={period}

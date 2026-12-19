@@ -1,13 +1,16 @@
 import { getLocale, getTranslations } from "next-intl/server";
-import { CalendarClock, ClipboardCheck, PackageCheck, PackageX, PauseCircle, PhoneMissed, Truck, Undo2, Warehouse, XCircle, type LucideIcon } from "lucide-react";
+import { Banknote, CalendarClock, ClipboardCheck, LockKeyhole, PackageCheck, PackageX, PauseCircle, Phone, PhoneMissed, Truck, Undo2, Warehouse, XCircle, type LucideIcon } from "lucide-react";
 import type { ShipmentStatus } from "@prisma/client";
 import { db } from "@/lib/db";
-import { fmtDateTime, fmtDayShort } from "@/lib/dates";
-import { STATUS_DOT } from "@/lib/status";
+import { fmtDateTime, fmtDayShort, todayMD } from "@/lib/dates";
+import { codDue, STATUS_DOT } from "@/lib/status";
 import { PUBLIC_STEPS, publicStep } from "@/lib/tracking-public";
+import { sameKey } from "@/lib/trackLink";
 import { RouteLine, type RouteStop } from "@/components/RouteLine";
 import { EmptyState, Tracking, cx } from "@/components/ui";
 import { TrackForm } from "../TrackForm";
+import { TrackUnlock } from "../TrackUnlock";
+import { parseTracking } from "../trackingQuery";
 
 const ICON: Record<ShipmentStatus, LucideIcon> = {
   NEW: ClipboardCheck, CONFIRMED: ClipboardCheck, PICKED_UP: PackageCheck, AT_WAREHOUSE: Warehouse, OUT_FOR_DELIVERY: Truck, DELIVERED: PackageCheck,
@@ -15,22 +18,50 @@ const ICON: Record<ShipmentStatus, LucideIcon> = {
 };
 
 /**
- * Public page (no login) opened from the QR code on the label.
- * Tracking numbers are sequential, so it shows no name, phone or street — only status, dates, locality and sender.
+ * Public page (no login) opened from the QR code on the label, or from the shop's link: both carry the parcel's key (`?k=`).
+ * With the number alone it asks for the recipient's phone ending first (see `src/lib/trackLink.ts`), the same way for
+ * numbers that do not exist. Even then it shows no name, phone, street or amount: only status, dates, locality and sender.
  */
-export default async function TrackPage({ params }: { params: Promise<{ trackingNo: string }> }) {
-  const trackingNo = decodeURIComponent((await params).trackingNo).toUpperCase();
+export default async function TrackPage({ params, searchParams }: { params: Promise<{ trackingNo: string }>; searchParams: Promise<{ k?: string | string[] }> }) {
+  const typed = decodeURIComponent((await params).trackingNo);
+  const parsed = parseTracking(typed);
+  const trackingNo = parsed ?? typed.toUpperCase();
+  const key = (await searchParams).k;
   const t = await getTranslations("track");
   const ts = await getTranslations("status");
   const locale = await getLocale();
   const s = await db.shipment.findUnique({
     where: { trackingNo },
     select: {
-      trackingNo: true, status: true, recipientLocality: true, desiredDate: true, deliveredAt: true, createdAt: true,
+      trackingNo: true, trackKey: true, status: true, recipientLocality: true, desiredDate: true, deliveredAt: true, createdAt: true, codAmount: true,
       client: { select: { name: true } },
+      codPayments: { select: { amount: true } },
       events: { where: { undoneAt: null }, orderBy: { createdAt: "desc" }, select: { toStatus: true, createdAt: true } },
     },
   });
+
+  if (parsed && (!s || !sameKey(key, s.trackKey))) {
+    return (
+      <div className="space-y-6">
+        <section className="rounded-3xl bg-white p-5 shadow-card ring-1 ring-slate-900/5 sm:px-7">
+          <div className="flex items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700"><LockKeyhole className="h-5 w-5" aria-hidden /></span>
+            <div className="min-w-0">
+              <Tracking className="!text-sm text-slate-500">{trackingNo}</Tracking>
+              <h1 className="text-xl font-bold leading-tight tracking-tight text-ink-950">{t("checkTitle")}</h1>
+            </div>
+          </div>
+          <p className="mb-4 mt-3 text-[15px] leading-relaxed text-slate-600">{t("checkIntro")}</p>
+          <TrackUnlock trackingNo={trackingNo} />
+          <p className="mt-4 text-[13px] leading-relaxed text-slate-500">{t("checkLink")}</p>
+        </section>
+        <section>
+          <h2 className="mb-2 px-1 text-sm font-medium text-slate-500">{t("another")}</h2>
+          <TrackForm />
+        </section>
+      </div>
+    );
+  }
 
   if (!s) {
     return (
@@ -52,6 +83,11 @@ export default async function TrackPage({ params }: { params: Promise<{ tracking
     color: delivered ? "bg-emerald-500" : i === step ? STATUS_DOT[s.status] : "bg-brand-500",
   }));
   const updated = s.events[0]?.createdAt ?? s.createdAt;
+  // "On the way to you today" only on the day the courier set out with it.
+  const late = s.status === "OUT_FOR_DELIVERY" && todayMD(s.events.find((e) => e.toStatus === s.status)?.createdAt ?? updated) !== todayMD();
+  // Whether the recipient pays on delivery; never the amount, since tracking numbers can be guessed.
+  const pay = codDue(s.status, s.codAmount, s.codPayments.reduce((a, p) => a + p.amount, 0)) > 0;
+  const phone = process.env.COMPANY_PHONE;
 
   return (
     <div className="space-y-4">
@@ -73,11 +109,20 @@ export default async function TrackPage({ params }: { params: Promise<{ tracking
             </div>
             <h1 className="text-[28px] font-bold leading-tight tracking-tight">{ts(s.status)}</h1>
           </div>
-          <p className="mt-4 text-[15px] leading-relaxed opacity-80">{t(`explain.${s.status}`)}</p>
+          <p className="mt-4 text-[15px] leading-relaxed opacity-80">{late ? t("late") : t(`explain.${s.status}`)}</p>
         </div>
 
         {step >= 0 && <div className="px-2 pt-5 sm:px-5"><RouteLine stops={stops} size="lg" line={delivered ? "bg-emerald-500" : undefined} /></div>}
-        {exception && !delivered && <div className="mx-5 mt-5 rounded-2xl bg-accent-100 px-4 py-3 text-sm font-medium text-amber-900 sm:mx-7">{t("contactUs")}</div>}
+        {exception && !delivered && (
+          <div className="mx-5 mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl bg-accent-100 px-4 py-3 text-sm font-medium text-amber-900 sm:mx-7">
+            <span>{t("contactUs")}</span>
+            {phone && (
+              <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-white px-3 font-semibold text-amber-950 shadow-sm ring-1 ring-amber-900/10 transition-colors duration-150 hover:bg-amber-50">
+                <Phone className="h-4 w-4" aria-hidden />{t("call")}
+              </a>
+            )}
+          </div>
+        )}
 
         <dl className="mt-5 divide-y divide-slate-100 border-t border-slate-100 px-5 text-[15px] sm:px-7">
           <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">{t("from")}</dt><dd className="text-right font-semibold text-slate-900">{s.client.name}</dd></div>
@@ -87,6 +132,7 @@ export default async function TrackPage({ params }: { params: Promise<{ tracking
           ) : s.desiredDate ? (
             <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">{t("planned")}</dt><dd className="text-right font-semibold text-slate-900">{fmtDayShort(s.desiredDate, locale)}</dd></div>
           ) : null}
+          {pay && <div className="flex items-center gap-2.5 py-3 font-semibold text-slate-900"><Banknote className="h-[18px] w-[18px] shrink-0 text-slate-500" aria-hidden /><dd>{t("payOnDelivery")}</dd></div>}
         </dl>
       </section>
 

@@ -3,12 +3,20 @@
 import { revalidatePath } from "next/cache";
 import type { FeeMode, PaymentMethod, ShipmentStatus, ShipmentType } from "@prisma/client";
 import { requireUser, OFFICE_ROLES } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { date, int, str } from "@/lib/form";
 import { parseKg, parseMDL } from "@/lib/money";
 import { ActionError, assignCourier, changeStatus, createShipment, fixPayment, recordCod, scheduleShipment, undoLastStatus, updateShipment, type ShipmentInput } from "@/lib/shipments";
+import { bulkOutcome, pickedCourier } from "@/lib/bulk";
+import { looksLikePhone, MAX } from "@/lib/portal";
 import { STATUSES } from "@/lib/status";
 import { normalizePhone } from "@/lib/text";
 import type { FormState } from "@/components/ActionForm";
+
+/** A form result that can also list the parcels it could not change (tracking numbers). */
+type BulkState = FormState & { details?: string[] };
+
+const TEXT_FIELDS = ["senderName", "senderPhone", "senderAddress", "recipientName", "recipientPhone", "backupPhone", "recipientAddress", "recipientLocality", "contents", "notes"];
 
 function parseShipment(form: FormData): ShipmentInput | string {
   const clientId = str(form, "clientId");
@@ -16,13 +24,22 @@ function parseShipment(form: FormData): ShipmentInput | string {
   const recipientPhone = str(form, "recipientPhone");
   const recipientAddress = str(form, "recipientAddress");
   if (!clientId || !recipientName || !recipientPhone || !recipientAddress) return "requiredFields";
+  if (TEXT_FIELDS.some((f) => (str(form, f)?.length ?? 0) > MAX.text)) return "textTooLong";
+  const phone = normalizePhone(recipientPhone);
+  const backupPhone = str(form, "backupPhone") && normalizePhone(str(form, "backupPhone")!);
+  if (!looksLikePhone(phone) || (backupPhone && !looksLikePhone(backupPhone))) return "invalidPhone";
   const weightGrams = parseKg(str(form, "weightKg") ?? "");
   if (weightGrams === null) return "invalidWeight";
+  if (weightGrams > MAX.weight) return "weightTooHigh";
   const codAmount = parseMDL(str(form, "codAmount") ?? "");
   if (codAmount === null) return "invalidAmount";
+  if (codAmount > MAX.cod) return "codTooHigh";
   const feeRaw = str(form, "feeOverride");
   const feeOverride = feeRaw === null ? null : parseMDL(feeRaw);
   if (feeRaw !== null && feeOverride === null) return "invalidAmount";
+  if (feeOverride !== null && feeOverride > MAX.fee) return "feeTooHigh";
+  const pieces = int(form, "pieces", 1);
+  if (pieces < 1 || pieces > MAX.pieces) return "invalidPieces";
   const desiredDate = date(form, "desiredDate");
   if (!desiredDate && str(form, "desiredDate")) return "invalidDate";
   return {
@@ -31,13 +48,13 @@ function parseShipment(form: FormData): ShipmentInput | string {
     senderPhone: str(form, "senderPhone") && normalizePhone(str(form, "senderPhone")!),
     senderAddress: str(form, "senderAddress"),
     recipientName,
-    recipientPhone: normalizePhone(recipientPhone),
-    backupPhone: str(form, "backupPhone") && normalizePhone(str(form, "backupPhone")!),
+    recipientPhone: phone,
+    backupPhone,
     recipientAddress,
     recipientLocality: str(form, "recipientLocality"),
     zoneId: str(form, "zoneId"),
     weightGrams,
-    pieces: Math.max(1, int(form, "pieces", 1)),
+    pieces,
     type: (str(form, "type") ?? "PARCEL") as ShipmentType,
     contents: str(form, "contents"),
     codAmount,
@@ -54,9 +71,11 @@ export async function saveShipment(_: FormState, form: FormData): Promise<FormSt
   const input = parseShipment(form);
   if (typeof input === "string") return { error: input };
   const id = str(form, "id");
+  // The order's updatedAt (ms) when the form was opened, so a save over someone else's changes is refused.
+  const version = str(form, "version") ? int(form, "version", NaN) : null;
   let s;
   try {
-    s = id ? await updateShipment(id, input, user.id) : await createShipment(input, { userId: user.id });
+    s = id ? await updateShipment(id, input, user.id, Number.isFinite(version) ? version : null) : await createShipment(input, { userId: user.id });
   } catch (e) {
     if (e instanceof ActionError) return { error: e.code };
     throw e;
@@ -101,40 +120,51 @@ export async function assignCourierAction(_: FormState, form: FormData): Promise
   const user = await requireUser(OFFICE_ROLES);
   const id = str(form, "id");
   if (!id) return { error: "notFound" };
-  const courierId = str(form, "courierId");
+  const raw = str(form, "courierId");
+  const courierId = raw === "none" ? null : raw;
   if (form.has("desiredDate")) {
     const desiredDate = date(form, "desiredDate");
     if (!desiredDate && str(form, "desiredDate")) return { error: "invalidDate" };
     const error = await scheduleShipment(id, { courierId, desiredDate }, user.id);
     return error ? { error } : { ok: true };
   }
-  await assignCourier([id], courierId);
+  const r = await assignCourier([id], courierId, user.id);
+  if (r.error) return { error: r.error };
+  if (r.skipped.length) return { error: "parcelClosed" };
   revalidatePath(`/shipments/${id}`);
   revalidatePath("/");
   return { ok: true };
 }
 
-export async function bulkAction(_: FormState, form: FormData): Promise<FormState> {
+/** Courier (`courierId`: a courier, "none" to take them off their courier) or status for the parcels ticked in the list. */
+export async function bulkAction(_: FormState, form: FormData): Promise<BulkState> {
   const user = await requireUser(OFFICE_ROLES);
-  const ids = form.getAll("ids").map(String);
+  const ids = [...new Set(form.getAll("ids").map(String))];
   if (ids.length === 0) return { error: "nothingSelected" };
   const op = str(form, "op");
   if (op === "courier") {
-    await assignCourier(ids, str(form, "courierId"));
+    const courierId = pickedCourier(str(form, "courierId"));
+    if (courierId === undefined) return { error: "chooseCourier" };
+    const r = await assignCourier(ids, courierId, user.id);
+    if (r.error) return { error: r.error };
     revalidatePath("/shipments");
-    return { ok: true };
+    revalidatePath("/");
+    return bulkOutcome(r.skipped, ids.length);
   }
   if (op === "status") {
     const to = str(form, "to") as ShipmentStatus;
     if (!STATUSES.includes(to)) return { error: "invalidTransition" };
-    let failed = 0;
-    for (const id of ids) {
-      const err = await changeStatus({ shipmentId: id, to, reason: str(form, "reason"), newDate: date(form, "newDate"), userId: user.id });
-      if (err) failed++;
+    const rows = await db.shipment.findMany({ where: { id: { in: ids } }, select: { id: true, trackingNo: true, status: true }, orderBy: { trackingNo: "asc" } });
+    const failed: string[] = [];
+    for (const s of rows) {
+      if (s.status === to) continue; // already there: nothing to do, not a failure
+      const err = await changeStatus({ shipmentId: s.id, to, reason: str(form, "reason"), newDate: date(form, "newDate"), userId: user.id });
+      if (err === "sameStatus") continue;
+      if (err) failed.push(s.trackingNo);
     }
     revalidatePath("/shipments");
-    if (failed) return { error: failed === ids.length ? "bulkAllFailed" : "bulkSomeFailed" };
-    return { ok: true };
+    revalidatePath("/");
+    return bulkOutcome(failed, ids.length);
   }
   return { error: "invalidTransition" };
 }
@@ -165,9 +195,10 @@ export async function fixPaymentAction(_: FormState, form: FormData): Promise<Fo
 export async function undoStatusAction(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser(OFFICE_ROLES);
   const id = str(form, "id")!;
-  const err = await undoLastStatus({ shipmentId: id, reason: str(form, "reason"), userId: user.id });
+  const err = await undoLastStatus({ shipmentId: id, eventId: str(form, "eventId"), reason: str(form, "reason"), userId: user.id });
   if (err) return { error: err };
   revalidatePath(`/shipments/${id}`);
   revalidatePath("/");
+  revalidatePath("/cod");
   return { ok: true };
 }

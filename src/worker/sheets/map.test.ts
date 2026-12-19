@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_HEADERS, headersFor } from "@/lib/sheetColumns";
-import { buildHeaderIndex, colLetter, parseRow, parseSheetDate } from "./map";
+import { buildHeaderIndex, colLetter, parseRow, parseSheetDate, sheetRepeats } from "./map";
 
 const header = ["Nr. comandă", "Destinatar", "Telefon", "Adresa", "Localitate", "Greutate (kg)", "Ramburs (MDL)", "CN Nr. urmărire", "CN Status"];
 
@@ -35,5 +35,38 @@ describe("sheet mapping", () => {
     expect(parseSheetDate("2026-11-17")?.toISOString().slice(0, 10)).toBe("2026-11-17");
     expect(parseSheetDate("tomorrow")).toBeNull();
     expect([colLetter(0), colLetter(25), colLetter(26), colLetter(27)]).toEqual(["A", "Z", "AA", "AB"]);
+  });
+  it("refuses days that do not exist", () => {
+    expect(parseSheetDate("13.13.2026")).toBeNull();
+    expect(parseSheetDate("32.01.2026")).toBeNull();
+    expect(parseSheetDate("31.02.2026")).toBeNull();
+    expect(parseSheetDate("2026-02-29")).toBeNull();
+    expect(parseSheetDate("29.02.2028")?.toISOString().slice(0, 10)).toBe("2028-02-29");
+    expect(parseSheetDate("17.11.26")?.toISOString().slice(0, 10)).toBe("2026-11-17");
+    expect(parseSheetDate("17.11.226")).toBeNull();
+  });
+  it("refuses a phone or an absurd amount in the COD column, and too many pieces", () => {
+    const idx = buildHeaderIndex([...header, "Colete"], DEFAULT_HEADERS);
+    const row = (cod: string, pieces = "") => parseRow(["", "Ion", "069123456", "addr", "", "1", cod, "", "", pieces], idx, 2);
+    expect(row("069123456")).toEqual({ kind: "error", error: "cod_is_phone" });
+    expect(row("+373 69 123 456")).toEqual({ kind: "error", error: "cod_is_phone" });
+    expect(row("69123456")).toEqual({ kind: "error", error: "cod_too_high" });
+    expect(row("1.250,50").kind).toBe("ok");
+    expect(row("350", "1000")).toEqual({ kind: "error", error: "invalid_pieces" });
+  });
+  it("finds rows that repeat a tracking number or an order number", () => {
+    const idx = buildHeaderIndex(header, DEFAULT_HEADERS);
+    const r = (ref: string, tracking: string) => [ref, "Ion", "069123456", "addr", "", "1", "0", tracking, ""];
+    const rows = [
+      r("A-1", ""), // repeats A-1, which row 4 already has with its tracking number
+      r("A-2", "CN-261211-0001"),
+      r("A-1", "CN-261211-0002"),
+      r("A-2", "CN-261211-0001"), // the same tracking number again
+      r("A-3", ""),
+      r("A-3", ""), // the same new order twice
+      r("", ""),
+      r("", ""),
+    ];
+    expect(sheetRepeats(rows, idx)).toEqual(new Map([[2, "duplicate_order"], [5, "duplicate_tracking"], [7, "duplicate_order"]]));
   });
 });

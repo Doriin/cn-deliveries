@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
-import { AlertCircle, CheckCircle2, Info, type LucideIcon } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Info, type LucideIcon } from "lucide-react";
+import { formatMDL } from "@/lib/money";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -80,6 +81,15 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
   );
 }
 
+/** The way back to the list a page was opened from. The same look on every page. */
+export function BackLink({ href, children, className = "mb-3" }: { href: string; children: ReactNode; className?: string }) {
+  return (
+    <Link href={href} className={cx("no-print inline-flex h-8 items-center gap-1.5 self-start rounded-[var(--d-r-ctl)] pr-2 text-sm font-medium text-slate-600 transition-colors duration-150 hover:text-slate-900", className)}>
+      <ArrowLeft className="h-4 w-4" aria-hidden />{children}
+    </Link>
+  );
+}
+
 export function Badge({ className, children }: { className?: string; children: ReactNode }) {
   return <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold", className)}>{children}</span>;
 }
@@ -106,6 +116,9 @@ export const Th = ({ children, className }: { children?: ReactNode; className?: 
 export const Td = ({ children, className, colSpan }: { children?: ReactNode; className?: string; colSpan?: number }) => (
   <td colSpan={colSpan} className={cx("ui-td", className)}>{children}</td>
 );
+
+/** Money in a table column or a figure: always two decimals so amounts line up, a dash for nothing. */
+export const colMDL = (bani: number) => (bani ? formatMDL(bani, { fixed: true }) : "—");
 
 /** A tracking number, set like the code printed on the label. */
 export function Tracking({ children, className }: { children: ReactNode; className?: string }) {

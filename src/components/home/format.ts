@@ -1,5 +1,6 @@
 import type { ShipmentStatus } from "@prisma/client";
 import type { DayGroup } from "@/lib/day";
+import { formatMDL } from "@/lib/money";
 
 /** Number formats shared by the homepage and the courier day. */
 export function formats(locale: string) {
@@ -16,8 +17,8 @@ export function formats(locale: string) {
     int: (v: number) => int.format(v),
     one: (v: number) => one.format(v),
     pct: (v: number | null) => (v === null ? "–" : pct.format(v)),
-    /** bani → "1.290 MDL" */
-    mdl: (bani: number) => `${int.format(Math.round(bani / 100))} MDL`,
+    /** bani → "1.290,50 MDL": to the ban, the same as on the cash and account pages. */
+    mdl: (bani: number) => formatMDL(bani, { fixed: true }),
     /** bani → "12 mii" for axes */
     mdlShort: (bani: number) => compact.format(bani / 100),
     weekday: (d: string) => weekday.format(dayDate(d)),

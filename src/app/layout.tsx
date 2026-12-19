@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
-import { Toaster } from "sonner";
+import { RootToaster } from "@/components/courier/Toasters";
 import { getDesign } from "@/lib/design.server";
 import { DESIGN_META } from "@/lib/design";
 // The company typeface (as on cn-deliveries.com) for every design; the others remain for their monospace figures.
@@ -42,7 +42,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale} data-design={design}>
       <body>
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
-        <Toaster position="top-center" duration={4000} offset={16} mobileOffset={{ top: "max(12px, env(safe-area-inset-top))" }} />
+        <RootToaster />
       </body>
     </html>
   );

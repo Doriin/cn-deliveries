@@ -10,6 +10,11 @@ describe("parsing", () => {
     expect(parseMDL("1 200.5 lei")).toBe(120050);
     expect(parseMDL("")).toBe(0);
     expect(parseMDL("abc")).toBeNull();
+    expect(parseMDL("1.339")).toBe(133900);
+    expect(parseMDL("1.234.567,89")).toBe(123456789);
+    expect(parseMDL("1.250,5 MDL")).toBe(125050);
+    expect(parseMDL("12.50")).toBe(1250);
+    expect(parseMDL("1.2345")).toBeNull();
   });
   it("parses kg", () => {
     expect(parseKg("7,3")).toBe(7300);

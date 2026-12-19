@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codDue, validateTransition } from "./status";
+import { allowedNext, checkCodPayment, codDue, validateTransition, wasPickedUp } from "./status";
 
 describe("codDue", () => {
   it("is what is left to collect on a parcel still on its way", () => {
@@ -9,6 +9,26 @@ describe("codDue", () => {
   });
   it("is nothing when the delivery failed, is blocked, or the parcel goes back", () => {
     for (const s of ["FAILED_ATTEMPT", "ON_HOLD", "REFUSED", "RETURNING", "RETURNED", "CANCELLED"] as const) expect(codDue(s, 134900, 0)).toBe(0);
+  });
+});
+
+describe("checkCodPayment", () => {
+  const pay = { status: "OUT_FOR_DELIVERY" as const, codAmount: 52000, paid: 0 };
+  it("takes what is left to collect, also in parts", () => {
+    expect(checkCodPayment({ ...pay, amount: 52000 })).toBeNull();
+    expect(checkCodPayment({ ...pay, paid: 20000, amount: 32000 })).toBeNull();
+  });
+  it("refuses more than is left: a mistyped amount or a second full payment", () => {
+    expect(checkCodPayment({ ...pay, amount: 520000 })).toBe("amountTooHigh");
+    expect(checkCodPayment({ ...pay, paid: 20000, amount: 52000 })).toBe("amountTooHigh");
+    expect(checkCodPayment({ ...pay, paid: 52000, amount: 52000 })).toBe("codNotDue");
+    expect(checkCodPayment({ ...pay, amount: 0 })).toBe("invalidAmount");
+  });
+  it("refuses a payment on a closed parcel or one whose COD is not due", () => {
+    for (const status of ["CANCELLED", "RETURNED", "DELIVERED", "FAILED_ATTEMPT", "ON_HOLD", "REFUSED", "RETURNING"] as const) {
+      expect(checkCodPayment({ ...pay, status, amount: 52000 })).toBe("codNotDue");
+    }
+    expect(checkCodPayment({ ...pay, codAmount: 0, amount: 100 })).toBe("codNotDue");
   });
 });
 
@@ -44,6 +64,22 @@ describe("validateTransition", () => {
   it("requires a new date when postponing", () => {
     expect(validateTransition({ ...base, from: "AT_WAREHOUSE", to: "POSTPONED" })).toBe("dateRequired");
     expect(validateTransition({ ...base, from: "AT_WAREHOUSE", to: "POSTPONED", newDate: new Date() })).toBeNull();
+  });
+  it("cancels or confirms a blocked order only if it was never picked up", () => {
+    expect(validateTransition({ ...base, from: "ON_HOLD", to: "CANCELLED", reason: null })).toBeNull();
+    expect(validateTransition({ ...base, from: "ON_HOLD", to: "CONFIRMED", pickedUp: false })).toBeNull();
+    expect(validateTransition({ ...base, from: "ON_HOLD", to: "CANCELLED", pickedUp: true })).toBe("cancelAfterPickup");
+    expect(validateTransition({ ...base, from: "ON_HOLD", to: "CONFIRMED", pickedUp: true })).toBe("invalidTransition");
+    expect(validateTransition({ ...base, from: "ON_HOLD", to: "RETURNED", pickedUp: true })).toBeNull();
+    expect(allowedNext("ON_HOLD", true)).not.toContain("CANCELLED");
+    expect(allowedNext("ON_HOLD", false)).toEqual(expect.arrayContaining(["CANCELLED", "CONFIRMED"]));
+    expect(allowedNext("NEW", false)).toContain("CANCELLED");
+  });
+  it("knows from the history whether the parcel was picked up, ignoring undone steps", () => {
+    const at = null;
+    expect(wasPickedUp([{ toStatus: "NEW", undoneAt: at }, { toStatus: "ON_HOLD", undoneAt: at }])).toBe(false);
+    expect(wasPickedUp([{ toStatus: "NEW", undoneAt: at }, { toStatus: "PICKED_UP", undoneAt: new Date() }, { toStatus: "ON_HOLD", undoneAt: at }])).toBe(false);
+    expect(wasPickedUp([{ toStatus: "NEW", undoneAt: at }, { toStatus: "AT_WAREHOUSE", undoneAt: at }, { toStatus: "ON_HOLD", undoneAt: at }])).toBe(true);
   });
   it("requires COD to be collected before delivery", () => {
     expect(validateTransition({ from: "OUT_FOR_DELIVERY", to: "DELIVERED", codAmount: 50000, codPaid: 0 })).toBe("codNotCollected");

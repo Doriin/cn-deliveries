@@ -83,7 +83,7 @@ export async function Salary({ employeeId, rates, entries, leftAt }: { employeeI
                     <li key={e.id} className="flex items-center gap-4 py-1 text-sm">
                       <span className="w-16 shrink-0 whitespace-nowrap text-[13px] tabular-nums text-slate-500">{fmtDayShort(e.paidAt, locale)}</span>
                       <span className="min-w-0 flex-1 truncate text-slate-700">{t(`pay.${e.kind}`)}{e.note && <span className="text-slate-500"> · {e.note}</span>}</span>
-                      <span className="whitespace-nowrap tabular-nums text-slate-900">{e.kind === "DEDUCTION" && "−"}{formatMDL(e.amount)}</span>
+                      <span className="whitespace-nowrap tabular-nums text-slate-900">{e.kind === "DEDUCTION" && "−"}{formatMDL(e.amount, { fixed: true })}</span>
                       <DeleteRow action={deleteSalaryEntry} id={e.id} label={t("delete")} message={t("payDeleteConfirm", { amount: formatMDL(e.amount) })} />
                     </li>
                   ))}
@@ -102,7 +102,7 @@ export async function Salary({ employeeId, rates, entries, leftAt }: { employeeI
               {rates.map((r) => (
                 <li key={r.id} className="flex items-center gap-4 py-1 text-sm">
                   <span className="flex-1 text-slate-600">{t("salarySince", { month: name(monthOf(r.fromMonth)) })}</span>
-                  <span className="tabular-nums text-slate-900">{formatMDL(r.amount)}</span>
+                  <span className="tabular-nums text-slate-900">{formatMDL(r.amount, { fixed: true })}</span>
                   <DeleteRow action={deleteSalary} id={r.id} label={t("delete")} message={t("salaryDeleteConfirm")} />
                 </li>
               ))}

@@ -110,6 +110,14 @@ model User {
   clientId     String?
   client       Client?  @relation(fields: [clientId], references: [id])
   createdAt    DateTime @default(now())
+  /// Set when someone else chose the password (an admin, the first set-up): the user picks their own at the next sign-in.
+  mustChangePassword Boolean  @default(false)
+  /// Two-step verification: the authenticator secret, sealed. Turned on once `totpEnabledAt` is set.
+  totpSecret         String?
+  totpEnabledAt      DateTime?
+  /// The last 30-second step a code was accepted for, so the same code cannot be used twice.
+  totpLastStep       Int?
+  sessions           Session[]
 
   assignedShipments Shipment[]       @relation("ShipmentCourier")
   statusEvents      StatusEvent[]    @relation("StatusEventUser")
@@ -124,6 +132,43 @@ model User {
   employee          Employee?
   vehicles          Vehicle[]
   refuels           Refuel[]
+  routeOrders       RouteOrder[]
+}
+
+/// A signed-in device. The cookie names it; removing the row signs that device out.
+model Session {
+  id         String   @id
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
+  userAgent  String?
+  ip         String?
+
+  @@index([userId])
+}
+
+/// A wrong password or code at sign-in. Too many in a short time pause sign-in for that email or address.
+/// A wrong phone ending typed on the public tracking page, to stop guessing.
+model TrackCheck {
+  id         String   @id @default(cuid())
+  trackingNo String
+  ip         String
+  createdAt  DateTime @default(now())
+
+  @@index([trackingNo, createdAt])
+  @@index([ip, createdAt])
+}
+
+model LoginFailure {
+  id        String   @id @default(cuid())
+  email     String
+  ip        String
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@index([ip, createdAt])
 }
 
 model Client {
@@ -240,6 +285,8 @@ model Locality {
 model Shipment {
   id          String         @id @default(cuid())
   trackingNo  String         @unique
+  /// Random part of the public tracking link (label QR, shop links): tracking numbers follow each other, so the number alone opens nothing.
+  trackKey    String         @default(dbgenerated("substr(md5((gen_random_uuid())::text), 1, 16)"))
   clientId    String
   client      Client         @relation(fields: [clientId], references: [id])
   source      ShipmentSource @default(MANUAL)
@@ -583,4 +630,16 @@ model Refuel {
 
   @@index([vehicleId, filledAt])
   @@index([driverId, filledAt])
+}
+
+/// The order of a courier's stops on one day, when the office moved them. Without a row the stops go by address.
+model RouteOrder {
+  courierId String
+  courier   User     @relation(fields: [courierId], references: [id], onDelete: Cascade)
+  day       DateTime @db.Date
+  /// Shipment ids, first stop first. Orders that came in later are placed beside the others from their locality.
+  stops     String[]
+  updatedAt DateTime @updatedAt
+
+  @@id([courierId, day])
 }

@@ -19,7 +19,7 @@ export async function ClientForm({ client, zones }: { client?: Client & { prices
   const headers = headersFor(client?.columnMap);
   const priceFor = (zoneId: string) => client?.prices.find((p) => p.zoneId === zoneId)?.price;
   return (
-    <ActionForm action={saveClient} className="grid gap-5">
+    <ActionForm action={saveClient} doneMessage={client ? undefined : t("created")} className="grid gap-5">
       {client && <input type="hidden" name="id" value={client.id} />}
       <Card title={t("details")}>
         <div className="grid gap-x-4 gap-y-5 md:grid-cols-2">

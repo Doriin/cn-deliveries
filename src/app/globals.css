@@ -9,6 +9,7 @@
 @import "./designs/val.css";
 @import "./designs/settings.css";
 @import "./designs/portal.css";
+@import "./designs/planning.css";
 
 @theme {
   /* Brand blue, taken from cn-deliveries.com (primary) and the logo mark (400). */

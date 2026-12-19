@@ -1,14 +1,14 @@
+import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Banknote, CheckCircle2, HandCoins, Truck, Wallet } from "lucide-react";
 import { db } from "@/lib/db";
 import { dayBounds, fmtDateTime, isDay, todayMD } from "@/lib/dates";
-import { Card, EmptyState, Input, PageHeader, Table, Td, Th, Tracking, cx } from "@/components/ui";
-import { ActionForm } from "@/components/ActionForm";
-import { SubmitButton } from "@/components/SubmitButton";
+import { Card, EmptyState, Input, PageHeader, Table, Td, Th, Tracking, colMDL, cx } from "@/components/ui";
 import { AutoForm } from "@/components/office/AutoForm";
 import { SectionTitle, Stat } from "@/components/office/Stat";
-import { confirmHandover } from "@/app/actions/courier";
+import { ReceiveCash } from "@/components/day/ReceiveCash";
+import { codDue } from "@/lib/status";
 import { summarize } from "@/lib/accounts";
 import { cashHeld } from "@/lib/cash";
 import { loadAccounts } from "@/lib/clientAccounts";
@@ -19,8 +19,12 @@ const METHODS = ["CASH_RECEIPT", "CASH_NO_RECEIPT", "CARD", "TRANSFER"] as const
 const shiftDay = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 const FOOT = "border-t border-slate-200 bg-slate-50/70 font-semibold";
+const money = (bani: number) => formatMDL(bani, { fixed: true });
+/** A sum taken off, in a column: "−12,00 MDL", or a dash. */
+const minus = (bani: number) => (bani ? `−${money(bani)}` : "—");
 
 export default async function CodPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
+  await requireUser(OFFICE_ROLES);
   const sp = await searchParams;
   const t = await getTranslations("cod");
   const tc = await getTranslations("common");
@@ -68,11 +72,13 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
     include: { courier: { select: { name: true } }, receivedBy: { select: { name: true } } },
   });
 
-  const outstanding = await db.shipment.aggregate({
+  // COD still to collect on every parcel in hand (picked up, any day), less what was already paid.
+  const inHand = await db.shipment.findMany({
     where: { codAmount: { gt: 0 }, status: { in: ["OUT_FOR_DELIVERY", "AT_WAREHOUSE", "PICKED_UP", "POSTPONED"] } },
-    _sum: { codAmount: true },
-    _count: true,
+    select: { status: true, codAmount: true, codPayments: { select: { amount: true } } },
   });
+  const dues = inHand.map((s) => codDue(s.status, s.codAmount, s.codPayments.reduce((a, p) => a + p.amount, 0))).filter((d) => d > 0);
+  const outstanding = { sum: dues.reduce((a, d) => a + d, 0), count: dues.length };
 
   const collected = payments.reduce((a, p) => a + p.amount, 0);
   const heldTotal = held.reduce((a, h) => a + h.amount, 0);
@@ -110,10 +116,10 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat icon={Banknote} tone="bg-emerald-50 text-emerald-600" label={t("statCollected")} value={formatMDL(collected)} hint={t("statPaymentsHint", { count: payments.length })} />
-        <Stat icon={Wallet} tone="bg-accent-100 text-accent-600" label={t("held")} value={formatMDL(heldTotal)} hint={t("statHeldHint")} />
-        <Stat icon={HandCoins} tone="bg-brand-50 text-brand-600" label={t("statToPay")} value={formatMDL(sumOf((c) => Math.max(0, c.balance)))} hint={t("statToPayHint")} />
-        <Stat icon={Truck} label={t("statOnRoad")} value={formatMDL(outstanding._sum.codAmount ?? 0)} hint={t("statOnRoadHint", { count: outstanding._count })} />
+        <Stat icon={Banknote} tone="bg-emerald-50 text-emerald-600" label={t("statCollected")} value={colMDL(collected)} hint={t("statPaymentsHint", { count: payments.length })} />
+        <Stat icon={Wallet} tone="bg-accent-100 text-accent-600" label={t("held")} value={colMDL(heldTotal)} hint={t("statHeldHint")} />
+        <Stat icon={HandCoins} tone="bg-brand-50 text-brand-600" label={t("statToPay")} value={colMDL(sumOf((c) => Math.max(0, c.balance)))} hint={t("statToPayHint")} />
+        <Stat icon={Truck} label={t("statOnRoad")} value={colMDL(outstanding.sum)} hint={t("statOnRoadHint", { count: outstanding.count })} />
       </div>
 
       <div className="mt-6 space-y-8">
@@ -125,18 +131,14 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
               {held.map((h) => {
                 const name = heldCouriers.find((c) => c.id === h.courierId)?.name ?? "—";
                 return (
-                  <li key={h.courierId} className="px-5 py-4">
-                    <ActionForm action={confirmHandover} className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                      <input type="hidden" name="courierId" value={h.courierId} />
-                      <input type="hidden" name="expected" value={h.amount} />
+                  <li key={h.courierId} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
                       <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-100 text-xs font-bold text-amber-900" aria-hidden>{initials(name)}</div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-semibold text-slate-900">{name}</div>
-                        <div className="text-xs text-slate-500">{t("heldPayments", { count: h.payments })}{h.reimbursed !== 0 && ` · ${t("heldReimbursed", { amount: formatMDL(h.reimbursed) })}`}</div>
+                        <div className="text-xs text-slate-600">{t("heldPayments", { count: h.payments })}{h.reimbursed !== 0 && ` · ${t("heldReimbursed", { amount: money(h.reimbursed) })}`}</div>
                       </div>
-                      <div className="text-2xl font-bold tabular-nums tracking-tight text-ink-950">{formatMDL(h.amount)}</div>
-                      <SubmitButton variant="success"><CheckCircle2 className="h-4 w-4" aria-hidden />{t("confirmReceived")}</SubmitButton>
-                    </ActionForm>
+                      <div className="text-2xl font-bold tabular-nums tracking-tight text-ink-950">{money(h.amount)}</div>
+                      <ReceiveCash courier={{ id: h.courierId, name, cash: h.amount }} variant="success"><CheckCircle2 className="h-4 w-4" aria-hidden />{t("confirmReceived")}</ReceiveCash>
                   </li>
                 );
               })}
@@ -152,7 +154,7 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
                       <span className="font-medium text-slate-900">{h.courier.name}</span>
                       <span className="text-slate-500"> · {fmtDateTime(h.createdAt, locale)} · {t("receivedBy", { by: h.receivedBy.name })}</span>
                     </span>
-                    <span className="shrink-0 font-semibold tabular-nums text-slate-900">{formatMDL(h.amount)}</span>
+                    <span className="shrink-0 font-semibold tabular-nums text-slate-900">{money(h.amount)}</span>
                   </li>
                 ))}
               </ul>
@@ -170,10 +172,10 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
                   <tr key={c.id}>
                     <Td><Link href={`/clients/${c.id}/account`} className="font-medium text-slate-900 hover:underline">{c.name}</Link></Td>
                     <Td className="text-right tabular-nums">{c.orders || "—"}</Td>
-                    <Td className="text-right tabular-nums">{c.collected ? formatMDL(c.collected) : "—"}</Td>
-                    <Td className="text-right tabular-nums text-slate-600">{deducted(c) ? `−${formatMDL(deducted(c))}` : "—"}</Td>
-                    <Td className="text-right tabular-nums text-slate-600">{c.reimbursed ? `−${formatMDL(c.reimbursed)}` : "—"}</Td>
-                    <Td className="text-right font-semibold tabular-nums text-slate-900">{formatMDL(c.balance)}</Td>
+                    <Td className="text-right tabular-nums">{colMDL(c.collected)}</Td>
+                    <Td className="text-right tabular-nums text-slate-600">{minus(deducted(c))}</Td>
+                    <Td className="text-right tabular-nums text-slate-600">{minus(c.reimbursed)}</Td>
+                    <Td className="text-right font-semibold tabular-nums text-slate-900">{colMDL(c.balance)}</Td>
                   </tr>
                 ))}
               </tbody>
@@ -181,10 +183,10 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
                 <tr className={FOOT}>
                   <Td>{t("total")}</Td>
                   <Td className="text-right tabular-nums">{sumOf((c) => c.orders)}</Td>
-                  <Td className="text-right tabular-nums">{formatMDL(sumOf((c) => c.collected))}</Td>
-                  <Td className="text-right tabular-nums">{sumOf(deducted) ? `−${formatMDL(sumOf(deducted))}` : "—"}</Td>
-                  <Td className="text-right tabular-nums">{sumOf((c) => c.reimbursed) ? `−${formatMDL(sumOf((c) => c.reimbursed))}` : "—"}</Td>
-                  <Td className="text-right tabular-nums">{formatMDL(sumOf((c) => c.balance))}</Td>
+                  <Td className="text-right tabular-nums">{colMDL(sumOf((c) => c.collected))}</Td>
+                  <Td className="text-right tabular-nums">{minus(sumOf(deducted))}</Td>
+                  <Td className="text-right tabular-nums">{minus(sumOf((c) => c.reimbursed))}</Td>
+                  <Td className="text-right tabular-nums">{colMDL(sumOf((c) => c.balance))}</Td>
                 </tr>
               </tfoot>
             </Table>
@@ -203,16 +205,16 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
                   {courierRows.map((r) => (
                     <tr key={r.name}>
                       <Td className="font-medium text-slate-900">{r.name}</Td>
-                      {METHODS.map((m) => <Td key={m} className="text-right tabular-nums">{r.totals[m] ? formatMDL(r.totals[m]) : <span className="text-slate-300">—</span>}</Td>)}
-                      <Td className="text-right font-semibold tabular-nums text-slate-900">{formatMDL(r.sum)}</Td>
+                      {METHODS.map((m) => <Td key={m} className="text-right tabular-nums">{r.totals[m] ? money(r.totals[m]) : <span className="text-slate-400">—</span>}</Td>)}
+                      <Td className="text-right font-semibold tabular-nums text-slate-900">{colMDL(r.sum)}</Td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr className={FOOT}>
                     <Td>{t("total")}</Td>
-                    {METHODS.map((m) => <Td key={m} className="text-right tabular-nums">{methodTotal(m) ? formatMDL(methodTotal(m)) : "—"}</Td>)}
-                    <Td className="text-right tabular-nums">{formatMDL(collected)}</Td>
+                    {METHODS.map((m) => <Td key={m} className="text-right tabular-nums">{colMDL(methodTotal(m))}</Td>)}
+                    <Td className="text-right tabular-nums">{colMDL(collected)}</Td>
                   </tr>
                 </tfoot>
               </Table>
@@ -232,14 +234,14 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
                       <Td>{p.courier?.name ?? "—"}</Td>
                       <Td>{tc(`method.${p.method}`)}</Td>
                       <Td className="tabular-nums text-slate-600">{p.receiptNo ?? "—"}</Td>
-                      <Td className="text-right font-medium tabular-nums text-slate-900">{formatMDL(p.amount)}</Td>
+                      <Td className="text-right font-medium tabular-nums text-slate-900">{colMDL(p.amount)}</Td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr className={FOOT}>
                     <Td colSpan={6}>{t("total")}</Td>
-                    <Td className="text-right tabular-nums">{formatMDL(collected)}</Td>
+                    <Td className="text-right tabular-nums">{colMDL(collected)}</Td>
                   </tr>
                 </tfoot>
               </Table>

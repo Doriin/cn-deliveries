@@ -1,16 +1,16 @@
-import Link from "next/link";
+import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import { getTranslations } from "next-intl/server";
-import { ArrowLeft } from "lucide-react";
 import { db } from "@/lib/db";
-import { PageHeader } from "@/components/ui";
+import { BackLink, PageHeader } from "@/components/ui";
 import { ClientForm } from "../ClientForm";
 
 export default async function NewClientPage() {
+  await requireUser(OFFICE_ROLES);
   const t = await getTranslations("clients");
   const zones = await db.zone.findMany({ orderBy: { sortOrder: "asc" } });
   return (
-    <div className="mx-auto max-w-4xl">
-      <Link href="/clients" className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors duration-150 hover:text-slate-900"><ArrowLeft className="h-4 w-4" aria-hidden />{t("back")}</Link>
+    <div className="max-w-4xl">
+      <BackLink href="/clients">{t("back")}</BackLink>
       <PageHeader title={t("new")} />
       <ClientForm zones={zones} />
     </div>

@@ -58,10 +58,10 @@ Update this file whenever a step is started or finished. `[x]` done, `[~]` in pr
 ## Switchable designs (2026-11-17)
 The owner asked for the seven candidate designs to be built into the app with a switch, to decide by using them.
 - [x] Design switch: ids `dispecerat` (draft 4, default), `kraft` (8), `semnal` (9), `verde` (10), `tactil` (11), `aer` (12), `expres` (13) in `src/lib/design.ts`; stored per browser in the `design` cookie (`src/app/actions/design.ts`), set on `<html data-design>` by the root layout.
-- [x] Settings → Aspect (`/settings/design`) with live previews; the courier's account sheet has the same choice.
+- [x] Settings → Aspect (`/settings/design`) with live previews. Office only since 2026-12-11.
 - [x] `src/app/designs/tokens.css`: each design's colours, type, radii, control sizes, and a remap of the Tailwind tokens (brand, ink, slate, floor, radius, fonts) so every shared page follows the design. `base.css`: shared controls (`.ui-*`, used by `src/components/ui.tsx`) and the four office menus (`.sh-*`): top bar, side menu, floating capsule, rail (`src/components/shell/OfficeShell.tsx`). Below 1024px every design uses a compact bar with a slide-in menu.
 - [x] ~~"Azi" day screen per design~~ replaced on 2026-11-21 by one homepage for all designs (see "Homepage and courier day"); `loadDay()` and the actions in `src/components/day/shared.tsx` remain.
-- [x] Courier app follows the design (`src/app/designs/courier.css`, `src/lib/courierDay.ts`).
+- [x] ~~Courier app follows the design~~ it has one look of its own since 2026-12-11 (see "Courier app, second version").
 - When the owner chooses: delete the other designs' token blocks, day screens and CSS files, the `design` cookie/action/settings page, and `public/drafts/`.
 - Gotchas: design CSS lives in `@layer components` so utilities can still override; shadows are inlined in Tailwind utilities, so `.shadow-card` is restated per design in `tokens.css`; a client module's non-component exports are not readable from server components (menu icons live in `src/components/navIcons.ts` for that reason).
 
@@ -69,7 +69,7 @@ The owner asked for the seven candidate designs to be built into the app with a 
 The owner asked for designs that feel like a professional design studio's work, with real motion ("wow", iOS-level polish).
 - [x] Built Insula, Flux and Folio. Verdict: Insula (iOS 26) kept; Flux (Swiss poster) and Folio (newspaper/ledger) rejected and deleted. Never propose those two styles again.
 - [x] Built three more: Radar (live radar map of the day around the depot, floating dock), Triaj (keyboard-first inbox with detail pane, ⌘K, G+letter jumps, N for new shipment), Val (Material 3 Expressive: navigation rail with FAB, wavy progress, shape morphing).
-- Ids `insula`, `radar`, `triaj`, `val` in `src/lib/design.ts` (`NEW_DESIGNS`), shells `island` / `dock` / `inbox` / `navrail` in `OfficeShell.tsx` (their Today screens were replaced by the shared homepage on 2026-11-21), styles in `src/app/designs/{insula,radar,triaj,val}.css` (shell, Today, courier app), tokens in `tokens.css`.
+- Ids `insula`, `radar`, `triaj`, `val` in `src/lib/design.ts` (`NEW_DESIGNS`), shells `island` / `dock` / `inbox` / `navrail` in `OfficeShell.tsx` (their Today screens were replaced by the shared homepage on 2026-11-21), styles in `src/app/designs/{insula,radar,triaj,val}.css` (shell, Today), tokens in `tokens.css`.
 - Each design has its own icon family (`src/components/navIconSets.tsx`): Phosphor (Insula), Tabler (Radar), Remix line (Triaj), Material Symbols via Iconify (Val). This departs from the lucide-only rule, at the owner's request for new icons; the rest of the app still uses lucide.
 - Radar's map of the day went with its Today screen on 2026-11-21; `src/lib/geo.ts` (approximate coordinates of localities and Chișinău sectors) is kept for later use.
 - Insula's Dynamic Island loads the day (`loadDay()`) in the office layout on every page, only when Insula is on (`src/lib/pulse.ts`).
@@ -146,6 +146,72 @@ The owner asked for a place for the company's people (documents, salaries, leave
 - [x] Verified in the browser as admin, dispatcher, courier and client: adding, correcting and deleting everything above, refused files, all three languages, office and courier on a phone-sized screen. 166 tests, typecheck and production build pass.
 - Not verified: a real phone.
 
+## Courier app, second version (2026-12-11)
+The owner found the app too chaotic, so it was rebuilt after the mock-up `public/drafts/14-sofer.html`.
+- [x] One look for everybody, whatever design the office uses (`src/app/designs/courier.css`, own `cr-` classes and colours). No design choice in the courier's account any more.
+- [x] Five tabs: Livrări (`/courier`), Ridicări (`/courier/pickups`, one row per client and address), Depozit (`/courier/depot`), Bani, Alimentare. Scan and account are in the blue header. Screens opened from a tab have a back arrow that returns to the same place in the list, and their buttons at the bottom.
+- [x] One tap for several parcels (`courierBatch`, rules in `BATCHES`): everything at a client, loading the van, unloading it. Only the parcels on the screen are touched; one that changed meanwhile is left alone and reported.
+- [x] Delivery in two steps: how they paid, then who received it. "Nu pot livra" saves with one tap on the reason. A failed parcel is closed directly from "De reîncercat": the app writes the new trip and the result together (`courierSteps`, `via` in `changeStatus()`).
+- [x] A refused parcel left at the warehouse becomes RETURNING. What the courier left at the warehouse today is listed apart and is not offered for loading again until the next day.
+- [x] Stops go by locality, street and house number (`src/lib/routeOrder.ts`, tested). On "Foaie de parcurs" the office can drag them, or move them with the arrow keys; the order is kept per courier and day (`RouteOrder`, migration `20261211000000_route_order`) and is the same in the app, on the printed sheet and in the office views.
+- [x] Verified in the browser on a copy of the database, at 320, 375 and 390 px, in Romanian and Russian: delivery with cash and card, second try, failure, client visit, cash left with a client, loading and unloading, taking an unassigned parcel, refuel, offline notice, moving stops. 179 tests, typecheck and production build pass.
+- Not verified: a real phone, and the camera scan in the new look.
+
+## Review of the whole app (2026-12-15)
+The owner asked for everything to be smooth, easy and intuitive. Eight review passes (driver, dispatcher, money, portal and tracking, logic, two design passes, words) were checked against the code and fixed.
+- [x] Access: every office page calls `requireUser(OFFICE_ROLES)`; a server action without a session goes to the action itself, which sends the user to /login. A driver can give cash only to a client whose parcel they carry or delivered in the last 30 days.
+- [x] Money: `recordCodTx` refuses more than the COD (`amountTooHigh`) or a COD that is not due; the driver app sends the COD it showed (`codSeen`) and stops if the office changed it meanwhile. Amounts accept `1.640,50`. Undoing a delivery removes its payments that were not handed in yet; undoing "Amânat" clears the new date. Parcels still at the client are not counted as money on the road.
+- [x] Statuses: `allowedNext(from, pickedUp)` offers only steps that make sense (no cancel after pickup); "În depozit" from a scan goes through `scanStep`. Courier changes from the list (`assignCourier`, `src/lib/bulk.ts`) are written in history and report the parcels they skipped.
+- [x] Editing: a parcel saved by someone else meanwhile is refused (`changedMeanwhile`); fees stay unless client, zone or weight change. Limits on COD, fee, weight, pieces, text length and phone.
+- [x] Search (office, portal, CSV) ignores diacritics, matches phones by digits, needs every word, and covers client, shop order number and tracking variants.
+- [x] Driver app: actions answer in place with a toast, clear messages when something changed meanwhile, `/courier/find`, returns use the sender's address, a crash or a wrong link shows a page with a way back.
+- [x] Office: error and not-found pages, forms keep what was typed after an error, the scan session survives a reload, route sheet with tasks and sender addresses, contrast and 768px layouts, plurals.
+- [x] Portal: order draft kept on the device, Enter moves to the next field, problems tab and failure reasons, tracking says when a parcel is late and what to prepare.
+- [x] Sheets: one bad row no longer stops the others; repeated rows and new row errors are reported.
+- [x] Words: the same term everywhere in ro/ru/en (expediere, adresa de ridicare, plată către client, telefon de rezervă, oficiu), Russian plurals.
+- [x] Checked in the browser on a copy of the database: loading the van, a too-large amount refused, delivery with card and signature, undoing the delivery from the office. 231 tests, typecheck and production build pass.
+- Not verified: anything shown only when `COMPANY_PHONE` is set, a real phone and camera, live Sheets sync.
+
+## Planning board (2026-12-15)
+The owner asked for all drivers and their days on one screen, with an automatic proposal to check and adjust.
+- [x] `/planning` ("Planificare" in the menu, every design): the week (drivers × 7 days, parcels per day, leave from Firma → Personal, parcels with no driver) and, under it, the chosen day: a column of parcels with no driver and one per driver, grouped by locality (pickups and returns by client).
+- [x] Rules in `src/lib/planning.ts` (tested), loading in `src/lib/planningData.ts`. A parcel is on the day it shows in the driver's app (`planDay`); only parcels still with the client or at the warehouse can move (`isMovable`), the rest count as "deja pornite".
+- [x] "Împarte automat" (`proposePlan`): to the driver already going to that client or locality that day, else the one who went there most in the last 60 days unless they would get more than 1.25× an even share, else the one with the fewest parcels. Drivers on leave or switched off get nothing.
+- [x] Groups or single parcels move by dragging or "Mută la"; nothing changes until "Salvează planul" (`savePlan` → `planCouriers()` in `src/lib/shipments.ts`), which writes the history and leaves alone a parcel that changed meanwhile. Leaving with unsaved changes asks first.
+- Verified on a copy of the database at 1024 and 768 px, ro and ru, Dispecerat and Insula: proposal, drag, "Mută la", save with a conflicting parcel, leave days. 248 tests, typecheck and production build pass.
+- Not verified: dragging on a touch screen (the "Mută la" menu works there).
+
+## Login as client, driver or dispatcher (2026-12-19)
+The owner asked for three ways to log in: client, driver, dispatcher.
+- [x] `/login` starts with a choice "Client / Șofer / Dispecer" (one line under it says what each opens). The page opens on the choice this device used last (cookie `login_as`), so a driver's phone opens on "Șofer"; a first visit starts on "Client".
+- [x] Direct addresses for links from cn-deliveries.com: `/login/client`, `/login/courier`, `/login/dispatcher` (anything else is 404).
+- [x] Rules in `src/lib/loginDoor.ts` (tested): Client → portal (client accounts), Șofer → courier app (drivers and admin), Dispecer → office (dispatcher and admin). An account that chose the wrong one is not let in: the right one is chosen for it with a message, the email and password stay, one more press of "Intră" is enough.
+- Verified in the browser in ro/ru/en, 320 px to desktop: each of the three ways in, admin through Șofer, a dispatcher through Șofer (switched to Dispecer), a wrong password, logging out back to the same choice. 251 tests and typecheck pass.
+- Not done: the public site cn-deliveries.com has no button yet; its source is not in this folder, so the three addresses above have to be added there.
+
+## Account security (2026-12-19)
+After a security review of the courier app and client portal, the owner asked for its first four points.
+- [x] Sign-in limits (`src/lib/passwords.ts`, `src/lib/loginFailures.ts`, table `LoginFailure`): 5 wrong passwords per email or 30 per address in 15 minutes pause signing in, with the minutes left shown. Passwords need 10+ characters and are refused when easy to guess (common, digit runs, the person's email or name).
+- [x] Two-step verification with an authenticator app (`src/lib/totp.ts`, RFC 6238 tested; secret sealed with `src/lib/seal.ts`): for everybody who wants it, required for admins in production (or with `REQUIRE_ADMIN_2FA=1`). A code is used once. Sign-in asks for the code after the password (cookie `cn_2fa`, 5 minutes).
+- [x] Sessions live in the database (`Session`, `src/lib/sessions.ts`); the cookie carries only its id. `/security` (all roles, linked from each app's account menu): change password, two-step setup, signed-in devices with sign-out per device or all others. A new password or turning two-step on signs out the other devices. Users page: devices count, sign out everywhere, turn off someone's two-step; saving a new password, role or deactivation signs that person out.
+- [x] A password the office sets for someone is replaced at their first sign-in (`mustChangePassword`); an admin without two-step is sent to `/security` until it is on.
+- [x] Seed: on the live server (`NODE_ENV=production`) the first admin needs `ADMIN_PASSWORD` (checked like any password, changed at first sign-in) and `--demo` is refused. `npm run reset-access -- <email>` for someone locked out (lost phone, forgotten password): one-time password, two-step off, signed out.
+- [x] Courier app: someone else's parcel shows only the client, locality, weight and number until the courier takes it; recipient, phone, address, money and notes appear after. Parcels taken from another courier today appear first in "De rezolvat" on the homepage (`src/lib/claims.ts`).
+- Verified in the browser on a copy of the database: wrong passwords until the pause, admin forced to set up two-step, code from a generated key, wrong code, signing in with a code, weak and good passwords set by the office, forced change at first sign-in, signing someone out, a deleted session ending the next page load, a courier opening and taking another courier's parcel, the homepage alert. Seed and reset script run in production mode. 262 tests and typecheck pass.
+- Checked in ro/ru/en; the QR code decodes to the right `otpauth://` address. Not verified: a real authenticator app on a phone (codes were generated from the shown key).
+
+## Security, second part (2026-12-19)
+The owner asked to go on with the review's second priority.
+- [x] Public tracking: every parcel has a random `trackKey` (migration `20261219193731_tracking_key`, filled for existing parcels). Links we hand out carry it: label QR, office and portal "public page", the shop API's `trackingUrl` (WooCommerce, OpenCart, Shopify store it). The number alone (typed, or PrestaShop's `/track/@` link) asks for the last 4 digits of the recipient's or backup phone, and answers the same for numbers that do not exist; 5 wrong tries per parcel or 20 per address in 15 minutes pause it (`TrackCheck`, `src/lib/trackLink.ts`, `src/app/actions/track.ts`). Couriers' scanners still read the number from the QR.
+- [x] Browser protections on every page and API answer (`next.config.ts`): Content-Security-Policy (only the app's own scripts, styles, images and frames; no framing by other sites), X-Frame-Options, nosniff, Referrer-Policy `same-origin` (tracking keys never leave), Permissions-Policy (camera only), COOP, HSTS in production, no `X-Powered-By`. Not on `public/drafts`.
+- [x] The live server stops at start (`src/instrumentation.ts`, worker too, rules in `src/lib/config.ts`) without an https `PUBLIC_URL`, a real `SESSION_SECRET` and an `ENCRYPTION_KEY` different from it. Links are built only from `PUBLIC_URL` there, never from the request's Host headers. `docker-compose.yml` passes both to the app and the worker.
+- [x] Shopify secrets and two-step keys are encrypted with `ENCRYPTION_KEY` (`v2.` values, `src/lib/seal.ts`); older `v1.` values made with `SESSION_SECRET` still open.
+- [x] CSV export: text starting with = + - @ gets a leading ' so Excel does not run it; phones are written so Excel shows them as typed (`src/lib/csv.ts`).
+- [x] Dependencies: `zod` removed (unused), safe fixes applied, `gaxios` and `postcss` pinned to fixed versions with `overrides`, Vitest 5. `npm audit`: 4 high left, all in the Prisma CLI (`effect`, `deepmerge-ts`), which only reads our own config; they go with Prisma 7.
+- Verified: production build; the production server refusing to start without the settings and sending the headers; tracking page without key, with a wrong key, with an unknown number, with the key, with a pasted link, wrong and right digits, the pause after 5 tries; label QR decoded with its key; office, design previews and courier scan pages without policy errors. 274 tests and typecheck pass.
+- Not verified: the phone camera under the new policy (the test browser has no camera), a real Shopify install.
+- Later: Next 16 and Prisma 7 (both major upgrades).
+
 ## Phase 3 — Clients & recipients
 - [x] Public tracking page (built early, see design pass)
 - [x] COD payouts & monthly statements (office side, see Client accounts)
@@ -163,7 +229,7 @@ The owner asked for a place for the company's people (documents, salaries, leave
 - Google Sheets sync is not yet tested against a real sheet (needs the service account).
 - Local DB contains demo data (Demo Shop SRL, Demo Print Agency, couriers Ion/Vasile, 3 test shipments). Reset with `npx prisma migrate reset` before real use.
 - Label + tracking page phone number: set `COMPANY_PHONE` in `.env`.
-- Set `PUBLIC_URL` to the real TMS domain when deployed (label QR codes use it; locally it falls back to the request host).
+- On the server set `PUBLIC_URL` (https), `SESSION_SECRET` and `ENCRYPTION_KEY` (two different random strings, keep a copy of the second): it does not start without them.
 - List of localities per zone (seeded with a starter list; owner can extend it in settings).
 
 ## Log

@@ -1,12 +1,11 @@
 import { getLocale, getTranslations } from "next-intl/server";
-import { Fuel } from "lucide-react";
 import { requireUser, COURIER_APP_ROLES } from "@/lib/auth";
 import { formatLiters } from "@/lib/company";
 import { fmtDate } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { formatMDL } from "@/lib/money";
-import { EmptyState } from "@/components/ui";
-import { CourierTop } from "../CourierTop";
+import { TabTop } from "../CourierTop";
+import { Group, None } from "../parts";
 import { RefuelForm } from "./RefuelForm";
 
 /** A driver filled up: the receipt's photo, the liters and the amount. */
@@ -20,31 +19,26 @@ export default async function FuelPage() {
   // The car they filled last, or the one the office gave them.
   const usual = vehicles.find((v) => v.id === refuels[0]?.vehicleId) ?? vehicles.find((v) => v.driverId === user.id) ?? (vehicles.length === 1 ? vehicles[0] : undefined);
   return (
-    <div className="cr-page">
-      <CourierTop title={t("navFuel")} />
+    <>
+      <TabTop title={t("navFuel")} sub={t("fuelSub")} />
       {vehicles.length === 0 ? (
-        <EmptyState icon={Fuel} title={t("fuelNoVehicles")} hint={t("fuelNoVehiclesHint")} />
+        <None title={t("fuelNoVehicles")} hint={t("fuelNoVehiclesHint")} />
       ) : (
-        <section className="cr-block">
-          <RefuelForm vehicles={vehicles.map(({ id, plate, name }) => ({ id, plate, name }))} usual={usual?.id ?? null} />
-        </section>
+        <RefuelForm vehicles={vehicles.map(({ id, plate, name }) => ({ id, plate, name }))} usual={usual?.id ?? null} />
       )}
       {refuels.length > 0 && (
-        <section className="cr-sec">
-          <h2 className="cr-sec-title">{t("fuelRecent")}</h2>
-          <ul className="cr-rows">
-            {refuels.map((r) => (
-              <li key={r.id} className="cr-li">
-                <div>
-                  <b>{formatLiters(r.milliliters, locale)} · {r.vehicle.plate}</b>
-                  <span>{fmtDate(r.filledAt, locale)}</span>
-                </div>
-                <em>{formatMDL(r.amount)}</em>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Group title={t("fuelRecent")}>
+          {refuels.map((r) => (
+            <li key={r.id} className="cr-row">
+              <div>
+                <b>{formatLiters(r.milliliters, locale)}</b>
+                <small>{fmtDate(r.filledAt, locale)}, {r.vehicle.plate}</small>
+              </div>
+              <em>{formatMDL(r.amount)}</em>
+            </li>
+          ))}
+        </Group>
       )}
-    </div>
+    </>
   );
 }

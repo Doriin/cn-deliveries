@@ -1,9 +1,12 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import type { ShipmentStatus, ShopConnection } from "@prisma/client";
 import { db } from "./db";
 import { checkOrder } from "./portal";
 import { apiShipment, type ApiError, type ApiShipmentRow, type ShopOrder } from "./shopApi";
+import { seal, unseal } from "./seal";
 import { normalizePhone } from "./text";
+
+export { seal, unseal };
 
 /** The Shopify app: one app per store (custom distribution), its install, the orders it sends and the fulfillments we write back. */
 
@@ -17,29 +20,6 @@ export const isShopDomain = (shop: string | null | undefined): shop is string =>
 export function shopDomain(input: string): string | null {
   const d = input.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   return isShopDomain(d) ? d : null;
-}
-
-const sealKey = () => createHash("sha256").update(`${process.env.SESSION_SECRET ?? ""}:shopify`).digest();
-
-/** Secrets and tokens are kept encrypted (AES-256-GCM). */
-export function seal(text: string): string {
-  const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", sealKey(), iv);
-  const body = Buffer.concat([c.update(text, "utf8"), c.final()]);
-  return ["v1", iv.toString("base64url"), c.getAuthTag().toString("base64url"), body.toString("base64url")].join(".");
-}
-
-export function unseal(sealed: string | null): string | null {
-  if (!sealed) return null;
-  const [v, iv, tag, body] = sealed.split(".");
-  if (v !== "v1" || !iv || !tag || !body) return null;
-  try {
-    const d = createDecipheriv("aes-256-gcm", sealKey(), Buffer.from(iv, "base64url"));
-    d.setAuthTag(Buffer.from(tag, "base64url"));
-    return Buffer.concat([d.update(Buffer.from(body, "base64url")), d.final()]).toString("utf8");
-  } catch {
-    return null;
-  }
 }
 
 function sameHex(a: string, b: string): boolean {
@@ -163,7 +143,8 @@ export type ShopifyOrderPayload = {
 export const usesCnDelivery = (o: ShopifyOrderPayload): boolean =>
   (o.shipping_lines ?? []).some((l) => /cn[\s-]*deliver/i.test(`${l.title ?? ""} ${l.code ?? ""}`));
 
-const UNPAID = ["pending", "partially_paid", "authorized"];
+/** "authorized": the buyer's card is held and the shop captures it, so nothing is collected at the door. */
+const UNPAID = ["pending", "partially_paid"];
 
 /** A Shopify order as our shop order, or why it cannot be one. */
 export function fromShopifyOrder(o: ShopifyOrderPayload, today: string): ShopOrder | ApiError {

@@ -7,7 +7,8 @@ import { ActionForm } from "@/components/ActionForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Field, Input, Select, cx } from "@/components/ui";
 import { changeStatusAction } from "@/app/actions/shipments";
-import { STATUS_DOT, reasonsFor } from "@/lib/status";
+import { statusFill } from "@/components/StatusBadge";
+import { reasonsFor } from "@/lib/status";
 
 /** The first allowed status is the natural next step, so it is preselected: one click moves the parcel on. */
 export function StatusChanger({ id, next }: { id: string; next: ShipmentStatus[] }) {
@@ -33,7 +34,7 @@ export function StatusChanger({ id, next }: { id: string; next: ShipmentStatus[]
               to === s ? "bg-ink-950 text-white shadow-sm" : "bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 hover:ring-slate-400",
             )}
           >
-            <span className={cx("h-1.5 w-1.5 rounded-full", STATUS_DOT[s])} aria-hidden />
+            <span className={cx("h-1.5 w-1.5 rounded-full", statusFill(s))} aria-hidden />
             {ts(s)}
           </button>
         ))}
@@ -49,7 +50,7 @@ export function StatusChanger({ id, next }: { id: string; next: ShipmentStatus[]
       )}
       {to === "POSTPONED" && <Field label={t("newDate") + " *"}><Input type="date" name="newDate" required /></Field>}
       <Field label={t("statusNote")}><Input name="note" autoComplete="off" /></Field>
-      <SubmitButton disabled={!to} className="w-full">{to ? ts(to) : t("setStatus")}</SubmitButton>
+      <SubmitButton disabled={!to} className="w-full">{to ? t("changeTo", { status: ts(to) }) : t("setStatus")}</SubmitButton>
     </ActionForm>
   );
 }

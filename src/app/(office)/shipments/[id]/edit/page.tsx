@@ -1,3 +1,4 @@
+import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
@@ -7,6 +8,7 @@ import { loadShipmentFormData } from "@/lib/shipmentFormData";
 import { ShipmentForm } from "../../ShipmentForm";
 
 export default async function EditShipmentPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireUser(OFFICE_ROLES);
   const { id } = await params;
   const t = await getTranslations("shipments");
   const s = await db.shipment.findUnique({ where: { id } });
@@ -14,6 +16,7 @@ export default async function EditShipmentPage({ params }: { params: Promise<{ i
   const data = await loadShipmentFormData(await getLocale(), s.courierId);
   const initial: Record<string, string> = {
     id: s.id,
+    version: String(s.updatedAt.getTime()),
     clientId: s.clientId,
     feeMode: s.feeMode,
     senderName: s.senderName ?? "",

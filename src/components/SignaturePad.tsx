@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Eraser } from "lucide-react";
 
-/** Finger/mouse signature. Calls onChange with a PNG data URL (or null when cleared). */
-export function SignaturePad({ onChange, clearLabel, hint }: { onChange: (dataUrl: string | null) => void; clearLabel: string; hint?: string }) {
+/** Finger/mouse signature. Calls onChange with a PNG data URL (or null when cleared). `initial` is a signature made before, drawn again. */
+export function SignaturePad({ initial, onChange, clearLabel, hint }: { initial?: string | null; onChange: (dataUrl: string | null) => void; clearLabel: string; hint?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const dirty = useRef(false);
@@ -21,6 +21,20 @@ export function SignaturePad({ onChange, clearLabel, hint }: { onChange: (dataUr
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#0c1a2b";
+    if (initial) {
+      const img = new Image();
+      img.onload = () => {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        ctx.restore();
+      };
+      img.src = initial;
+      dirty.current = true;
+      setSigned(true);
+    }
+    // Drawn once, when the pad appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const pos = (e: React.PointerEvent) => {
@@ -72,7 +86,7 @@ export function SignaturePad({ onChange, clearLabel, hint }: { onChange: (dataUr
       )}
       <button
         type="button"
-        className="cr-chip cr-sign-clear cr-tap"
+        className="cr-chip cr-sign-clear"
         data-off={!signed || undefined}
         tabIndex={signed ? 0 : -1}
         onClick={() => {

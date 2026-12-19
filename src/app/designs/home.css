@@ -5,10 +5,10 @@
     --hm-a-soft: color-mix(in oklab, var(--d-accent) 28%, var(--d-surface));
     --hm-ghost: var(--d-ink-3);
     --hm-bad: var(--d-stop);
-    --hm-road: var(--d-now);
+    --hm-road: var(--d-road);
     --hm-pickup: color-mix(in oklab, var(--d-accent) 45%, var(--d-surface));
     --hm-depot: color-mix(in oklab, var(--d-accent) 55%, #5b3fd6);
-    --hm-back: color-mix(in oklab, #a35fbf 85%, var(--d-ink));
+    --hm-back: var(--d-ink-3);
     --hm-done: var(--d-ok);
     --hm-done-2: color-mix(in oklab, var(--d-ok) 50%, var(--d-surface));
     --hm-muted: color-mix(in oklab, var(--d-ink) 22%, var(--d-surface));
@@ -26,7 +26,7 @@
 
   /* headings */
   .hm-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; }
-  .hm-head h1 { font-family: var(--d-display); font-size: 1.625rem; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
+  /* The title itself is .ui-page-title, the same on every page. */
   .hm-head h1 span { font-weight: 400; color: var(--d-ink-3); }
   .hm-head.small h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-family: var(--d-display); font-size: 1.125rem; font-weight: 700; }
   .hm-head.small h2 span { font-family: var(--font-sans); font-size: 0.8125rem; font-weight: 400; color: var(--d-ink-3); }
@@ -56,6 +56,8 @@
     .hm-grid-live { grid-template-columns: 1fr 1fr; }
     .hm-grid-live .hm-hero { grid-column: 1 / -1; }
     .hm-grid-2, .hm-grid-3, .hm-grid-route { grid-template-columns: 1fr 1fr; }
+    /* The two route lists differ in length: each keeps its own height. */
+    .hm-grid-route { align-items: start; }
   }
   @media (min-width: 1100px) {
     .hm-grid-live { grid-template-columns: 1.2fr 1.4fr 1fr; }
@@ -144,7 +146,7 @@
 
   /* column chart */
   .hm-cols { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
-  .hm-yax { position: relative; height: var(--h); min-width: 2ch; font-size: 0.6875rem; color: var(--d-ink-4); text-align: right; }
+  .hm-yax { position: relative; height: var(--h); min-width: 2ch; font-size: 0.6875rem; color: var(--d-ink-3); text-align: right; }
   .hm-yax span { position: absolute; right: 0; translate: 0 -50%; white-space: nowrap; }
   .hm-yax span:nth-child(1) { top: 0; }
   .hm-yax span:nth-child(2) { top: 50%; }
@@ -157,7 +159,7 @@
   .hm-now { stroke: var(--d-stop); stroke-width: 1.5; stroke-dasharray: 3 3; }
   .hm-hit { fill: transparent; }
   .hm-hit:hover { fill: var(--hm-wash); }
-  .hm-xax { position: relative; height: 20px; font-size: 0.6875rem; color: var(--d-ink-4); }
+  .hm-xax { position: relative; height: 20px; font-size: 0.6875rem; color: var(--d-ink-3); }
   .hm-xax span { position: absolute; top: 5px; translate: -50% 0; white-space: nowrap; }
 
   /* split bar + legend */
@@ -178,7 +180,7 @@
   .hm-bars li > a { display: contents; }
   .hm-bars li:has(a):hover .lbl { color: var(--d-link); }
   .hm-bars .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hm-bars .lbl small { display: block; font-size: 0.6875rem; color: var(--d-ink-4); }
+  .hm-bars .lbl small { display: block; font-size: 0.6875rem; color: var(--d-ink-3); }
   .hm-bars .track { height: 8px; border-radius: 4px; overflow: hidden; background: var(--hm-wash); }
   .hm-bars .track span { display: block; height: 100%; border-radius: 4px; }
   .hm-bars .val { min-width: 3ch; text-align: right; font-weight: 600; }
@@ -188,7 +190,7 @@
   .hm-heat .lbl { align-self: center; font-size: 0.6875rem; color: var(--d-ink-3); }
   .hm-heat .cell { height: 20px; border-radius: 4px; background: color-mix(in oklab, var(--hm-a) var(--p), color-mix(in oklab, var(--d-ink) 5%, var(--d-surface))); transition: transform 150ms var(--d-ease); }
   .hm-heat .cell:hover { transform: scale(1.12); }
-  .hm-heat .hours span { font-size: 0.625rem; color: var(--d-ink-4); }
+  .hm-heat .hours span { font-size: 0.625rem; color: var(--d-ink-3); }
 
   /* table */
   .hm-table { overflow-x: auto; }
@@ -210,14 +212,13 @@
   .hm-tip div { opacity: 0.82; }
 
   /* courier day */
-  .hm-back { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; font-size: 0.8125rem; font-weight: 500; color: var(--d-link); }
   .hm-person { align-items: center; justify-content: flex-start; }
   .hm-person .ava { width: 52px; height: 52px; font-size: 1rem; }
   .hm-person .who { min-width: 0; }
   .hm-person .who p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; font-size: 0.8125rem; color: var(--d-ink-3); }
   .hm-person .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
   .hm-person .pill { padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 650; background: var(--hm-wash); color: var(--d-ink-2); }
-  .hm-person .pill[data-state="onRoute"] { background: color-mix(in oklab, var(--d-now) 20%, var(--d-surface)); color: color-mix(in oklab, var(--d-now) 55%, black); }
+  .hm-person .pill[data-state="onRoute"] { background: color-mix(in oklab, var(--d-road) 14%, var(--d-surface)); color: color-mix(in oklab, var(--d-road) 70%, black); }
   .hm-person .pill[data-state="finished"] { background: var(--d-ok-wash); color: var(--d-ok); }
   .hm-daynav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .hm-daynav b { min-width: 9rem; text-align: center; font-size: 0.9375rem; font-weight: 600; }
@@ -232,7 +233,7 @@
   .hm-strip .dot[data-tone="pick"] { background: var(--d-accent); }
   .hm-strip .dot:hover { transform: scale(1.35); z-index: 1; }
   .hm-strip .now { position: absolute; top: 2px; bottom: 20px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--d-stop); }
-  .hm-strip .hours span { position: absolute; bottom: 2px; translate: -50% 0; font-size: 0.6875rem; color: var(--d-ink-4); }
+  .hm-strip .hours span { position: absolute; bottom: 2px; translate: -50% 0; font-size: 0.6875rem; color: var(--d-ink-3); }
   .hm-strip .rail, .hm-strip .hours { margin-inline: 0; }
 
   .hm-steps ol > li { display: grid; grid-template-columns: 3.5rem 20px minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--d-line); }
@@ -249,9 +250,9 @@
   .hm-steps .place:hover, .hm-plan .place:hover { color: var(--d-link); }
   .hm-steps .sub, .hm-plan .sub { font-size: 0.75rem; color: var(--d-ink-3); }
   .hm-steps .sub a, .hm-plan .sub a { color: var(--d-link); }
-  .hm-steps .track, .hm-plan .track { font-family: var(--font-mono); font-size: 0.6875rem; color: var(--d-ink-4); }
+  .hm-steps .track, .hm-plan .track { font-family: var(--font-mono); font-size: 0.6875rem; color: var(--d-ink-3); }
 
-  .hm-plan ol > li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--d-line); }
+  .hm-plan ol > li { display: grid; grid-template-columns: 3.75rem minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--d-line); }
   .hm-plan ol > li:first-child { border-top: 0; }
   .hm-plan ol > li.next { margin: 0 -10px 4px; padding: 12px 10px; border-top: 0; border-radius: calc(var(--d-r-box) * 0.6); background: var(--d-pick); }
   .hm-plan ol > li.next + li { border-top: 0; }
@@ -260,7 +261,7 @@
   .hm-plan .place { font-size: 0.875rem; font-weight: 600; color: var(--d-ink); }
   .hm-plan .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .hm-plan .tag { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 8px; border-radius: 999px; background: var(--hm-wash); font-size: 0.6875rem; font-weight: 500; color: var(--d-ink-2); }
-  .hm-plan .tag[data-section="deliver"] { background: color-mix(in oklab, var(--d-now) 18%, var(--d-surface)); color: color-mix(in oklab, var(--d-now) 50%, black); }
+  .hm-plan .tag[data-section="deliver"] { background: color-mix(in oklab, var(--d-road) 14%, var(--d-surface)); color: color-mix(in oklab, var(--d-road) 70%, black); }
   .hm-plan .tag[data-section="pickup"] { background: var(--d-pick); color: var(--d-link); }
   .hm-plan .tag.pay { background: var(--d-pay-wash); color: var(--d-pay-ink); }
   .hm-plan .tag.note { white-space: normal; }

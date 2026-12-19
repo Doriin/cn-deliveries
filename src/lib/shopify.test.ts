@@ -70,6 +70,7 @@ describe("Shopify", () => {
       order: { recipientName: "Ana Rusu", recipientAddress: "str. Ismail 1, ap. 5", recipientLocality: "Chișinău", codAmount: 41495, weightGrams: 1200, contents: "2 x Tricou - M", notes: "Sunați înainte" },
     });
     expect(fromShopifyOrder(order({ financial_status: "paid", total_outstanding: "0.00" }), "2026-12-10")).toMatchObject({ order: { codAmount: 0 } });
+    expect(fromShopifyOrder(order({ financial_status: "authorized" }), "2026-12-10")).toMatchObject({ order: { codAmount: 0 } });
     expect(fromShopifyOrder(order({ currency: "EUR" }), "2026-12-10")).toEqual({ code: "currencyNotMdl", field: "currency" });
     expect(fromShopifyOrder(order({ financial_status: "paid", currency: "EUR" }), "2026-12-10")).toMatchObject({ order: { codAmount: 0 } });
   });

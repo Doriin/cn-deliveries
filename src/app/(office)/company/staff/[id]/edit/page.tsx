@@ -15,7 +15,7 @@ export default async function EditEmployeePage({ params }: { params: Promise<{ i
   if (!employee) notFound();
   const empty = Object.values(employee._count).every((n) => n === 0);
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <BackLink href={`/company/staff/${employee.id}`}>{employee.name}</BackLink>
       <PageHeader title={t("edit")} />
       <EmployeeForm employee={employee} />

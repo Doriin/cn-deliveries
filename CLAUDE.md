@@ -13,8 +13,9 @@ Next.js 15 (App Router, TypeScript) · PostgreSQL · Prisma 6 · next-intl (ro/r
 - `prisma/schema.prisma`, `prisma/seed.ts`
 - `src/lib/`: domain logic (`status.ts`, `pricing.ts`, `shipments.ts`, `tracking.ts`, `money.ts`, `dates.ts`, `labels.ts`, `auth.ts`, `db.ts`)
 - `src/app/(office)/`: office UI (dashboard, shipments, clients, settings)
-- `src/app/courier/`: courier mobile app (today, parcel `s/[id]`, `scan`, `cash`); rules in `src/lib/courier.ts`; uploads in `src/lib/uploads.ts`
+- `src/app/courier/`: courier mobile app (deliveries, `pickups`, `depot`, `cash`, `fuel`, parcel `s/[id]`, `scan`); rules in `src/lib/courier.ts`, stop order in `src/lib/routeOrder.ts`; uploads in `src/lib/uploads.ts`
 - `src/app/track/`: public tracking page (no login; never show personal data)
+- `src/app/(office)/planning`: planning board (week per driver, the day's board, "Împarte automat"); rules in `src/lib/planning.ts`, saving via `planCouriers()` in `src/lib/shipments.ts`
 - `src/app/(office)/scan`: warehouse scan mode; `src/lib/shipmentFilters.ts`: list tabs/filters shared with CSV export (`src/app/api/export/shipments`)
 - `src/app/login/`, `src/app/labels/` (print page), `src/app/actions/` (server actions), `src/app/api/health`
 - `src/worker/`: background jobs (`sheets/map.ts` pure row parsing, `sheets/sync.ts` import + write-back)

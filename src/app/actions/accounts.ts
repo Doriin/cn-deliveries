@@ -1,5 +1,6 @@
 "use server";
 
+import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import type { PayoutMethod } from "@prisma/client";
 import { requireUser, COURIER_APP_ROLES, OFFICE_ROLES } from "@/lib/auth";
@@ -21,6 +22,15 @@ export async function payClient(_: FormState, form: FormData): Promise<FormState
   const user = await requireUser(COURIER_APP_ROLES);
   const input = parsePayout(form);
   if (typeof input === "string") return { error: input };
+  // A courier pays only the clients the pay screen lists: delivered for lately, or visited today.
+  if (user.role === "COURIER") {
+    const since = new Date(Date.now() - 30 * 864e5);
+    const theirs = await db.shipment.findFirst({
+      where: { clientId: input.clientId, courierId: user.id, OR: [{ deliveredAt: { gte: since } }, { status: { in: ["NEW", "CONFIRMED"] } }] },
+      select: { id: true },
+    });
+    if (!theirs) return { error: "notFound" };
+  }
   const err = await recordPayout({ ...input, method: "CASH", courierId: user.id, userId: user.id });
   revalidatePath("/courier", "layout");
   return err ? { error: err } : { ok: true };

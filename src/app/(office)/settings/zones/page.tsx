@@ -68,7 +68,7 @@ export default async function ZonesPage() {
   const locale = await getLocale();
   const zones = await db.zone.findMany({ orderBy: { sortOrder: "asc" }, include: { localities: true } });
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
       <div className="space-y-5">
         {zones.map((z) => (
@@ -85,8 +85,8 @@ export default async function ZonesPage() {
             <ZoneForm zone={z} />
           </Card>
         ))}
-        <details className="group rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
-          <summary className="flex min-h-13 items-center gap-3 rounded-2xl px-5 py-3 text-[15px] font-semibold text-brand-700 transition-colors duration-150 hover:bg-slate-50 group-open:rounded-b-none">
+        <details className="group rounded-[var(--d-r-box)] bg-white shadow-card ring-1 ring-slate-900/5">
+          <summary className="flex min-h-13 items-center gap-3 rounded-[var(--d-r-box)] px-5 py-3 text-[15px] font-semibold text-brand-700 transition-colors duration-150 hover:bg-slate-50 group-open:rounded-b-none">
             <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 text-brand-600"><MapPinPlus className="h-[18px] w-[18px]" aria-hidden /></span>
             <span className="flex-1">{t("new")}</span>
             <ChevronDown className="h-4 w-4 text-slate-400 transition-transform duration-150 ease-out group-open:rotate-180" aria-hidden />

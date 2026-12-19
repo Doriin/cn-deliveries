@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { ArrowLeft, Banknote, ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock, MapPin, PackageCheck, Phone, StickyNote, Undo2 } from "lucide-react";
+import { Banknote, ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock, MapPin, PackageCheck, Phone, StickyNote, Undo2 } from "lucide-react";
 import type { CourierRoute, RouteStep } from "@/lib/courierRoute";
 import { dayLinePos, LINE_FROM, LINE_TO } from "@/lib/courierRoute";
 import type { CourierStop } from "@/lib/courierDay";
 import { fmtDayLong } from "@/lib/dates";
-import { btnClass, LinkButton } from "@/components/ui";
+import { BackLink, btnClass, LinkButton } from "@/components/ui";
 import { ReceiveCash } from "@/components/day/shared";
 import { DayStrip } from "./charts";
 import { Tips } from "./Tips";
@@ -28,11 +28,11 @@ export async function CourierDay({ route: r }: { route: CourierRoute }) {
 
   return (
     <>
-      <Link href="/" className="hm-back"><ArrowLeft size={15} aria-hidden />{t("backToToday")}</Link>
+      <BackLink href="/" className="-mb-1">{t("backToToday")}</BackLink>
       <header className="hm-head hm-person">
         <span className="ava" aria-hidden>{r.courier.initials}</span>
         <div className="who">
-          <h1>{r.courier.name}</h1>
+          <h1 className="ui-page-title">{r.courier.name}</h1>
           <p>
             <span className="pill" data-state={r.state}>{t(`state.${r.state}`)}</span>
             {r.startedAt && <span>{t("startedAt", { time: f.clock(r.startedAt) })}</span>}
@@ -41,7 +41,7 @@ export async function CourierDay({ route: r }: { route: CourierRoute }) {
         </div>
         <div className="acts">
           {tel && <a className={btnClass("secondary")} href={`tel:${tel}`}><Phone size={15} aria-hidden />{t("call")}</a>}
-          {r.isToday && s.cashHeld > 0 && <ReceiveCash courier={{ id: r.courier.id, cash: s.cashHeld }} variant="primary">{t("receiveAmount", { amount: f.mdl(s.cashHeld) })}</ReceiveCash>}
+          {r.isToday && s.cashHeld > 0 && <ReceiveCash courier={{ id: r.courier.id, name: r.courier.name, cash: s.cashHeld }} variant="primary">{t("receiveAmount", { amount: f.mdl(s.cashHeld) })}</ReceiveCash>}
         </div>
       </header>
 

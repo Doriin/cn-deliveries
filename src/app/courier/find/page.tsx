@@ -1,29 +1,49 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PackageSearch, ScanLine } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser, COURIER_APP_ROLES } from "@/lib/auth";
-import { extractTracking } from "@/lib/courier";
-import { EmptyState, LinkButton } from "@/components/ui";
-import { CourierTop } from "../CourierTop";
+import { parseQuery } from "@/lib/courier";
+import { findOwnParcels } from "@/lib/courierDay";
+import { SubTop } from "../CourierTop";
+import { address, None, tail } from "../parts";
 
-export default async function FindPage({ searchParams }: { searchParams: Promise<{ t?: string }> }) {
-  await requireUser(COURIER_APP_ROLES);
-  const q = (await searchParams).t ?? "";
-  const tracking = extractTracking(q) ?? q.trim().toUpperCase();
-  const s = tracking ? await db.shipment.findUnique({ where: { trackingNo: tracking }, select: { id: true } }) : null;
-  if (s) redirect(`/courier/s/${s.id}`);
+/** What a scan or a search found: one parcel opens by itself, several are listed. */
+export default async function FindPage({ searchParams }: { searchParams: Promise<{ q?: string; t?: string }> }) {
+  const user = await requireUser(COURIER_APP_ROLES);
+  const params = await searchParams;
+  const typed = (params.q ?? params.t ?? "").trim();
+  const q = parseQuery(typed);
+  if (q && "tracking" in q) {
+    const s = await db.shipment.findUnique({ where: { trackingNo: q.tracking }, select: { id: true } });
+    if (s) redirect(`/courier/s/${s.id}`);
+  }
+  let found = q && "tail" in q ? await findOwnParcels(user.id, q) : [];
+  if (q && !found.length) found = await findOwnParcels(user.id, { text: typed });
+  if (found.length === 1) redirect(`/courier/s/${found[0]!.id}`);
   const t = await getTranslations("courier");
   return (
-    <div className="cr-page">
-      <CourierTop back="/courier/scan" backLabel={t("back")} title={t("scanTitle")} />
-      <EmptyState
-        className="!pt-16"
-        icon={PackageSearch}
-        title={t("notFoundTitle")}
-        hint={t("notFound", { tracking: tracking || "—" })}
-        action={<LinkButton size="lg" className="cr-go" href="/courier/scan"><ScanLine className="h-5 w-5" aria-hidden />{t("scanAgain")}</LinkButton>}
-      />
-    </div>
+    <>
+      <SubTop title={found.length ? t("foundTitle", { count: found.length }) : t("scanTitle")} back="/courier/scan" backLabel={t("back")} />
+      {found.length ? (
+        <ul className="cr-list">
+          {found.map((s) => (
+            <li key={s.id}>
+              <Link href={`/courier/s/${s.id}`} className="cr-row">
+                <div>
+                  <b>{address(s.address)}</b>
+                  <small>{[s.locality, s.name].filter(Boolean).join(" · ")}</small>
+                </div>
+                <em data-quiet><span className="cr-no">{tail(s.trackingNo)}</span></em>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <None title={t("notFoundTitle")} hint={t("notFound", { tracking: typed || "—" })}>
+          <Link className="cr-btn" data-go href="/courier/scan">{t("scanAgain")}</Link>
+        </None>
+      )}
+    </>
   );
 }

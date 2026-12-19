@@ -1,6 +1,6 @@
 import type { FeeMode, ShipmentSource, ShipmentStatus, ShipmentType } from "@prisma/client";
 import { FINAL_STATUSES } from "./status";
-import { normalizeLocality } from "./text";
+import { normalizeLocality, normalizePhone } from "./text";
 import type { ShipmentInput } from "./shipments";
 
 /** The client portal: what a client may do with their own orders. Pure rules. */
@@ -12,7 +12,14 @@ export const canChange = (status: ShipmentStatus): boolean => CLIENT_CAN_CHANGE.
 /** The backup phone can still help while the parcel is on its way to the recipient, also after pickup. */
 export const canSetBackupPhone = (status: ShipmentStatus): boolean => !FINAL_STATUSES.includes(status) && status !== "REFUSED" && status !== "RETURNING";
 
-export const looksLikePhone = (phone: string): boolean => phone.replace(/\D/g, "").length >= 6 && phone.length <= 40;
+/** A whole Moldovan number, or a foreign one written with "+" and its country code. */
+export const looksLikePhone = (phone: string): boolean => {
+  const p = normalizePhone(phone);
+  if (p.length > 40) return false;
+  if (/^\+373 [1-9]\d \d{3} \d{3}$/.test(p)) return true;
+  const digits = p.replace(/\D/g, "").length;
+  return /^\+[1-9]/.test(p) && !p.startsWith("+373") && /^\+[\d\s().-]+$/.test(p) && digits >= 7 && digits <= 15;
+};
 
 /** What a client fills in. Amounts in bani. */
 export type PortalOrder = {
@@ -68,7 +75,8 @@ export function orderInput(clientId: string, o: PortalOrder, current: KeptByOffi
   };
 }
 
-const MAX = { cod: 100_000_000, weight: 1_000_000, pieces: 999, text: 500 };
+/** Upper limits of an order, also for the office: bani, grams, pieces, characters per text. */
+export const MAX = { cod: 100_000_000, fee: 10_000_000, weight: 1_000_000, pieces: 999, text: 500 };
 
 /** Whether a client's order can be saved. `before`: the delivery date it already had. Returns an error key or null. */
 export function checkOrder(o: PortalOrder, today: string, before: Date | null = null): string | null {

@@ -5,27 +5,41 @@ import type { ShipmentStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import { extractTracking } from "@/lib/courier";
-import { changeStatus } from "@/lib/shipments";
+import { scanStep } from "@/lib/shipments";
 import { STATUSES } from "@/lib/status";
 
-export type ScanResult = { ok: boolean; trackingNo: string; id?: string; recipient?: string; error?: string; skipped?: boolean };
+/**
+ * `current`: the parcel's status when the scan failed. `movedFrom`: the courier the parcel had before this scan gave it to
+ * another one.
+ */
+export type ScanResult = {
+  ok: boolean;
+  trackingNo: string;
+  id?: string;
+  recipient?: string;
+  error?: string;
+  skipped?: boolean;
+  current?: ShipmentStatus;
+  movedFrom?: string;
+};
 
-/** Warehouse scan: one scanned code → optional courier assignment + status change. */
+/** Warehouse scan: one scanned code → status change, then the courier, together and only if the step went through. */
 export async function scanApply(input: { code: string; to: string; courierId: string }): Promise<ScanResult> {
   const user = await requireUser(OFFICE_ROLES);
   const trackingNo = extractTracking(input.code) ?? input.code.trim().toUpperCase();
   const s = await db.shipment.findUnique({ where: { trackingNo } });
   if (!s) return { ok: false, trackingNo, error: "notFound" };
-  const to = input.to as ShipmentStatus;
-  if (input.courierId && input.courierId !== s.courierId) {
-    await db.shipment.update({ where: { id: s.id }, data: { courierId: input.courierId } });
-  }
-  let error: string | null = null;
-  let skipped = false;
-  if (STATUSES.includes(to)) {
-    if (s.status === to) skipped = true; // scanned twice: not an error
-    else error = await changeStatus({ shipmentId: s.id, to, userId: user.id });
-  }
+  const to = STATUSES.includes(input.to as ShipmentStatus) ? (input.to as ShipmentStatus) : null;
+  const skipped = to === s.status; // scanned twice: not an error
+  const step = to && !skipped ? to : null;
+  // A parcel brought in straight from the sender is picked up and at the warehouse in one scan.
+  const via = step === "AT_WAREHOUSE" && (s.status === "NEW" || s.status === "CONFIRMED") ? "PICKED_UP" : undefined;
+  const r = await scanStep({ shipmentId: s.id, to: step, via, courierId: input.courierId || null, userId: user.id });
   revalidatePath("/shipments");
-  return { ok: !error, trackingNo, id: s.id, recipient: s.recipientName, error: error ?? undefined, skipped };
+  const base = { trackingNo, id: s.id, recipient: s.recipientName };
+  if (r.error) {
+    const now = await db.shipment.findUnique({ where: { id: s.id }, select: { status: true } });
+    return { ...base, ok: false, error: r.error, current: now?.status ?? s.status };
+  }
+  return { ...base, ok: true, skipped, movedFrom: r.movedFrom ?? undefined };
 }

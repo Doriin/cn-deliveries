@@ -1,7 +1,10 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { CASH_METHODS } from "./courier";
+import { lockCourier } from "./locks";
 import { ActionError, run } from "./shipments";
+
+export { lockCourier };
 
 type Tx = Prisma.TransactionClient;
 
@@ -23,11 +26,6 @@ export async function cashHeld(courierId?: string, tx: Tx = db): Promise<Map<str
     out.set(p.courierId!, { ...held, amount: held.amount - paid, reimbursed: paid });
   }
   return out;
-}
-
-/** Makes money changes for one courier wait for each other, so cash is never counted twice. */
-export async function lockCourier(tx: Tx, courierId: string) {
-  await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${courierId} FOR NO KEY UPDATE`;
 }
 
 /** The office received all the cash a courier is holding. `expected` is the amount the office saw. Returns an error key or null. */

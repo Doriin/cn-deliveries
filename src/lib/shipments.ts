@@ -1,10 +1,11 @@
 import type { FeeMode, PaymentMethod, Prisma, Shipment, ShipmentSource, ShipmentStatus, ShipmentType } from "@prisma/client";
 import { db } from "./db";
 import { calculateFee, volumeFee } from "./pricing";
-import { validateTransition } from "./status";
+import { checkCodPayment, FINAL_STATUSES, validateTransition, wasPickedUp } from "./status";
 import { normalizeLocality } from "./text";
 import { nextTrackingNo } from "./tracking";
-import { checkDetailsChange, checkPaymentChange, DETAIL_FIELDS, diffDetails, undoTarget, type PaymentValues } from "./corrections";
+import { checkDetailsChange, checkPaymentChange, DETAIL_FIELDS, deliveryPayments, diffDetails, keepsFees, undoTarget, type PaymentValues } from "./corrections";
+import { lockCourier, lockShipment } from "./locks";
 
 type Tx = Prisma.TransactionClient;
 
@@ -111,20 +112,22 @@ export async function createShipment(
   });
 }
 
-/** Makes changes to one order wait for each other (a client editing it while the courier picks it up). */
-async function lockShipment(tx: Tx, id: string) {
-  await tx.$queryRaw`SELECT 1 FROM "Shipment" WHERE id = ${id} FOR NO KEY UPDATE`;
-}
-
 /**
  * Saves corrected order details. Every changed field is written into the order's history. Throws ActionError.
  * `details` can be worked out from the order as it is at that moment (and may throw ActionError to refuse).
+ * `version` is the order's `updatedAt` (ms) as the person saw it: a save over changes made meanwhile is refused.
+ * The order keeps the fee it was charged unless the client, zone or weight changed or another fee was typed.
  */
-export async function updateShipment(id: string, details: ShipmentInput | ((current: Shipment) => ShipmentInput), userId?: string | null) {
+export async function updateShipment(id: string, details: ShipmentInput | ((current: Shipment) => ShipmentInput), userId?: string | null, version?: number | null) {
   return db.$transaction(async (tx) => {
     await lockShipment(tx, id);
     const current = await tx.shipment.findUniqueOrThrow({ where: { id }, include: { codPayments: { select: { amount: true } } } });
-    const data = await buildData(typeof details === "function" ? details(current) : details, tx);
+    if (version != null && current.updatedAt.getTime() !== version) throw new ActionError("changedMeanwhile");
+    const input = typeof details === "function" ? details(current) : details;
+    const built = await buildData(input, tx);
+    const data = keepsFees(current, { ...built, feeOverride: input.feeOverride ?? null })
+      ? { ...built, deliveryFee: current.deliveryFee, volumeFee: current.volumeFee, feeOverridden: current.feeOverridden }
+      : built;
     if (data.courierId !== current.courierId) await checkCourier(tx, data.courierId);
     const err = checkDetailsChange({ status: current.status, codAmount: data.codAmount, paid: current.codPayments.reduce((a, p) => a + p.amount, 0) });
     if (err) throw new ActionError(err);
@@ -180,6 +183,8 @@ export type StatusChange = {
   signaturePath?: string | null;
   /** Refuse unless the order is still in one of these statuses. */
   onlyFrom?: ShipmentStatus[];
+  /** Goes through this status first, in the same transaction: a failed delivery that works on the next try. */
+  via?: ShipmentStatus;
 };
 
 /** Thrown inside a transaction to roll it back and report an error key (under `errors.`). */
@@ -189,13 +194,26 @@ export class ActionError extends Error {
   }
 }
 
-async function changeStatusTx(tx: Tx, c: StatusChange): Promise<void> {
+/** `between` runs after the `via` step and before the last one (a COD payment taken once the parcel is out again). */
+async function changeStatusTx(tx: Tx, { via, ...c }: StatusChange, between?: () => Promise<void>): Promise<void> {
+  if (!via) {
+    await between?.();
+    return stepTx(tx, c);
+  }
+  // A millisecond apart, so the history keeps the two steps in order.
+  const at = Date.now();
+  await stepTx(tx, { shipmentId: c.shipmentId, to: via, userId: c.userId, onlyFrom: c.onlyFrom }, new Date(at - 1));
+  await between?.();
+  await stepTx(tx, { ...c, onlyFrom: undefined }, new Date(at));
+}
+
+async function stepTx(tx: Tx, c: Omit<StatusChange, "via">, at?: Date): Promise<void> {
   await lockShipment(tx, c.shipmentId);
-  const s = await tx.shipment.findUnique({ where: { id: c.shipmentId }, include: { codPayments: true } });
+  const s = await tx.shipment.findUnique({ where: { id: c.shipmentId }, include: { codPayments: true, events: { select: { toStatus: true, undoneAt: true } } } });
   if (!s) throw new ActionError("notFound");
   if (c.onlyFrom && !c.onlyFrom.includes(s.status)) throw new ActionError("tooLateToChange");
   const codPaid = s.codPayments.reduce((a, p) => a + p.amount, 0);
-  const err = validateTransition({ from: s.status, to: c.to, reason: c.reason, codAmount: s.codAmount, codPaid, newDate: c.newDate });
+  const err = validateTransition({ from: s.status, to: c.to, reason: c.reason, codAmount: s.codAmount, codPaid, newDate: c.newDate, pickedUp: wasPickedUp(s.events) });
   if (err) throw new ActionError(err);
   await tx.shipment.update({
     where: { id: s.id },
@@ -219,6 +237,7 @@ async function changeStatusTx(tx: Tx, c: StatusChange): Promise<void> {
       receivedBy: c.receivedBy || null,
       photoPath: c.photoPath || null,
       signaturePath: c.signaturePath || null,
+      createdAt: at,
     },
   });
 }
@@ -235,8 +254,11 @@ export type CodInput = {
 async function recordCodTx(tx: Tx, p: CodInput): Promise<void> {
   if (p.amount <= 0) throw new ActionError("invalidAmount");
   if (p.method === "CASH_RECEIPT" && !p.receiptNo) throw new ActionError("receiptRequired");
-  const s = await tx.shipment.findUnique({ where: { id: p.shipmentId } });
+  await lockShipment(tx, p.shipmentId);
+  const s = await tx.shipment.findUnique({ where: { id: p.shipmentId }, include: { codPayments: { select: { amount: true } } } });
   if (!s) throw new ActionError("notFound");
+  const err = checkCodPayment({ status: s.status, codAmount: s.codAmount, paid: s.codPayments.reduce((a, x) => a + x.amount, 0), amount: p.amount });
+  if (err) throw new ActionError(err);
   await tx.codPayment.create({
     data: {
       shipmentId: p.shipmentId,
@@ -250,9 +272,9 @@ async function recordCodTx(tx: Tx, p: CodInput): Promise<void> {
 }
 
 /** Runs a transaction; an ActionError rolls it back and becomes the returned error key. */
-export async function run(fn: (tx: Tx) => Promise<void>): Promise<string | null> {
+export async function run(fn: (tx: Tx) => Promise<void>, options?: { timeout?: number }): Promise<string | null> {
   try {
-    await db.$transaction(fn);
+    await db.$transaction(fn, options);
     return null;
   } catch (e) {
     if (e instanceof ActionError) return e.code;
@@ -269,16 +291,83 @@ export function recordCod(p: CodInput): Promise<string | null> {
   return run((tx) => recordCodTx(tx, p));
 }
 
-/** Records an optional COD payment and changes the status atomically (used by the courier app). */
+/**
+ * Records an optional COD payment and changes the status atomically (used by the courier app). With `via` the payment is
+ * taken after that step, when the COD is due again.
+ */
 export function recordCodAndChangeStatus(cod: CodInput | null, c: StatusChange): Promise<string | null> {
-  return run(async (tx) => {
-    if (cod) await recordCodTx(tx, cod);
-    await changeStatusTx(tx, c);
-  });
+  return run((tx) => changeStatusTx(tx, c, cod ? () => recordCodTx(tx, cod) : undefined));
 }
 
-export async function assignCourier(ids: string[], courierId: string | null) {
-  await db.shipment.updateMany({ where: { id: { in: ids } }, data: { courierId } });
+/**
+ * Gives a parcel to a courier (null: to no one), with a line in the order's history. A closed parcel is left alone.
+ * Returns null when the parcel does not exist.
+ */
+/** `seen`: the status and courier the person moving it saw; a parcel that changed since is left alone (`changed`). */
+async function moveTx(tx: Tx, id: string, courierId: string | null, userId: string | null, seen?: { status: ShipmentStatus; courierId: string | null }) {
+  await lockShipment(tx, id);
+  const s = await tx.shipment.findUnique({ where: { id }, select: { trackingNo: true, status: true, courierId: true } });
+  if (!s) return null;
+  const closed = FINAL_STATUSES.includes(s.status);
+  // Already where it should go: nothing to do, whoever moved it.
+  const changed = !!seen && s.courierId !== courierId && (seen.status !== s.status || seen.courierId !== s.courierId);
+  if (closed || changed || s.courierId === courierId) return { trackingNo: s.trackingNo, closed, changed, moved: false, from: null };
+  await tx.shipment.update({ where: { id }, data: { courierId } });
+  const change = await readableIds({ courierId: [s.courierId, courierId] }, tx);
+  await tx.shipmentChange.create({ data: { shipmentId: id, kind: "DETAILS", data: change, userId } });
+  return { trackingNo: s.trackingNo, closed, changed, moved: true, from: s.courierId ? String(change.courierId![0]) : null };
+}
+
+/**
+ * Saves the planning board: each parcel to the courier it was given there (null: no courier). A parcel whose status or
+ * courier changed since the board was opened, or that closed, is left alone and listed in `skipped`.
+ */
+export async function planCouriers(moves: { id: string; from: string | null; to: string | null; status: ShipmentStatus }[], userId: string): Promise<{ error: string | null; moved: number; skipped: string[] }> {
+  const skipped: string[] = [];
+  let moved = 0;
+  const error = await run(async (tx) => {
+    for (const to of new Set(moves.map((m) => m.to))) await checkCourier(tx, to);
+    // Always in the same order, so two people saving at once wait for each other instead of deadlocking.
+    for (const m of [...moves].sort((a, b) => a.id.localeCompare(b.id))) {
+      const r = await moveTx(tx, m.id, m.to, userId, { status: m.status, courierId: m.from });
+      if (!r) continue;
+      if (r.moved) moved += 1;
+      else if (r.closed || r.changed) skipped.push(r.trackingNo);
+    }
+  }, { timeout: 30_000 });
+  return error ? { error, moved: 0, skipped: [] } : { error: null, moved, skipped };
+}
+
+/** Gives parcels to a courier (null: takes them off their courier). Returns an error key and the closed parcels left alone. */
+export async function assignCourier(ids: string[], courierId: string | null, userId: string | null = null): Promise<{ error: string | null; skipped: string[] }> {
+  const skipped: string[] = [];
+  const error = await run(async (tx) => {
+    await checkCourier(tx, courierId);
+    // Always in the same order, so two people assigning at once wait for each other instead of deadlocking.
+    for (const id of [...new Set(ids)].sort()) {
+      const r = await moveTx(tx, id, courierId, userId);
+      if (r?.closed) skipped.push(r.trackingNo);
+    }
+  });
+  return { error, skipped: error ? [] : skipped };
+}
+
+/**
+ * A warehouse scan: the status step (optional, `via` first) and, only once it went through, the parcel to `courierId`, in one
+ * transaction. A closed parcel never changes courier. `movedFrom`: the courier it had, when it moved from one to another.
+ */
+export async function scanStep(p: { shipmentId: string; to: ShipmentStatus | null; via?: ShipmentStatus; courierId: string | null; userId: string }): Promise<{ error: string | null; moved: boolean; movedFrom: string | null }> {
+  let moved = { moved: false, from: null as string | null };
+  const error = await run(async (tx) => {
+    if (p.to) await changeStatusTx(tx, { shipmentId: p.shipmentId, to: p.to, via: p.via, userId: p.userId });
+    if (!p.courierId) return;
+    await checkCourier(tx, p.courierId);
+    const r = await moveTx(tx, p.shipmentId, p.courierId, p.userId);
+    if (!r) throw new ActionError("notFound");
+    if (r.closed && !p.to) throw new ActionError("parcelClosed");
+    moved = { moved: r.moved, from: r.from };
+  });
+  return error ? { error, moved: false, movedFrom: null } : { error: null, moved: moved.moved, movedFrom: moved.from };
 }
 
 /** Saves the delivery date and courier together and records the changes in the order history. */
@@ -301,6 +390,11 @@ export function scheduleShipment(id: string, data: { desiredDate: Date | null; c
  */
 export function fixPayment(p: { paymentId: string; next: PaymentValues | null; userId?: string | null }): Promise<string | null> {
   return run(async (tx) => {
+    const found = await tx.codPayment.findUnique({ where: { id: p.paymentId }, select: { shipmentId: true, courierId: true } });
+    if (!found) throw new ActionError("notFound");
+    // Waits for a cash handover in progress, so the handover and its payments always agree.
+    await lockShipment(tx, found.shipmentId);
+    if (found.courierId) await lockCourier(tx, found.courierId);
     const pay = await tx.codPayment.findUnique({ where: { id: p.paymentId }, include: { shipment: { include: { codPayments: { select: { id: true, amount: true } } } } } });
     if (!pay) throw new ActionError("notFound");
     const current: PaymentValues = { amount: pay.amount, method: pay.method, receiptNo: pay.receiptNo };
@@ -322,15 +416,31 @@ export function fixPayment(p: { paymentId: string; next: PaymentValues | null; u
 /**
  * Office correction for a status set by mistake: the latest step is marked undone (it stays in the history, crossed out,
  * with who and why) and the order goes back to the step before. The only status change outside changeStatus().
+ * `eventId` is the step the office saw; if another step came meanwhile nothing is undone. Undoing a delivery deletes the
+ * payments taken with it, unless the office already received that cash; undoing a postponement clears its date.
  */
-export function undoLastStatus(u: { shipmentId: string; reason: string | null; userId?: string | null }): Promise<string | null> {
+export function undoLastStatus(u: { shipmentId: string; eventId: string | null; reason: string | null; userId?: string | null }): Promise<string | null> {
   return run(async (tx) => {
     const reason = u.reason?.trim();
     if (!reason) throw new ActionError("undoReasonRequired");
+    await lockShipment(tx, u.shipmentId);
     const s = await tx.shipment.findUnique({ where: { id: u.shipmentId }, include: { events: true } });
     if (!s) throw new ActionError("notFound");
     const target = undoTarget(s.events, s.status);
     if (!target) throw new ActionError("nothingToUndo");
+    if (target.event.id !== u.eventId) throw new ActionError("stepChanged");
+    if (target.event.toStatus === "DELIVERED") {
+      const found = deliveryPayments(target.event, await tx.codPayment.findMany({ where: { shipmentId: s.id } }));
+      for (const courierId of [...new Set(found.map((p) => p.courierId).filter((c): c is string => !!c))].sort()) await lockCourier(tx, courierId);
+      // Read again under the couriers' locks: cash received meanwhile stays.
+      const payments = deliveryPayments(target.event, await tx.codPayment.findMany({ where: { id: { in: found.map((p) => p.id) } } }));
+      for (const p of payments) {
+        await tx.codPayment.delete({ where: { id: p.id } });
+        await tx.shipmentChange.create({
+          data: { shipmentId: s.id, kind: "PAYMENT_DELETED", data: { before: { amount: p.amount, method: p.method, receiptNo: p.receiptNo } }, userId: u.userId ?? null },
+        });
+      }
+    }
     await tx.statusEvent.update({ where: { id: target.event.id }, data: { undoneAt: new Date(), undoneById: u.userId ?? null, undoReason: reason } });
     await tx.shipment.update({
       where: { id: s.id },
@@ -338,6 +448,7 @@ export function undoLastStatus(u: { shipmentId: string; reason: string | null; u
         status: target.back,
         statusReason: target.reason,
         deliveredAt: target.event.toStatus === "DELIVERED" ? null : undefined,
+        desiredDate: target.event.toStatus === "POSTPONED" ? null : undefined,
         sheetNeedsSync: s.source === "SHEET" ? true : undefined,
         ...shopPush(s),
       },

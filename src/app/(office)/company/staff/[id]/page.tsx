@@ -31,7 +31,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
   const leave = leaveStatus(employee.leaves, employee.leaveDays, today);
   const left = !!employee.leftAt && employee.leftAt.toISOString().slice(0, 10) < today;
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <BackLink href="/company/staff">{t("staffBack")}</BackLink>
       <PageHeader
         title={

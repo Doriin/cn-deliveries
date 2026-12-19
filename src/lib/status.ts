@@ -35,6 +35,19 @@ export const TRANSITIONS: Record<ShipmentStatus, ShipmentStatus[]> = {
 
 export const FINAL_STATUSES: ShipmentStatus[] = ["DELIVERED", "RETURNED", "CANCELLED"];
 
+/** Steps that mean the courier has the parcel: once one of them happened, the order can no longer be cancelled or confirmed again. */
+export const PICKED_UP_STATUSES: ShipmentStatus[] = ["PICKED_UP", "AT_WAREHOUSE", "OUT_FOR_DELIVERY", "DELIVERED", "FAILED_ATTEMPT", "POSTPONED", "REFUSED", "RETURNING", "RETURNED"];
+
+/** Whether the parcel was ever picked up, from its history (steps undone by the office do not count). */
+export const wasPickedUp = (events: { toStatus: ShipmentStatus; undoneAt: Date | null }[]): boolean =>
+  events.some((e) => !e.undoneAt && PICKED_UP_STATUSES.includes(e.toStatus));
+
+/** The statuses an order can move to. A blocked parcel that was already picked up can no longer be cancelled or confirmed. */
+export function allowedNext(from: ShipmentStatus, pickedUp: boolean): ShipmentStatus[] {
+  const next = TRANSITIONS[from];
+  return from === "ON_HOLD" && pickedUp ? next.filter((s) => s !== "CANCELLED" && s !== "CONFIRMED") : next;
+}
+
 /**
  * No COD is expected while a delivery failed or is blocked, nor once the parcel goes back or the order is cancelled.
  * Nothing is collected, so nothing is owed to the client; the COD counts again only when the parcel is sent out again.
@@ -44,6 +57,17 @@ export const COD_NOT_DUE: ShipmentStatus[] = ["FAILED_ATTEMPT", "ON_HOLD", "REFU
 /** COD still to collect on a parcel, bani. */
 export function codDue(status: ShipmentStatus, codAmount: number, paid: number): number {
   return COD_NOT_DUE.includes(status) ? 0 : Math.max(0, codAmount - paid);
+}
+
+/**
+ * Whether a new COD payment of `amount` bani can be recorded. Returns an error key (under `errors.`) or null.
+ * Nothing is taken on a closed parcel or one whose COD is not due, and never more than is left to collect.
+ */
+export function checkCodPayment(i: { status: ShipmentStatus; codAmount: number; paid: number; amount: number }): string | null {
+  if (i.amount <= 0) return "invalidAmount";
+  if (FINAL_STATUSES.includes(i.status) || COD_NOT_DUE.includes(i.status) || i.codAmount - i.paid <= 0) return "codNotDue";
+  if (i.amount > i.codAmount - i.paid) return "amountTooHigh";
+  return null;
 }
 
 /** Shipments that need an office decision (call the recipient, fix the address, arrange a return...). */
@@ -111,12 +135,14 @@ export type TransitionInput = {
   codAmount: number;
   codPaid: number;
   newDate?: Date | null;
+  /** The parcel was picked up at some point (see wasPickedUp). */
+  pickedUp?: boolean;
 };
 
 /** Returns an i18n error key (under `errors.`) or null when the transition is allowed. */
 export function validateTransition(i: TransitionInput): string | null {
   if (i.from === i.to) return "sameStatus";
-  if (!TRANSITIONS[i.from].includes(i.to)) return "invalidTransition";
+  if (!allowedNext(i.from, !!i.pickedUp).includes(i.to)) return i.to === "CANCELLED" && i.pickedUp ? "cancelAfterPickup" : "invalidTransition";
   const reasons = reasonsFor(i.to);
   if (reasons.length > 0 && (!i.reason || !reasons.includes(i.reason))) return "reasonRequired";
   if (i.to === "POSTPONED" && !i.newDate) return "dateRequired";

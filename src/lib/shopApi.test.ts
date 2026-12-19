@@ -89,14 +89,14 @@ describe("API keys and signatures", () => {
 
 describe("what the shop sees", () => {
   const row = {
-    id: "s1", trackingNo: "CN-261210-0001", externalRef: "1234", status: "FAILED_ATTEMPT" as const, statusReason: "NO_ANSWER", codAmount: 85050,
+    id: "s1", trackingNo: "CN-261210-0001", trackKey: "0123456789abcdef", externalRef: "1234", status: "FAILED_ATTEMPT" as const, statusReason: "NO_ANSWER", codAmount: 85050,
     deliveryFee: 6000, zoneId: null, feeOverridden: false, deliveredAt: null, updatedAt: new Date("2026-12-10T10:00:00Z"), receivedBy: "Ana",
   };
 
   it("gives the status and reason in three languages, lei as numbers and the tracking page", () => {
     const s = apiShipment(row, "https://tms.cn-deliveries.com");
     expect(s).toMatchObject({
-      trackingUrl: "https://tms.cn-deliveries.com/track/CN-261210-0001",
+      trackingUrl: "https://tms.cn-deliveries.com/track/CN-261210-0001?k=0123456789abcdef",
       statusLabel: { ro: "Livrare eșuată", en: expect.any(String), ru: expect.any(String) },
       reasonLabel: { ro: "Nu răspunde" },
       codAmount: 850.5,

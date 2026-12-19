@@ -9,6 +9,7 @@ import { parsePercent } from "@/lib/accounts";
 import { bool, str } from "@/lib/form";
 import { parseMDL } from "@/lib/money";
 import { DEFAULT_HEADERS, type SheetField } from "@/lib/sheetColumns";
+import { normalizeIban, normalizePhone } from "@/lib/text";
 import type { FormState } from "@/components/ActionForm";
 
 /** Accepts a full Google Sheets URL or a bare spreadsheet id. */
@@ -42,15 +43,20 @@ export async function saveClient(_: FormState, form: FormData): Promise<FormStat
   const codFeeBps = parsePercent(str(form, "codFee"));
   if (codFeeBps === null) return { error: "invalidPercent" };
 
+  const ibanRaw = str(form, "iban");
+  const iban = ibanRaw && normalizeIban(ibanRaw);
+  if (ibanRaw && !iban) return { error: "invalidIban" };
+  const phone = str(form, "phone");
+
   const sheetId = parseSheetId(str(form, "sheetId"));
   const data = {
     name,
     contactName: str(form, "contactName"),
-    phone: str(form, "phone"),
+    phone: phone && normalizePhone(phone),
     email: str(form, "email"),
     address: str(form, "address"),
     fiscalCode: str(form, "fiscalCode"),
-    iban: str(form, "iban"),
+    iban,
     codFeeBps,
     feeMode: (str(form, "feeMode") ?? "INVOICE") as FeeMode,
     notes: str(form, "notes"),

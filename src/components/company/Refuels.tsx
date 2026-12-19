@@ -69,7 +69,7 @@ export async function Refuels({ vehicleId, driverId, rows, drivers, more }: { ve
                       <div className="truncate text-[13px] text-slate-500">{r.driver?.name}</div>
                     </div>
                     <span className="whitespace-nowrap text-right tabular-nums text-slate-700 sm:w-20">{formatLiters(r.milliliters, locale)}</span>
-                    <span className="whitespace-nowrap text-right font-medium tabular-nums text-slate-900 sm:w-24">{formatMDL(r.amount)}</span>
+                    <span className="whitespace-nowrap text-right font-medium tabular-nums text-slate-900 sm:w-28">{formatMDL(r.amount, { fixed: true })}</span>
                   </EditRow>
                 </li>
               );

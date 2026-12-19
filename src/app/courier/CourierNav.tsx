@@ -1,25 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Fuel, ListTodo, Route, ScanLine, Wallet } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Fuel, Store, Truck, Wallet, Warehouse, type LucideIcon } from "lucide-react";
+import { useTrail } from "./BackLink";
+import { isSubScreen } from "./paths";
 
-export function CourierNav({ labels, route }: { labels: { today: string; scan: string; cash: string; fuel: string }; route?: boolean }) {
+type Tab = "deliver" | "pickups" | "depot" | "cash" | "fuel";
+const TABS: [Tab, string, LucideIcon][] = [
+  ["deliver", "/courier", Truck],
+  ["pickups", "/courier/pickups", Store],
+  ["depot", "/courier/depot", Warehouse],
+  ["cash", "/courier/cash", Wallet],
+  ["fuel", "/courier/fuel", Fuel],
+];
+
+export function CourierNav({ labels, counts }: { labels: Record<Tab, string>; counts: Partial<Record<Tab, number>> }) {
   const path = usePathname();
-  const items = [
-    { href: "/courier", label: labels.today, Icon: route ? Route : ListTodo, active: path === "/courier" || path.startsWith("/courier/s/") },
-    { href: "/courier/scan", label: labels.scan, Icon: ScanLine, active: path.startsWith("/courier/scan") || path.startsWith("/courier/find") },
-    { href: "/courier/cash", label: labels.cash, Icon: Wallet, active: path.startsWith("/courier/cash") },
-    { href: "/courier/fuel", label: labels.fuel, Icon: Fuel, active: path.startsWith("/courier/fuel") },
-  ];
+  const router = useRouter();
+  useTrail();
+  if (isSubScreen(path)) return null;
   return (
     <nav className="cr-nav">
-      {items.map(({ href, label, Icon, active }) => (
-        <Link key={href} href={href} aria-current={active ? "page" : undefined} className="cr-tab">
-          <span className="cr-tab-ico">
+      {TABS.map(([tab, href, Icon]) => (
+        <Link
+          key={tab}
+          href={href}
+          aria-current={path === href ? "page" : undefined}
+          className="cr-tab"
+          onClick={(e) => {
+            if (path !== href) return;
+            // The tab on screen: back to its top, with fresh data.
+            e.preventDefault();
+            window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+            router.refresh();
+          }}
+        >
+          <i>
             <Icon aria-hidden />
-          </span>
-          <span className="cr-tab-label">{label}</span>
+            {!!counts[tab] && <u>{counts[tab]}</u>}
+          </i>
+          {labels[tab]}
         </Link>
       ))}
     </nav>

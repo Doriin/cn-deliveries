@@ -5,6 +5,7 @@ import { saveUser } from "@/app/actions/settings";
 import { ActionForm } from "@/components/ActionForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Badge, Card, Field, Input } from "@/components/ui";
+import { MIN_PASSWORD } from "@/lib/passwords";
 
 type Props = {
   client: { id: string; contactName: string | null; phone: string | null };
@@ -47,7 +48,7 @@ export async function PortalAccess({ client, users, admin }: Props) {
                 <Field label={tu("name") + " *"}><Input name="name" required autoComplete="off" defaultValue={client.contactName ?? ""} /></Field>
                 <Field label={tu("phone")}><Input name="phone" type="tel" inputMode="tel" autoComplete="off" placeholder="+373 69 123 456" defaultValue={client.phone ?? ""} /></Field>
                 <Field label={tu("email") + " *"}><Input name="email" type="email" required autoComplete="off" spellCheck={false} /></Field>
-                <Field label={tu("password") + " *"} hint={tu("passwordHint")}><Input name="password" type="password" minLength={6} required autoComplete="new-password" /></Field>
+                <Field label={tu("password") + " *"} hint={tu("passwordHint", { min: MIN_PASSWORD })}><Input name="password" type="password" minLength={MIN_PASSWORD} required autoComplete="new-password" /></Field>
               </div>
               <div className="mt-5 flex justify-end"><SubmitButton>{t("portalCreate")}</SubmitButton></div>
             </ActionForm>

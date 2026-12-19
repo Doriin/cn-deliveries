@@ -6,7 +6,7 @@ import { chargedFees } from "@/lib/clientAccounts";
 import { createShipment } from "@/lib/shipments";
 import { headersFor, OUTPUT_FIELDS, type SheetField } from "@/lib/sheetColumns";
 import ro from "../../../messages/ro.json";
-import { buildHeaderIndex, colLetter, parseRow } from "./map";
+import { buildHeaderIndex, colLetter, parseRow, sheetRepeats } from "./map";
 
 export type SyncResult = { imported: number; updated: number; errors: number; message?: string };
 
@@ -79,46 +79,77 @@ export async function syncClient(client: Client): Promise<SyncResult> {
   let imported = 0;
   let errors = 0;
   const rowByTracking = new Map<string, { rowNumber: number; row: string[] }>();
+  const fail = (rowNumber: number, error: string, note: string) => {
+    errors++;
+    put("tmsNote", rowNumber, SHEET_ERR_RO[error] ?? error, note);
+  };
+  const repeats = sheetRepeats(values.slice(1), idx);
 
+  // Rows that already have a tracking number first, so a new row can tell it repeats one of them wherever it stands.
   for (let i = 1; i < values.length; i++) {
     const row = values[i];
     const rowNumber = i + 1;
     const existing = String(row[idx.trackingNo!] ?? "").trim();
-    if (existing) {
-      rowByTracking.set(existing, { rowNumber, row });
-      continue;
-    }
-    const r = parseRow(row, idx, rowNumber);
+    if (!existing) continue;
     const note = String(row[idx.tmsNote!] ?? "");
-    if (r.kind === "empty") continue;
-    if (r.kind === "error") {
-      errors++;
-      put("tmsNote", rowNumber, SHEET_ERR_RO[r.error] ?? r.error, note);
+    const repeat = repeats.get(rowNumber);
+    if (repeat) {
+      fail(rowNumber, repeat, note);
       continue;
     }
-    // The unique (clientId, sheetRowKey) protects against duplicates if a previous write-back failed.
-    let s = await db.shipment.findUnique({ where: { clientId_sheetRowKey: { clientId: client.id, sheetRowKey: r.row.rowKey } } });
-    if (!s) {
-      s = await createShipment({ ...r.row.input, clientId: client.id }, { source: "SHEET", sheetRowKey: r.row.rowKey });
-      imported++;
-    }
-    put("trackingNo", rowNumber, s.trackingNo);
     put("tmsNote", rowNumber, "", note);
-    rowByTracking.set(s.trackingNo, { rowNumber, row: [] });
-    await db.shipment.update({ where: { id: s.id }, data: { sheetNeedsSync: true } });
+    rowByTracking.set(existing, { rowNumber, row });
+  }
+
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+    const rowNumber = i + 1;
+    if (String(row[idx.trackingNo!] ?? "").trim()) continue;
+    const note = String(row[idx.tmsNote!] ?? "");
+    const r = parseRow(row, idx, rowNumber);
+    if (r.kind === "empty") continue;
+    const repeat = repeats.get(rowNumber);
+    if (repeat) {
+      fail(rowNumber, repeat, note);
+      continue;
+    }
+    if (r.kind === "error") {
+      fail(rowNumber, r.error, note);
+      continue;
+    }
+    // One row that cannot be saved must not stop the others.
+    try {
+      // The unique (clientId, sheetRowKey) protects against duplicates if a previous write-back failed.
+      let s = await db.shipment.findUnique({ where: { clientId_sheetRowKey: { clientId: client.id, sheetRowKey: r.row.rowKey } } });
+      if (s && rowByTracking.has(s.trackingNo)) {
+        fail(rowNumber, "duplicate_order", note);
+        continue;
+      }
+      if (!s) {
+        s = await createShipment({ ...r.row.input, clientId: client.id }, { source: "SHEET", sheetRowKey: r.row.rowKey });
+        imported++;
+      }
+      put("trackingNo", rowNumber, s.trackingNo);
+      put("tmsNote", rowNumber, "", note);
+      rowByTracking.set(s.trackingNo, { rowNumber, row: [] });
+      await db.shipment.update({ where: { id: s.id }, data: { sheetNeedsSync: true } });
+    } catch (e) {
+      console.error(`[sheets] ${client.name}, row ${rowNumber}:`, e);
+      fail(rowNumber, "save_failed", note);
+    }
   }
 
   // Write back the status of shipments that changed.
   const pending = await db.shipment.findMany({ where: { clientId: client.id, source: "SHEET", sheetNeedsSync: true } });
   let updated = 0;
-  const synced: string[] = [];
+  const synced: { id: string; updatedAt: Date }[] = [];
   for (const s of pending) {
     const loc = rowByTracking.get(s.trackingNo);
     if (!loc) continue;
     const status = STATUS_RO[s.status] + (s.statusReason ? ` (${REASON_RO[s.statusReason] ?? s.statusReason})` : "");
     put("status", loc.rowNumber, status, loc.row[idx.status!]);
     put("statusDate", loc.rowNumber, fmtDate(s.updatedAt), loc.row[idx.statusDate!]);
-    synced.push(s.id);
+    synced.push({ id: s.id, updatedAt: s.updatedAt });
     updated++;
   }
 
@@ -136,7 +167,11 @@ export async function syncClient(client: Client): Promise<SyncResult> {
   if (writes.length) {
     await api.spreadsheets.values.batchUpdate({ spreadsheetId, requestBody: { valueInputOption: "RAW", data: writes } });
   }
-  if (synced.length) await db.shipment.updateMany({ where: { id: { in: synced } }, data: { sheetNeedsSync: false } });
+  // An order that changed while the sheet was being written stays queued for the next sync. Its updatedAt is kept: the
+  // flag is bookkeeping, not a change to the order.
+  for (const s of synced) {
+    await db.shipment.updateMany({ where: { id: s.id, updatedAt: s.updatedAt }, data: { sheetNeedsSync: false, updatedAt: s.updatedAt } });
+  }
   return { imported, updated, errors };
 }
 

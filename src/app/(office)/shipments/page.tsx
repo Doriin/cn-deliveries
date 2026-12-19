@@ -1,38 +1,48 @@
+import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ChevronLeft, ChevronRight, Download, PackageSearch, Search, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { ActionForm } from "@/components/ActionForm";
 import { StatusBadge } from "@/components/StatusBadge";
-import { EmptyState, Input, LinkButton, PageHeader, Select, Table, Td, Th, Tracking, cx } from "@/components/ui";
+import { EmptyState, Input, LinkButton, PageHeader, Select, Table, Td, Th, Tracking, colMDL, cx } from "@/components/ui";
 import { bulkAction } from "@/app/actions/shipments";
 import { chargedFees } from "@/lib/clientAccounts";
 import { STATUSES } from "@/lib/status";
-import { formatKg, formatMDL } from "@/lib/money";
+import { formatKg } from "@/lib/money";
 import { addDays, fmtDate, fmtDayShort, todayMD } from "@/lib/dates";
 import { dateInput } from "@/lib/form";
 import { shipmentWhere, statusWhere, TABS, type ShipmentFilters } from "@/lib/shipmentFilters";
 import { BulkBar, SelectAll } from "./BulkBar";
 import { FilterBar } from "./FilterBar";
 import { RowLink } from "./RowLink";
+import { LIST_COOKIE, savedQuery } from "./listMemory";
+import { RememberList } from "./RememberList";
 
 type SP = ShipmentFilters;
 const PAGE = 100;
 
 export default async function ShipmentsPage({ searchParams }: { searchParams: Promise<SP> }) {
+  await requireUser(OFFICE_ROLES);
   const sp = await searchParams;
+  // Opened from the menu: back to the tab and filters used last.
+  if (Object.keys(sp).length === 0) {
+    const saved = savedQuery((await cookies()).get(LIST_COOKIE)?.value);
+    if (saved) redirect(`/shipments?${saved}`);
+  }
   const t = await getTranslations("shipments");
   const ts = await getTranslations("status");
-  const tc = await getTranslations("common");
   const tr = await getTranslations("reason");
   const locale = await getLocale();
   const today = todayMD();
   const tomorrow = addDays(today, 1);
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
-  const w = shipmentWhere(sp);
+  const w = await shipmentWhere(sp);
   const current = sp.status || "ACTIVE";
   // Tab counts respect the other filters (client, courier, search, dates) but not the status.
-  const base = shipmentWhere({ ...sp, status: "ALL" });
+  const base = await shipmentWhere({ ...sp, status: "ALL" });
   const tabCounts = await Promise.all(TABS.map((tab) => db.shipment.count({ where: { AND: [base, statusWhere(tab)] } })));
   const [rows, total, clients, couriers] = await Promise.all([
     db.shipment.findMany({
@@ -49,12 +59,14 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
   const fees = await chargedFees(rows);
   const clean = Object.fromEntries(Object.entries(sp).filter(([, v]) => typeof v === "string" && v)) as Record<string, string>;
   const qs = (over: Record<string, string>) => "?" + new URLSearchParams({ ...clean, ...over }).toString();
+  const listQuery = new URLSearchParams(clean).toString();
   const exportQs = new URLSearchParams(Object.entries(clean).filter(([k]) => k !== "page")).toString();
   const filtered = !!(sp.q || sp.client || sp.courier || sp.from || sp.to);
   const pages = Math.ceil(total / PAGE);
 
   return (
     <>
+      <RememberList query={listQuery} />
       <PageHeader
         title={t("title")}
         subtitle={t("count", { count: total })}
@@ -78,7 +90,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
               <span
                 className={cx(
                   "rounded-full px-1.5 text-xs font-bold tabular-nums",
-                  tab === "PROBLEMS" && tabCounts[i] > 0 ? "bg-red-500 text-white" : on ? "bg-white/15 text-white" : "bg-slate-900/5 text-slate-500",
+                  tab === "PROBLEMS" && tabCounts[i] > 0 ? "bg-red-600 text-white" : on ? "bg-white/15 text-white" : "bg-slate-900/5 text-slate-500",
                 )}
               >
                 {tabCounts[i]}
@@ -107,28 +119,38 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
           <option value="none">{t("noCourier")}</option>
           {couriers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>
-        <Input type="date" name="from" defaultValue={sp.from} aria-label={tc("from")} title={tc("from")} className="w-40" />
-        <Input type="date" name="to" defaultValue={sp.to} aria-label={tc("to")} title={tc("to")} className="w-40" />
+        {/* The two dates wrap together, so "to" never starts a line on its own. */}
+        <span className="flex items-center gap-2 text-[13px] text-slate-600">
+          <label className="flex items-center gap-2">
+            {t("createdFrom")}
+            <Input type="date" name="from" defaultValue={sp.from} className="w-[9.5rem]" />
+          </label>
+          <label className="flex items-center gap-2">
+            {t("createdTo")}
+            <Input type="date" name="to" defaultValue={sp.to} className="w-[9.5rem]" />
+          </label>
+        </span>
         {filtered && (
-          <Link href={`?status=${current}`} className="inline-flex h-10 items-center gap-1 rounded-[10px] px-2.5 text-sm font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900">
+          <Link href={`?status=${current}`} className="inline-flex h-8 items-center gap-1 rounded-[var(--d-r-ctl)] px-2.5 text-sm font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900">
             <X className="h-4 w-4" aria-hidden /> {t("clearFilters")}
           </Link>
         )}
       </FilterBar>
 
-      <ActionForm action={bulkAction}>
-        <Table>
+      {/* A new tab, filter or page starts with nothing ticked. */}
+      <ActionForm key={listQuery} action={bulkAction}>
+        <Table className="ui-table-sticky">
           <thead>
             <tr>
               <Th className="w-10 pr-0"><SelectAll label={t("selectAll")} /></Th>
               <Th>{t("tracking")}</Th>
               <Th>{t("recipient")}</Th>
-              <Th>{t("client")}</Th>
+              <Th className="hidden lg:table-cell">{t("client")}</Th>
               <Th className="hidden 2xl:table-cell">{t("zone")}</Th>
               <Th className="hidden text-right 2xl:table-cell">{t("weightKg")}</Th>
               <Th className="text-right">{t("codAmount")}</Th>
               <Th className="hidden whitespace-nowrap text-right xl:table-cell">{t("fee")}</Th>
-              <Th>{t("courier")}</Th>
+              <Th className="hidden lg:table-cell">{t("courier")}</Th>
               <Th>{t("status")}</Th>
             </tr>
           </thead>
@@ -146,24 +168,30 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
                   </Td>
                   <Td>
                     <div className="font-semibold text-slate-900">{s.recipientName}</div>
+                    <div className="max-w-[12rem] truncate text-xs text-slate-700 lg:hidden">{s.client.name}</div>
                     <div className="whitespace-nowrap text-xs text-slate-600">{s.recipientPhone}</div>
-                    <div className="max-w-[16rem] truncate text-xs text-slate-500" title={address}>{address}</div>
+                    <div className="max-w-[12rem] truncate text-xs text-slate-600 lg:max-w-[16rem]" title={address}>{address}</div>
                     {!s.zone && <div className="mt-0.5 text-xs font-semibold text-red-600 2xl:hidden">{t("noZone")}</div>}
                   </Td>
-                  <Td className="max-w-[10rem] truncate text-slate-700" >{s.client.name}</Td>
+                  <Td className="hidden max-w-[10rem] truncate text-slate-700 lg:table-cell">{s.client.name}</Td>
                   <Td className="hidden text-[13px] text-slate-600 2xl:table-cell">{s.zone?.nameRo ?? <span className="font-semibold text-red-600">{t("noZone")}</span>}</Td>
                   <Td className="hidden whitespace-nowrap text-right text-[13px] text-slate-600 2xl:table-cell">{s.weightGrams ? formatKg(s.weightGrams) : "—"}</Td>
-                  <Td className={cx("whitespace-nowrap text-right", s.codAmount ? "font-semibold text-slate-900" : "text-slate-400")}>{s.codAmount ? formatMDL(s.codAmount) : "—"}</Td>
-                  <Td className="hidden whitespace-nowrap text-right text-slate-600 xl:table-cell">{formatMDL(fees.get(s.id)!)}</Td>
-                  <Td className={cx("text-[13px]", s.courier ? "text-slate-700" : "text-slate-400")}>
+                  <Td className={cx("whitespace-nowrap text-right", s.codAmount ? "font-semibold text-slate-900" : "text-slate-400")}>{colMDL(s.codAmount)}</Td>
+                  <Td className="hidden whitespace-nowrap text-right text-slate-600 xl:table-cell">{colMDL(fees.get(s.id)!)}</Td>
+                  <Td className={cx("hidden text-[13px] lg:table-cell", s.courier ? "text-slate-700" : "text-slate-400")}>
                     {s.courier?.name ?? "—"}
                     {deliveryLabel && (
-                      <time dateTime={deliveryDate} title={deliveryLabel} className="mt-0.5 block whitespace-nowrap text-xs text-slate-500">
+                      <time dateTime={deliveryDate} title={deliveryLabel} className="mt-0.5 block whitespace-nowrap text-xs text-slate-600">
                         {deliveryDate === today ? t("today") : deliveryDate === tomorrow ? t("tomorrow") : deliveryLabel}
                       </time>
                     )}
                   </Td>
-                  <Td><StatusBadge status={s.status} />{s.statusReason && <div className="mt-1 text-xs text-slate-500">{tr(s.statusReason)}</div>}</Td>
+                  <Td>
+                    <StatusBadge status={s.status} />
+                    {s.statusReason && <div className="mt-1 text-xs text-slate-600">{tr(s.statusReason)}</div>}
+                    {/* Below 1024px the courier has no column of its own. */}
+                    {s.courier && <div className="mt-1 text-xs text-slate-600 lg:hidden">{s.courier.name}</div>}
+                  </Td>
                 </RowLink>
               );
             })}

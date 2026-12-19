@@ -8,6 +8,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { STATUSES, reasonsFor } from "@/lib/status";
 import type { ShipmentStatus } from "@prisma/client";
 
+// The bar is dark in every design, so its fields are drawn light on their own rather than in the design's field colours.
 const boxes = (form: HTMLFormElement | null | undefined) => Array.from(form?.querySelectorAll<HTMLInputElement>('input[name="ids"]') ?? []);
 
 /** Floats up from the bottom of the list while at least one shipment is ticked. */
@@ -18,6 +19,7 @@ export function BulkBar({ couriers }: { couriers: { id: string; name: string }[]
   const ref = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(0);
   const [to, setTo] = useState<ShipmentStatus | "">("");
+  const [courier, setCourier] = useState("");
   const reasons = to ? reasonsFor(to) : [];
 
   useEffect(() => {
@@ -43,30 +45,32 @@ export function BulkBar({ couriers }: { couriers: { id: string; name: string }[]
       ref={ref}
       inert={!open}
       className={cx(
-        "no-print pointer-events-none sticky bottom-4 z-10 mt-4 flex justify-center transition-[transform,opacity] ease-out",
+        "no-print pointer-events-none sticky bottom-[var(--float-gap,1rem)] z-10 mt-4 flex justify-center transition-[transform,opacity] ease-out",
         open ? "translate-y-0 opacity-100 duration-200" : "translate-y-3 opacity-0 duration-150",
       )}
     >
-      <div className={cx("flex max-w-full flex-wrap items-center gap-2 rounded-2xl bg-ink-950 p-2 pl-4 text-white shadow-float", open && "pointer-events-auto")}>
+      <div className={cx("flex max-w-full flex-wrap items-center gap-2 rounded-[var(--d-r-box)] bg-ink-950 p-2 pl-4 text-white shadow-float", open && "pointer-events-auto")}>
         <span className="mr-1 text-sm font-semibold tabular-nums">{t("selected", { count })}</span>
-        <Select name="to" value={to} onChange={(e) => setTo(e.target.value as ShipmentStatus)} aria-label={t("chooseStatus")} className="w-44 !h-9 border-transparent">
+        <Select name="to" value={to} onChange={(e) => setTo(e.target.value as ShipmentStatus)} aria-label={t("chooseStatus")} className="w-44 !h-9 border-transparent !bg-white !text-slate-900">
           <option value="">{t("chooseStatus")}</option>
           {STATUSES.map((s) => <option key={s} value={s}>{ts(s)}</option>)}
         </Select>
         {reasons.length > 0 && (
-          <Select name="reason" aria-label={t("reason")} className="w-40 !h-9 border-transparent" required>
+          <Select name="reason" aria-label={t("reason")} className="w-40 !h-9 border-transparent !bg-white !text-slate-900" required>
             <option value="">{t("reason")}</option>
             {reasons.map((r) => <option key={r} value={r}>{tr(r)}</option>)}
           </Select>
         )}
-        {to === "POSTPONED" && <Input type="date" name="newDate" aria-label={t("newDate")} className="w-40 !h-9 border-transparent" required />}
+        {to === "POSTPONED" && <Input type="date" name="newDate" aria-label={t("newDate")} className="w-40 !h-9 border-transparent !bg-white !text-slate-900" required />}
         <SubmitButton name="op" value="status" size="sm" disabled={!to} className="!h-9">{t("applyStatus")}</SubmitButton>
         <span className="mx-1 hidden h-6 w-px bg-white/15 sm:block" aria-hidden />
-        <Select name="courierId" aria-label={t("courier")} className="w-40 !h-9 border-transparent">
-          <option value="">{t("noCourier")}</option>
+        {/* Nothing is preselected: removing the courier from every ticked parcel has to be chosen on purpose. */}
+        <Select name="courierId" value={courier} onChange={(e) => setCourier(e.target.value)} aria-label={t("courier")} className="w-44 !h-9 border-transparent !bg-white !text-slate-900">
+          <option value="" disabled>{t("pickCourier")}</option>
+          <option value="none">{t("removeCourier")}</option>
           {couriers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>
-        <SubmitButton name="op" value="courier" size="sm" formNoValidate className="!h-9">{t("assign")}</SubmitButton>
+        <SubmitButton name="op" value="courier" size="sm" formNoValidate disabled={!courier} className="!h-9">{t("assign")}</SubmitButton>
         <span className="mx-1 hidden h-6 w-px bg-white/15 sm:block" aria-hidden />
         <button
           type="submit"

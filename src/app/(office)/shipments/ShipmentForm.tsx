@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ActionForm, type FormState } from "@/components/ActionForm";
+import { ActionForm } from "@/components/ActionForm";
 import { SubmitButton } from "@/components/SubmitButton";
-import { Card, Field, Input, Select, Textarea, cx } from "@/components/ui";
+import { Card, Field, Input, Select, Textarea, btnClass, cx } from "@/components/ui";
 import { saveShipment } from "@/app/actions/shipments";
 import { calculateFee } from "@/lib/pricing";
 import { formatMDL, parseKg, parseMDL } from "@/lib/money";
@@ -28,22 +29,31 @@ function Line({ label, value, strong, muted }: { label: string; value: string; s
   );
 }
 
-async function submitShipment(state: FormState, form: FormData): Promise<FormState> {
-  const result = await saveShipment(state, form);
-  // Load the next form or the saved order from the server after a successful save.
-  if (result.nextPath) window.location.assign(result.nextPath);
-  return result;
-}
+/** What "Save and add another" keeps for the next order: usually the same day, courier and sender. */
+const CARRY = ["desiredDate", "courierId", "senderName", "senderPhone", "senderAddress", "feeMode"] as const;
+let carried: Record<string, string> = {};
 
-export function ShipmentForm({ clients, zones, localities, couriers, initial = {} }: ShipmentFormData) {
+/**
+ * An office order, new or changed. `initial.created` is set on the form that follows "Save and add another".
+ * `initial.version` (the order's last change, ms) lets the server refuse a save over someone else's newer change.
+ */
+export function ShipmentForm({ clients, zones, localities, couriers, initial: given = {} }: ShipmentFormData) {
   const t = useTranslations("shipments");
   const tc = useTranslations("common");
+  const [initial] = useState(() => (given.created ? { ...carried, ...given } : given));
+  const findLocality = (v: string) => localities.find((l) => l.key === normalizeLocality(v));
   const [clientId, setClientId] = useState(initial.clientId ?? "");
   const [zoneId, setZoneId] = useState(initial.zoneId ?? "");
   const [weight, setWeight] = useState(initial.weightKg ?? "");
   const [feeOverride, setFeeOverride] = useState(initial.feeOverride ?? "");
   const [cod, setCod] = useState(initial.codAmount ?? "");
-  const [zoneAuto, setZoneAuto] = useState(false);
+  // The zone follows a known locality; it stays as chosen by hand otherwise.
+  const [zoneAuto, setZoneAuto] = useState(() => !!initial.zoneId && findLocality(initial.recipientLocality ?? "")?.zoneId === initial.zoneId);
+  const [zoneAsk, setZoneAsk] = useState(false);
+  const recipient = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (initial.created) recipient.current?.focus();
+  }, [initial.created]);
 
   const client = clients.find((c) => c.id === clientId);
   const zone = zones.find((z) => z.id === zoneId);
@@ -58,16 +68,23 @@ export function ShipmentForm({ clients, zones, localities, couriers, initial = {
   const codBani = parseMDL(cod) ?? 0;
 
   function onLocality(v: string) {
-    const hit = localities.find((l) => l.key === normalizeLocality(v));
+    const hit = findLocality(v);
     if (hit) {
       setZoneId(hit.zoneId);
       setZoneAuto(true);
+      setZoneAsk(false);
+    } else if (zoneAuto) {
+      // A place that is not in the list: the zone of the last known one would give the wrong price.
+      setZoneId("");
+      setZoneAuto(false);
+      setZoneAsk(true);
     }
   }
 
   return (
-    <ActionForm action={submitShipment} className="grid items-start gap-5 xl:grid-cols-3">
+    <ActionForm action={saveShipment} className="grid items-start gap-5 xl:grid-cols-3">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
+      {initial.version && <input type="hidden" name="version" value={initial.version} />}
       <div className="space-y-5 xl:col-span-2">
         <Card title={t("senderSection")}>
           <div className="grid gap-4 md:grid-cols-3">
@@ -92,14 +109,14 @@ export function ShipmentForm({ clients, zones, localities, couriers, initial = {
 
         <Card title={t("recipient")}>
           <div className="grid gap-4 md:grid-cols-2">
-            <Field label={t("recipientName") + " *"}><Input name="recipientName" required autoComplete="off" defaultValue={initial.recipientName} /></Field>
+            <Field label={t("recipientName") + " *"}><Input ref={recipient} name="recipientName" required autoComplete="off" defaultValue={initial.recipientName} /></Field>
             <Field label={t("recipientPhone") + " *"}><Input name="recipientPhone" type="tel" inputMode="tel" required autoComplete="off" defaultValue={initial.recipientPhone} placeholder="+373 69 123 456" /></Field>
             <Field label={t("locality")}>
               <Input name="recipientLocality" list="localities" autoComplete="off" defaultValue={initial.recipientLocality} onChange={(e) => onLocality(e.target.value)} />
               <datalist id="localities">{localities.map((l) => <option key={l.key} value={l.name} />)}</datalist>
             </Field>
-            <Field label={t("zone")} hint={zoneAuto ? t("zoneAuto") : t("zoneHint")}>
-              <Select name="zoneId" value={zoneId} onChange={(e) => { setZoneId(e.target.value); setZoneAuto(false); }}>
+            <Field label={t("zone")} hint={zoneAsk ? <span className="font-medium text-amber-800">{t("zonePick")}</span> : zoneAuto ? t("zoneAuto") : t("zoneHint")}>
+              <Select name="zoneId" value={zoneId} onChange={(e) => { setZoneId(e.target.value); setZoneAuto(false); setZoneAsk(false); }}>
                 <option value="">—</option>
                 {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
               </Select>
@@ -119,8 +136,8 @@ export function ShipmentForm({ clients, zones, localities, couriers, initial = {
             </Field>
             <Field label={t("weightKg")}><Input name="weightKg" inputMode="decimal" autoComplete="off" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="0" /></Field>
             <Field label={t("pieces")}><Input name="pieces" type="number" inputMode="numeric" min={1} defaultValue={initial.pieces ?? "1"} /></Field>
-            <Field label={t("codAmount")}><Input name="codAmount" inputMode="decimal" autoComplete="off" value={cod} onChange={(e) => setCod(e.target.value)} placeholder="0" /></Field>
-            <Field label={t("contents")} className="sm:col-span-2 md:col-span-4" hint={t("codHint")}><Input name="contents" autoComplete="off" defaultValue={initial.contents} /></Field>
+            <Field label={t("codAmount")} hint={t("codHint")}><Input name="codAmount" inputMode="decimal" autoComplete="off" value={cod} onChange={(e) => setCod(e.target.value)} placeholder="0" /></Field>
+            <Field label={t("contents")} className="sm:col-span-2 md:col-span-4"><Input name="contents" autoComplete="off" defaultValue={initial.contents} /></Field>
           </div>
         </Card>
 
@@ -141,7 +158,7 @@ export function ShipmentForm({ clients, zones, localities, couriers, initial = {
         </Card>
       </div>
 
-      <aside className="sticky bottom-3 z-10 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-white px-5 py-3.5 shadow-float ring-1 ring-slate-900/5 xl:top-20 xl:bottom-auto xl:block xl:p-5 xl:shadow-card">
+      <aside className="sticky bottom-[var(--float-gap,0.75rem)] z-10 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[var(--d-r-box)] bg-white px-5 py-3.5 shadow-float ring-1 ring-slate-900/5 xl:top-20 xl:bottom-auto xl:block xl:p-5 xl:shadow-card">
         <h2 className="mb-3 hidden text-[15px] font-semibold text-slate-900 xl:block">{t("summary")}</h2>
         <dl className="hidden space-y-2 xl:block">
           <Line label={`${t("basePrice")}${zone ? ` · ${zone.name}` : ""}${price?.special ? ` (${t("clientPrice")})` : ""}`} value={price ? formatMDL(price.base) : "—"} muted={!price} />
@@ -153,9 +170,24 @@ export function ShipmentForm({ clients, zones, localities, couriers, initial = {
           <div className="hidden xl:block"><Line label={t("toCollect")} value={codBani ? formatMDL(codBani) : "—"} muted={!codBani} /></div>
         </dl>
         {!price && <p className="mt-2 hidden text-xs text-slate-500 xl:block">{t("feeNeedsZone")}</p>}
+        {/* "Save" comes first in the form, so Enter in a field saves with it. */}
         <div className="ml-auto flex flex-wrap gap-2 xl:mt-4 xl:flex-col">
-          {!initial.id && <SubmitButton variant="secondary" name="next" value="new" className="xl:order-2 xl:w-full">{t("saveAndNew")}</SubmitButton>}
-          <SubmitButton className="min-w-32 xl:w-full">{tc("save")}</SubmitButton>
+          <SubmitButton className="order-2 min-w-32 xl:order-1 xl:w-full">{tc("save")}</SubmitButton>
+          {!initial.id && (
+            <SubmitButton
+              variant="secondary"
+              name="next"
+              value="new"
+              className="order-1 xl:order-2 xl:w-full"
+              onClick={(e) => {
+                const fd = new FormData(e.currentTarget.form!);
+                carried = Object.fromEntries(CARRY.map((k) => [k, String(fd.get(k) ?? "")]));
+              }}
+            >
+              {t("saveAndNew")}
+            </SubmitButton>
+          )}
+          {initial.id && <Link href={`/shipments/${initial.id}`} className={cx(btnClass("ghost"), "order-1 xl:order-2 xl:w-full")}>{t("cancel")}</Link>}
         </div>
       </aside>
     </ActionForm>

@@ -18,6 +18,8 @@ services:
     environment:
       DATABASE_URL: postgresql://cn:${POSTGRES_PASSWORD:-cn_local_pw}@db:5432/cn_tms
       SESSION_SECRET: ${SESSION_SECRET}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      PUBLIC_URL: ${PUBLIC_URL}
     ports:
       - "127.0.0.1:3000:3000"
     command: sh -c "npx prisma migrate deploy && node server.js"
@@ -30,6 +32,9 @@ services:
       DATABASE_URL: postgresql://cn:${POSTGRES_PASSWORD:-cn_local_pw}@db:5432/cn_tms
       GOOGLE_SERVICE_ACCOUNT_JSON: /app/secrets/google-service-account.json
       SHEETS_SYNC_MINUTES: ${SHEETS_SYNC_MINUTES:-2}
+      SESSION_SECRET: ${SESSION_SECRET}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      PUBLIC_URL: ${PUBLIC_URL}
     volumes:
       - ./secrets:/app/secrets:ro
     command: npx tsx src/worker/index.ts

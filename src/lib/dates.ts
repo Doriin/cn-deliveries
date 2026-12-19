@@ -77,6 +77,11 @@ export function fmtDayShort(d: Date, locale?: string): string {
   return d.toLocaleDateString(intlLocale(locale), { timeZone: "UTC", day: "numeric", month: "short" });
 }
 
+/** A stored calendar date (UTC midnight), e.g. "17 noiembrie" */
+export function fmtDayMonth(d: Date, locale?: string): string {
+  return d.toLocaleDateString(intlLocale(locale), { timeZone: "UTC", day: "numeric", month: "long" });
+}
+
 /** A calendar month (YYYY-MM), e.g. "decembrie 2026". */
 export function fmtMonth(month: string, locale?: string): string {
   return calendarDate(`${month}-01`).toLocaleDateString(intlLocale(locale), { timeZone: "UTC", month: "long", year: "numeric" });

@@ -24,6 +24,7 @@ export default async function OfficeLayout({ children }: { children: React.React
     { href: "/shipments", label: t("shipments"), icon: "shipments", badge: problems, group: 0 },
     { href: "/scan", label: t("scan"), icon: "scan", group: 0 },
     { href: "/manifest", label: t("manifest"), short: t("manifestShort"), icon: "manifest", group: 0 },
+    { href: "/planning", label: t("planning"), icon: "planning", group: 0 },
     { href: "/cod", label: t("cod"), icon: "cod", group: 1 },
     { href: "/clients", label: t("clients"), icon: "clients", group: 1 },
     { href: "/company", label: t("company"), icon: "company", group: 1 },
@@ -68,7 +69,7 @@ export default async function OfficeLayout({ children }: { children: React.React
       main={main}
       admin={admin}
       user={{ name: user.name, role: t(`role.${user.role}`) }}
-      labels={{ menu: t("menu"), search: t("searchPlaceholder"), scan: t("scan"), newShipment: t("newShipment"), logout: t("logout"), settings: t("settings"), language: t("language") }}
+      labels={{ menu: t("menu"), search: t("searchPlaceholder"), scan: t("scan"), newShipment: t("newShipment"), logout: t("logout"), settings: t("settings"), language: t("language"), security: t("security") }}
     >
       {children}
     </OfficeShell>

@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
+import { passwordProblem } from "../src/lib/passwords";
 import { normalizeLocality } from "../src/lib/text";
 
 try {
@@ -7,6 +8,8 @@ try {
 } catch {}
 
 const db = new PrismaClient();
+/** The live server: no default or demo passwords there. */
+const LIVE = process.env.NODE_ENV === "production";
 
 const ZONES = [
   {
@@ -18,7 +21,7 @@ const ZONES = [
     localities: [
       "Durlești", "Codru", "Sîngera", "Sângera", "Vatra", "Cricova", "Stăuceni", "Ciorescu", "Grătiești", "Băcioi", "Bubuieci", "Budești",
       "Colonița", "Cruzești", "Tohatin", "Trușeni", "Ghidighici", "Condrița", "Revaca", "Dobrogea", "Goianul Nou", "Frumușica", "Brăila",
-      "Bîc", "Dumbrava", "Tunari", "Humulești", "Faureşti", "Buneţi", "Cheltuitori",
+      "Bîc", "Dumbrava", "Tunari", "Humulești", "Făurești", "Buneți", "Cheltuitori",
     ],
   },
   {
@@ -38,20 +41,27 @@ async function main() {
     const zone = await db.zone.upsert({ where: { code: z.code }, create: { ...data, includedKg: 5, extraPerKg: 400 }, update: {} });
     for (const name of localities) {
       const key = normalizeLocality(name);
-      await db.locality.upsert({ where: { key }, create: { key, name, zoneId: zone.id }, update: {} });
+      await db.locality.upsert({ where: { key }, create: { key, name, zoneId: zone.id }, update: { name } });
     }
   }
 
-  const email = (process.env.ADMIN_EMAIL ?? "admin@cn-deliveries.com").toLowerCase();
+  const email = (process.env.ADMIN_EMAIL || "admin@cn-deliveries.com").toLowerCase();
   const exists = await db.user.findUnique({ where: { email } });
   if (!exists) {
+    // The code is public: on the live server the first admin's password comes only from ADMIN_PASSWORD, and it is changed at the first sign-in.
+    const password = process.env.ADMIN_PASSWORD || (LIVE ? null : "admin123");
+    if (!password) throw new Error("Set ADMIN_PASSWORD (at least 10 characters) to create the first admin on the live server.");
+    const weak = LIVE ? passwordProblem(password, { email }) : null;
+    if (weak) throw new Error(`ADMIN_PASSWORD is refused (${weak}): use at least 10 characters that are hard to guess.`);
     await db.user.create({
-      data: { email, name: "Administrator", role: "ADMIN", passwordHash: await bcrypt.hash(process.env.ADMIN_PASSWORD ?? "admin123", 10) },
+      data: { email, name: "Administrator", role: "ADMIN", passwordHash: await bcrypt.hash(password, 10), mustChangePassword: LIVE },
     });
-    console.log(`Admin created: ${email} / ${process.env.ADMIN_PASSWORD ?? "admin123"} (change it after first login)`);
+    console.log(LIVE ? `Admin created: ${email}. Sign in with ADMIN_PASSWORD; a new password and two-step verification are asked at once.` : `Admin created: ${email} / ${password}`);
   }
 
   if (process.argv.includes("--demo")) {
+    // Demo accounts have passwords anyone can read in this file: never on the live server.
+    if (LIVE) throw new Error("--demo adds accounts with public passwords and is refused when NODE_ENV=production.");
     const pw = await bcrypt.hash("courier123", 10);
     for (const [name, mail] of [["Ion Curier", "ion@cn-deliveries.com"], ["Vasile Curier", "vasile@cn-deliveries.com"]]) {
       await db.user.upsert({ where: { email: mail }, create: { email: mail, name, role: "COURIER", passwordHash: pw, phone: "+373 69 000 000" }, update: {} });

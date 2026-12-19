@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { AlertTriangle, Banknote, CalendarClock, ChevronRight, CircleCheck, MapPinOff, PackagePlus, Phone, Plus, RefreshCw, Truck, UserPlus } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Banknote, CalendarClock, ChevronRight, CircleCheck, MapPinOff, PackagePlus, Phone, Plus, RefreshCw, Truck, UserPlus } from "lucide-react";
 import type { PaymentMethod } from "@prisma/client";
 import type { Day, DayCourier, DayTask } from "@/lib/day";
+import type { TakenParcel } from "@/lib/claims";
 import type { Reminder } from "@/lib/companyData";
 import { fmtDayLong, fmtDayShort } from "@/lib/dates";
 import { btnClass, LinkButton } from "@/components/ui";
@@ -20,7 +21,7 @@ const TASKS_SHOWN = 6;
 type Flow = { hours: { today: number[]; typical: number[] }; paid: Record<PaymentMethod, number> };
 
 /** The live half of the homepage: today's progress, money, what needs the office, and each courier. */
-export async function Live({ day, flow, reminders }: { day: Day; flow: Flow; reminders: Reminder[] }) {
+export async function Live({ day, flow, reminders, taken }: { day: Day; flow: Flow; reminders: Reminder[]; taken: TakenParcel[] }) {
   const [t, tg, tr, ts, tc, locale] = await Promise.all([
     getTranslations("home"), getTranslations("day.group"), getTranslations("reason"), getTranslations("status"), getTranslations("common"), getLocale(),
   ]);
@@ -37,7 +38,7 @@ export async function Live({ day, flow, reminders }: { day: Day; flow: Flow; rem
     <section className="hm-live" aria-labelledby="hm-today">
       <header className="hm-head">
         <div>
-          <h1 id="hm-today">{t("today")} <span>· {fmtDayLong(new Date(), locale)}</span></h1>
+          <h1 id="hm-today" className="ui-page-title">{t("today")} <span>· {fmtDayLong(new Date(), locale)}</span></h1>
           <p className="hm-sync"><i aria-hidden />{t("live", { time: day.now.time })}</p>
         </div>
         <LinkButton href="/shipments/new" size="md"><Plus size={16} aria-hidden />{t("newShipment")}</LinkButton>
@@ -89,7 +90,7 @@ export async function Live({ day, flow, reminders }: { day: Day; flow: Flow; rem
       </Tips>
 
       <div className="hm-grid hm-grid-ops">
-        <Attention day={day} t={t} tr={tr} ts={ts} f={f}>{reminders.length > 0 && <Renewals reminders={reminders} />}</Attention>
+        <Attention day={day} t={t} tr={tr} ts={ts} f={f} extra={[taken.length > 0 && <Taken key="taken" taken={taken} t={t} />, reminders.length > 0 && <Renewals key="renewals" reminders={reminders} />]} />
         <section className="hm-couriers" aria-labelledby="hm-couriers">
           <h2 id="hm-couriers" className="hm-h">{t("couriers")}<span>{t("couriersHint")}</span></h2>
           {day.couriers.length === 0 ? <p className="hm-empty">{t("noCouriers")}</p> : (
@@ -120,8 +121,31 @@ async function Renewals({ reminders }: { reminders: Reminder[] }) {
   );
 }
 
-/** `children`: a row that does not come from today's parcels, shown first. */
-function Attention({ day, t, tr, ts, f, children }: { day: Day; t: T; tr: Tr; ts: Ts; f: F; children?: ReactNode }) {
+/**
+ * Parcels a courier took over from another courier today: worth a look, since the parcel and its money moved without the
+ * office. Linked one by one.
+ */
+function Taken({ taken, t }: { taken: TakenParcel[]; t: T }) {
+  const one = taken.length === 1 ? taken[0] : null;
+  return (
+    <li data-tone="assign">
+      <ArrowLeftRight size={16} aria-hidden />
+      <div className="txt">
+        <b>{one ? t("takenOne", { from: one.from, to: one.to }) : t("takenMany", { count: taken.length })}</b>
+        <span>
+          {taken.slice(0, 4).map((p, i) => (
+            <span key={`${p.shipmentId}${i}`}>{i > 0 && " · "}<Link href={`/shipments/${p.shipmentId}`} className="underline-offset-2 hover:underline">{p.trackingNo}</Link>{!one && ` ${p.from} → ${p.to}`}</span>
+          ))}
+        </span>
+      </div>
+      {one && <div className="acts"><LinkButton href={`/shipments/${one.shipmentId}`} variant="secondary" size="sm">{t("open")}</LinkButton></div>}
+    </li>
+  );
+}
+
+/** `extra`: rows that do not come from today's parcels, shown first. */
+function Attention({ day, t, tr, ts, f, extra: rows = [] }: { day: Day; t: T; tr: Tr; ts: Ts; f: F; extra?: ReactNode[] }) {
+  const extra = rows.filter(Boolean);
   const row = (k: DayTask) => {
     switch (k.kind) {
       case "problem": {
@@ -188,10 +212,10 @@ function Attention({ day, t, tr, ts, f, children }: { day: Day; t: T; tr: Tr; ts
         );
     }
   };
-  const shown = children ? TASKS_SHOWN - 1 : TASKS_SHOWN;
+  const shown = Math.max(0, TASKS_SHOWN - extra.length);
   const first = day.tasks.slice(0, shown);
   const more = day.tasks.slice(shown);
-  const count = day.tasks.length + (children ? 1 : 0);
+  const count = day.tasks.length + extra.length;
   return (
     <section className="hm-card hm-todo" aria-labelledby="hm-todo">
       <h2 id="hm-todo" className="hm-h">{t("todo")}<span className="hm-count">{count}</span></h2>
@@ -199,7 +223,7 @@ function Attention({ day, t, tr, ts, f, children }: { day: Day; t: T; tr: Tr; ts
         <p className="hm-calm"><CircleCheck size={18} aria-hidden />{t("todoEmpty")}</p>
       ) : (
         <>
-          <ul>{children}{first.map(row)}</ul>
+          <ul>{extra}{first.map(row)}</ul>
           {more.length > 0 && (
             <details>
               <summary>{t("showMore", { count: more.length })}</summary>

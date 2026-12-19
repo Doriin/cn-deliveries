@@ -1,3 +1,4 @@
+import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import { getTranslations } from "next-intl/server";
 import { DESIGNS, DESIGN_META, NEW_DESIGNS } from "@/lib/design";
 import { getDesign } from "@/lib/design.server";
@@ -5,6 +6,7 @@ import { DesignChoice } from "./DesignChoice";
 
 /** Lets the owner switch between the candidate designs while deciding which one to keep. */
 export default async function DesignSettingsPage() {
+  await requireUser(OFFICE_ROLES);
   const t = await getTranslations("design");
   const current = await getDesign();
   const older = DESIGNS.filter((d) => !NEW_DESIGNS.includes(d));
@@ -12,7 +14,7 @@ export default async function DesignSettingsPage() {
   return (
     <div className="dz">
       <header className="dz-head">
-        <h1>{t("title")}</h1>
+        <h1 className="ui-page-title">{t("title")}</h1>
         <p>{t("intro")}</p>
       </header>
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
+import type { Prisma, ShipmentStatus } from "@prisma/client";
 import { getLocale, getTranslations } from "next-intl/server";
-import { ChevronLeft, ChevronRight, PackageSearch, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, PackageSearch, Search, SearchX } from "lucide-react";
 import { FilterBar } from "@/app/(office)/shipments/FilterBar";
 import { RowLink } from "@/app/(office)/shipments/RowLink";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -11,9 +12,14 @@ import { fmtDate, fmtDayShort } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { formatMDL } from "@/lib/money";
 import { shipmentWhere, statusWhere } from "@/lib/shipmentFilters";
+import { PROBLEM_STATUSES } from "@/lib/status";
+import { StatusTabs } from "./StatusTabs";
 
 const TABS = ["ACTIVE", "PROBLEMS", "DELIVERED", "RETURNED", "ALL"] as const;
 const PAGE = 50;
+/** For a client a parcel on its way back is a problem too. */
+const PROBLEMS: ShipmentStatus[] = [...PROBLEM_STATUSES, "RETURNING"];
+const tabWhere = (tab: string): Prisma.ShipmentWhereInput => (tab === "PROBLEMS" ? { status: { in: PROBLEMS } } : statusWhere(tab));
 
 /** A client's own orders. */
 export default async function PortalPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; page?: string }> }) {
@@ -24,13 +30,17 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
   const tr = await getTranslations("reason");
   const locale = await getLocale();
 
-  const q = typeof sp.q === "string" ? sp.q : "";
-  const tab = TABS.find((x) => x === sp.status) ?? "ACTIVE";
+  const q = typeof sp.q === "string" ? sp.q.trim() : "";
+  // A search looks through every order, until a tab is picked.
+  const tab = TABS.find((x) => x === sp.status) ?? (q ? "ALL" : "ACTIVE");
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
-  const found = { AND: [{ clientId: client.id }, shipmentWhere({ q, status: "ALL" })] };
-  const where = { AND: [found, statusWhere(tab)] };
+  // The shop's own id counts too, for orders whose shop sent no number of its own.
+  const found: Prisma.ShipmentWhereInput = q
+    ? { OR: [await shipmentWhere({ q, status: "ALL", client: client.id }), { clientId: client.id, externalRef: { contains: q, mode: "insensitive" } }] }
+    : { clientId: client.id };
+  const where = { AND: [found, tabWhere(tab)] };
   const [counts, rows] = await Promise.all([
-    Promise.all(TABS.map((x) => db.shipment.count({ where: { AND: [found, statusWhere(x)] } }))),
+    Promise.all(TABS.map((x) => db.shipment.count({ where: { AND: [found, tabWhere(x)] } }))),
     db.shipment.findMany({ where, orderBy: { createdAt: "desc" }, take: PAGE, skip: (page - 1) * PAGE }),
   ]);
   const fees = await chargedFees(rows);
@@ -44,8 +54,12 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
     address: [s.recipientLocality, s.recipientAddress].filter(Boolean).join(", "),
     day: s.deliveredAt ? fmtDate(s.deliveredAt, locale) : s.desiredDate ? fmtDayShort(s.desiredDate, locale) : null,
     fee: s.zoneId || s.feeOverridden ? formatMDL(fees.get(s.id)!) : null,
+    /** The order's number in the client's own shop. */
+    shopNo: s.externalNumber ?? s.externalRef,
   }));
-  const empty = (
+  const empty = q ? (
+    <EmptyState icon={SearchX} title={t("noResults", { q })} hint={tab === "ALL" ? t("noResultsHint") : undefined} />
+  ) : (
     <EmptyState icon={PackageSearch} title={t("emptyTitle")} hint={t("emptyHint")} action={<LinkButton href="/portal/new">{t("nav.new")}</LinkButton>} />
   );
 
@@ -53,28 +67,12 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
     <>
       <PageHeader title={t("nav.orders")} subtitle={t("count", { count: total })} />
 
-      <nav className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1" aria-label={ts("status")}>
-        {TABS.map((x, i) => {
-          const on = x === tab;
-          return (
-            <Link
-              key={x}
-              href={href({ status: x })}
-              aria-current={on ? "page" : undefined}
-              className={cx(
-                "flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm transition-[background-color,color,box-shadow] duration-150",
-                on ? "bg-ink-950 font-semibold text-white shadow-sm" : "font-medium text-slate-600 hover:bg-slate-900/5 hover:text-slate-900",
-              )}
-            >
-              {t(`tab.${x}`)}
-              <span className={cx("rounded-full px-1.5 text-xs font-bold tabular-nums", x === "PROBLEMS" && counts[i]! > 0 ? "bg-red-500 text-white" : on ? "bg-white/15 text-white" : "bg-slate-900/5 text-slate-500")}>{counts[i]}</span>
-            </Link>
-          );
-        })}
-      </nav>
+      <StatusTabs
+        label={ts("status")}
+        tabs={TABS.map((x, i) => ({ key: x, href: href({ status: x }), label: t(`tab.${x}`), count: counts[i]!, on: x === tab, alert: x === "PROBLEMS" && counts[i]! > 0 }))}
+      />
 
       <FilterBar action="/portal" className="mb-4">
-        <input type="hidden" name="status" value={tab} />
         <label className="relative block w-full sm:w-80">
           <span className="sr-only">{t("search")}</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
@@ -90,10 +88,12 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
                 <div className="truncate font-semibold text-slate-900">{s.recipientName}</div>
                 <div className="truncate text-[13px] text-slate-500">{s.address}</div>
                 <div className="mt-1.5"><StatusBadge status={s.status} /></div>
+                {s.statusReason && <div className="mt-1 text-xs text-slate-500">{tr(s.statusReason)}</div>}
               </div>
               <div>
                 <div className={s.codAmount ? "font-semibold tabular-nums text-slate-900" : "text-slate-400"}>{s.codAmount ? formatMDL(s.codAmount) : "—"}</div>
                 <div className="mt-1.5"><Tracking className="!text-xs text-slate-500">{s.trackingNo}</Tracking></div>
+                {s.shopNo && <div className="text-xs text-slate-500">{t("shopOrder", { ref: s.shopNo })}</div>}
                 {s.day && <div className="text-xs text-slate-500">{s.day}</div>}
               </div>
             </Link>
@@ -114,6 +114,7 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
               <Td>
                 <Link href={s.href} className="text-brand-700 hover:text-brand-900 hover:underline"><Tracking>{s.trackingNo}</Tracking></Link>
                 <div className="mt-0.5 whitespace-nowrap text-xs text-slate-500">{fmtDate(s.createdAt, locale)}</div>
+                {s.shopNo && <div className="whitespace-nowrap text-xs text-slate-500">{t("shopOrder", { ref: s.shopNo })}</div>}
               </Td>
               <Td>
                 <div className="font-semibold text-slate-900">{s.recipientName}</div>

@@ -1,5 +1,6 @@
 import type { ShipmentType } from "@prisma/client";
 import { parseKg, parseMDL } from "@/lib/money";
+import { MAX } from "@/lib/portal";
 import { normalizeLocality, normalizePhone } from "@/lib/text";
 import { INPUT_FIELDS, OUTPUT_FIELDS, REQUIRED_FIELDS, type SheetField } from "@/lib/sheetColumns";
 
@@ -24,17 +25,23 @@ export function colLetter(i: number): string {
   return s;
 }
 
+/** A calendar day, or null when there is no such day (31.02, month 13). */
+function day(y: number, m: number, d: number): Date | null {
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return y >= 2000 && y < 2100 && date.getUTCMonth() === m - 1 && date.getUTCDate() === d ? date : null;
+}
+
 export function parseSheetDate(v: string): Date | null {
   const s = v.trim();
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-  m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2,4})$/);
-  if (m) {
-    const y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
-    return new Date(Date.UTC(y, +m[2] - 1, +m[1]));
-  }
+  if (m) return day(+m[1], +m[2], +m[3]);
+  m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2}|\d{4})$/);
+  if (m) return day(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
   return null;
 }
+
+/** A phone number typed into the COD column ("069123456", "+373 69 123 456"). */
+const looksLikePhone = (v: string) => /^(\+|0)[\d\s()-]{7,}$/.test(v.trim()) && v.replace(/\D/g, "").length >= 8;
 
 function parseType(v: string): ShipmentType {
   return /^(doc|документ)/i.test(v.trim()) ? "DOCUMENTS" : "PARCEL";
@@ -72,14 +79,18 @@ export function parseRow(row: string[], idx: HeaderIndex, rowNumber: number): Ro
   const inputs = INPUT_FIELDS.map(get);
   if (inputs.every((v) => v === "")) return { kind: "empty" };
   for (const f of REQUIRED_FIELDS) if (!get(f)) return { kind: "error", error: `missing_${f}` };
+  if (INPUT_FIELDS.some((f) => get(f).length > MAX.text)) return { kind: "error", error: "text_too_long" };
   const weightGrams = parseKg(get("weightKg"));
-  if (weightGrams === null) return { kind: "error", error: "invalid_weight" };
+  if (weightGrams === null || weightGrams > MAX.weight) return { kind: "error", error: "invalid_weight" };
+  if (looksLikePhone(get("codAmount"))) return { kind: "error", error: "cod_is_phone" };
   const codAmount = parseMDL(get("codAmount"));
   if (codAmount === null) return { kind: "error", error: "invalid_cod" };
+  if (codAmount > MAX.cod) return { kind: "error", error: "cod_too_high" };
   const dateRaw = get("desiredDate");
   const desiredDate = dateRaw ? parseSheetDate(dateRaw) : null;
   if (dateRaw && !desiredDate) return { kind: "error", error: "invalid_date" };
   const pieces = parseInt(get("pieces"), 10);
+  if (pieces > MAX.pieces) return { kind: "error", error: "invalid_pieces" };
   const orderRef = get("orderRef");
   const rowKey = orderRef
     ? `ref:${orderRef}`
@@ -103,4 +114,33 @@ export function parseRow(row: string[], idx: HeaderIndex, rowNumber: number): Ro
       },
     },
   };
+}
+
+/**
+ * Rows that repeat what another row of the sheet already has, as { row number: error key }. A tracking number belongs to
+ * its first row. An order number belongs to the first row that has a tracking number for it, else to its first row; a row
+ * without a tracking number that repeats it is not imported again. `rows`: the sheet below its header row.
+ */
+export function sheetRepeats(rows: string[][], idx: HeaderIndex): Map<number, string> {
+  const cell = (row: string[], f: SheetField) => (idx[f] === undefined ? "" : String(row[idx[f]!] ?? "").trim());
+  const out = new Map<number, string>();
+  const tracking = new Set<string>();
+  const orderOwner = new Map<string, number>();
+  rows.forEach((row, i) => {
+    const rowNumber = i + 2;
+    const t = cell(row, "trackingNo");
+    if (!t) return;
+    if (tracking.has(t)) out.set(rowNumber, "duplicate_tracking");
+    tracking.add(t);
+    const ref = cell(row, "orderRef");
+    if (ref && !orderOwner.has(ref)) orderOwner.set(ref, rowNumber);
+  });
+  rows.forEach((row, i) => {
+    const rowNumber = i + 2;
+    const ref = cell(row, "orderRef");
+    if (!ref || cell(row, "trackingNo")) return;
+    if (!orderOwner.has(ref)) orderOwner.set(ref, rowNumber);
+    else out.set(rowNumber, "duplicate_order");
+  });
+  return out;
 }

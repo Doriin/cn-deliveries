@@ -66,8 +66,8 @@ export default async function StaffPage() {
                 </Td>
                 {admin && (
                   <>
-                    <Td className="whitespace-nowrap text-right text-slate-700">{e.salary ? formatMDL(e.salary) : none}</Td>
-                    <Td className="whitespace-nowrap text-right font-semibold text-slate-900">{e.owed > 0 ? formatMDL(e.owed) : none}</Td>
+                    <Td className="whitespace-nowrap text-right tabular-nums text-slate-700">{e.salary ? formatMDL(e.salary, { fixed: true }) : none}</Td>
+                    <Td className="whitespace-nowrap text-right font-semibold tabular-nums text-slate-900">{e.owed > 0 ? formatMDL(e.owed, { fixed: true }) : none}</Td>
                   </>
                 )}
               </RowLink>

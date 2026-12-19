@@ -56,6 +56,33 @@ export const DETAIL_FIELDS = [
   "zoneId", "weightGrams", "pieces", "type", "contents", "codAmount", "deliveryFee", "feeMode", "desiredDate", "notes", "courierId",
 ] as const;
 
+/**
+ * Whether an edited order keeps the fee it was charged: the stored fee stays unless the client, zone or weight changed or a
+ * different fee was typed, so later price changes leave old orders alone.
+ */
+export function keepsFees(
+  current: { clientId: string; zoneId: string | null; weightGrams: number; deliveryFee: number; feeOverridden: boolean },
+  next: { clientId: string; zoneId: string | null; weightGrams: number; feeOverride: number | null },
+): boolean {
+  if (current.clientId !== next.clientId || (current.zoneId ?? null) !== (next.zoneId ?? null) || current.weightGrams !== next.weightGrams) return false;
+  return next.feeOverride === null ? !current.feeOverridden : current.feeOverridden && next.feeOverride === current.deliveryFee;
+}
+
+/** How long after a payment the delivery it was taken with is recorded. */
+const WITH_DELIVERY_MS = 2 * 60_000;
+
+/**
+ * The payments taken together with a delivery step: recorded by the same person within two minutes of it. Cash the office
+ * already received is left alone.
+ */
+export function deliveryPayments<P extends { recordedById: string | null; collectedAt: Date; handoverId: string | null }>(
+  event: { userId: string | null; createdAt: Date },
+  payments: P[],
+): P[] {
+  if (!event.userId) return [];
+  return payments.filter((p) => !p.handoverId && p.recordedById === event.userId && Math.abs(p.collectedAt.getTime() - event.createdAt.getTime()) <= WITH_DELIVERY_MS);
+}
+
 type UndoEvent = { id: string; toStatus: ShipmentStatus; reason: string | null; createdAt: Date; undoneAt: Date | null };
 
 /**

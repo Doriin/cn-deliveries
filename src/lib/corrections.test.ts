@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ShipmentStatus } from "@prisma/client";
-import { checkDetailsChange, checkPaymentChange, diffDetails, undoTarget } from "./corrections";
+import { checkDetailsChange, checkPaymentChange, deliveryPayments, diffDetails, keepsFees, undoTarget } from "./corrections";
 
 const pay = (amount: number, method: "CASH_RECEIPT" | "CASH_NO_RECEIPT" | "CARD" = "CASH_NO_RECEIPT", receiptNo: string | null = null) => ({ amount, method, receiptNo });
 
@@ -62,5 +62,42 @@ describe("undoing a status", () => {
   it("never undoes the order's first step, or a step that no longer matches the order", () => {
     expect(undoTarget([ev("a", "NEW", 0)], "NEW")).toBeNull();
     expect(undoTarget([ev("a", "NEW", 0), ev("b", "CONFIRMED", 1)], "PICKED_UP")).toBeNull();
+  });
+});
+
+describe("undoing a delivery", () => {
+  const delivered = { userId: "andrei", createdAt: new Date("2026-12-11T10:05:00Z") };
+  const p = (id: string, at: string, opts: { by?: string; handover?: string } = {}) => ({
+    id, recordedById: opts.by ?? "andrei", collectedAt: new Date(at), handoverId: opts.handover ?? null,
+  });
+  it("finds the payments taken with the delivery: same person, within two minutes", () => {
+    const payments = [p("with", "2026-12-11T10:04:30Z"), p("earlier", "2026-12-11T09:00:00Z"), p("office", "2026-12-11T10:05:00Z", { by: "elena" })];
+    expect(deliveryPayments(delivered, payments).map((x) => x.id)).toEqual(["with"]);
+  });
+  it("leaves cash the office already received", () => {
+    expect(deliveryPayments(delivered, [p("handed", "2026-12-11T10:05:00Z", { handover: "h1" })])).toEqual([]);
+  });
+  it("finds nothing for a step without a person", () => {
+    expect(deliveryPayments({ ...delivered, userId: null }, [{ ...p("x", "2026-12-11T10:05:00Z"), recordedById: null }])).toEqual([]);
+  });
+});
+
+describe("fees of an edited order", () => {
+  const order = { clientId: "c1", zoneId: "z1", weightGrams: 2000, deliveryFee: 6000, feeOverridden: false };
+  const next = { clientId: "c1", zoneId: "z1", weightGrams: 2000, feeOverride: null };
+  it("keeps the charged fee when only other details change", () => {
+    expect(keepsFees(order, next)).toBe(true);
+    expect(keepsFees({ ...order, feeOverridden: true, deliveryFee: 5000 }, { ...next, feeOverride: 5000 })).toBe(true);
+  });
+  it("prices again when the client, zone or weight changed", () => {
+    expect(keepsFees(order, { ...next, clientId: "c2" })).toBe(false);
+    expect(keepsFees(order, { ...next, zoneId: "z2" })).toBe(false);
+    expect(keepsFees(order, { ...next, zoneId: null })).toBe(false);
+    expect(keepsFees(order, { ...next, weightGrams: 7000 })).toBe(false);
+  });
+  it("takes a fee typed by hand, or the calculated one when the typed fee is removed", () => {
+    expect(keepsFees(order, { ...next, feeOverride: 5000 })).toBe(false);
+    expect(keepsFees({ ...order, feeOverridden: true, deliveryFee: 5000 }, { ...next, feeOverride: 4500 })).toBe(false);
+    expect(keepsFees({ ...order, feeOverridden: true, deliveryFee: 5000 }, next)).toBe(false);
   });
 });

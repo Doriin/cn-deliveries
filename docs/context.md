@@ -62,7 +62,8 @@ Plus **4 MDL for each kg above 5 kg** (round partial kg up). Formula:
 Zones and prices are editable in settings, and individual clients can have their own price per zone.
 
 ## Courier app (phase 2, built)
-- Mobile web app at `/courier`, installable on the phone home screen.
+- Mobile web app at `/courier`, installable on the phone home screen. Its look is fixed and does not follow the office's design choice.
+- Stops go by address; the office can change the order for a day on the route sheet (Foaie de parcurs), and the courier sees the same order.
 - Proof of delivery: receiver name **plus** a photo or an on-screen signature (at least one).
 - Couriers set only field statuses (picked up, at warehouse, out for delivery, delivered, failed attempt, postponed, on hold, refused, returning, returned). Confirming and cancelling are office-only.
 - Cash handover: the courier sees cash in hand; the office confirms receipt on the COD page. Card and transfer payments go straight to the bank and are not handed over.
@@ -83,6 +84,7 @@ Zones and prices are editable in settings, and individual clients can have their
 ## Dispatch scheduling
 - The office can choose Today, Tomorrow, or a calendar date and assign a courier when entering an order or opening a received order, including orders imported from Google Sheets.
 - Delivery dates follow Chișinău time. An open order enters its courier's daily route on the scheduled day and stays there if overdue. Orders without a date are eligible immediately.
+- Planificare (agreed 2026-12-15): the week of every driver and a board of one day. "Împarte automat" proposes drivers by where they usually go, without overloading anyone and skipping drivers on leave; the office checks, moves and then saves. Drivers see nothing until it is saved.
 
 ## Labels
 100×150 mm label with barcode + QR (tracking number, recipient, phone, address, COD amount). Also a daily courier manifest.

@@ -1,12 +1,15 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { extractTracking } from "@/lib/courier";
 import { BrandLogo } from "@/components/Logo";
 import { TrackForm } from "./TrackForm";
+import { parseTracking, trackingKeyIn } from "./trackingQuery";
 
 export default async function TrackSearch({ searchParams }: { searchParams: Promise<{ no?: string }> }) {
   const no = (await searchParams).no;
-  if (no) redirect(`/track/${encodeURIComponent(extractTracking(no) ?? no.trim().toUpperCase())}`);
+  if (no) {
+    const key = trackingKeyIn(no);
+    redirect(`/track/${encodeURIComponent(parseTracking(no) ?? no.trim().toUpperCase())}${key ? `?k=${key}` : ""}`);
+  }
   const t = await getTranslations("track");
   return (
     <div className="pt-[8vh] text-center">

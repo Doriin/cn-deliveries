@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogOut, PackagePlus, Plus, ScanLine, Settings } from "lucide-react";
+import { LogOut, PackagePlus, Plus, ScanLine, Settings, ShieldCheck } from "lucide-react";
 import type { IconSet, Shell } from "@/lib/design";
 import type { Pulse } from "@/lib/pulse";
 import { logout } from "@/app/actions/auth";
@@ -10,8 +10,6 @@ import { Logo } from "@/components/Logo";
 import { MobileDrawer } from "@/components/MobileDrawer";
 import { HeaderSearch } from "@/components/HeaderSearch";
 import { LinkButton } from "@/components/ui";
-import { NAV_ICONS as NAV_ICONS_SERVER } from "@/components/navIcons";
-import { BarcodeIcon } from "@phosphor-icons/react/ssr";
 import { UserMenu } from "./UserMenu";
 import { Island } from "./Island";
 import { TabBar } from "./TabBar";
@@ -19,9 +17,6 @@ import { CommandPalette } from "./CommandPalette";
 import { GoKeys } from "./GoKeys";
 import { RailToggle } from "./RailToggle";
 import { RiAddLine, RiExpandUpDownLine } from "@remixicon/react";
-
-/** The scan glyph in Insula's top bar (Phosphor, like its tab bar). */
-const NavIconServer = ({ name }: { name: keyof typeof NAV_ICONS_SERVER }) => (name === "scan" ? <BarcodeIcon weight="bold" aria-hidden /> : null);
 
 const NEW_KEY = { n: "/shipments/new" };
 
@@ -43,7 +38,7 @@ type Props = {
   /** Set-up pages: listed in the side menu, tucked into a menu elsewhere. */
   admin: NavItem[];
   user: { name: string; role: string };
-  labels: { menu: string; search: string; scan: string; newShipment: string; logout: string; settings: string; language: string };
+  labels: { menu: string; search: string; scan: string; newShipment: string; logout: string; settings: string; language: string; security: string };
   children: React.ReactNode;
 };
 
@@ -54,6 +49,7 @@ type Props = {
 export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, labels, children }: Props) {
   const all = [...main, ...admin];
   const search = <HeaderSearch placeholder={labels.search} />;
+  // Only on the phone bar: every desktop menu already lists the scan page.
   const scan = (
     <LinkButton variant="secondary" href="/scan" aria-label={labels.scan} title={labels.scan} className="sh-only-icon sh-wide">
       <ScanLine className="h-4 w-4" aria-hidden /><span>{labels.scan}</span>
@@ -68,6 +64,7 @@ export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, lab
     <>
       <div className="sh-pop-who"><b>{user.name}</b><span>{user.role}</span></div>
       <div className="sh-pop-row"><span>{labels.language}</span><LocaleSwitcher /></div>
+      <Link href="/security"><ShieldCheck aria-hidden />{labels.security}</Link>
       <div className="sh-pop-sep" />
       <form action={logout}><button className="sh-pop-btn"><LogOut aria-hidden />{labels.logout}</button></form>
     </>
@@ -82,7 +79,7 @@ export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, lab
     </UserMenu>
   );
   const settingsMenu = admin.length > 0 && (
-    <UserMenu label={labels.settings} triggerClass="sh-link" trigger={<><span className="sh-ico"><Settings aria-hidden /></span><span className="sh-lbl">{labels.settings}</span></>}>
+    <UserMenu label={labels.settings} triggerClass="sh-link" current={admin.map((i) => i.href)} trigger={<><span className="sh-ico"><Settings aria-hidden /></span><span className="sh-lbl">{labels.settings}</span></>}>
       {adminLinks}
     </UserMenu>
   );
@@ -96,6 +93,7 @@ export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, lab
           <div className="sh-drawer-foot">
             <div className="sh-pop-who" style={{ border: 0, margin: 0, padding: "0 0.5rem" }}><b>{user.name}</b><span>{user.role}</span></div>
             <div className="px-2"><LocaleSwitcher /></div>
+            <Link href="/security" className="sh-link" style={{ height: "2.75rem", padding: "0 0.75rem" }}><span className="sh-ico"><ShieldCheck aria-hidden /></span>{labels.security}</Link>
             <form action={logout}><button className="sh-link" style={{ height: "2.75rem", padding: "0 0.75rem", width: "100%" }}><span className="sh-ico"><LogOut aria-hidden /></span>{labels.logout}</button></form>
           </div>
         </div>
@@ -114,7 +112,6 @@ export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, lab
           <Link href="/" className="isl-brand"><Logo size={32} /></Link>
           <div className="isl-slot">{pulse && <Island pulse={pulse} labels={extra.island} />}</div>
           <div className="isl-acts">
-            <Link href="/scan" className="isl-round" aria-label={labels.scan} title={labels.scan}><NavIconServer name="scan" /></Link>
             <LinkButton href="/shipments/new" className="isl-new"><Plus aria-hidden /><span>{labels.newShipment}</span></LinkButton>
             {menu()}
           </div>
@@ -134,7 +131,6 @@ export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, lab
           <Link href="/" className="rd-brand"><Logo size={30} /></Link>
           <div className="rd-tools">
             {search}
-            <Link href="/scan" className="rd-tool" aria-label={labels.scan} title={labels.scan}><ScanLine aria-hidden /></Link>
             <LinkButton href="/shipments/new" className="rd-new"><Plus aria-hidden /><span>{labels.newShipment}</span></LinkButton>
             {menu()}
           </div>
@@ -151,7 +147,7 @@ export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, lab
 
   /* Triaj: a quiet sidebar with a workspace header, a command line and two-key jumps */
   if (shell === "inbox") {
-    const keys: Record<string, string> = { dashboard: "i", shipments: "s", scan: "b", manifest: "m", cod: "c", clients: "k", company: "f", sync: "g", users: "u", zones: "z", design: "d" };
+    const keys: Record<string, string> = { dashboard: "i", shipments: "s", scan: "b", manifest: "m", planning: "p", cod: "c", clients: "k", company: "f", sync: "g", users: "u", zones: "z", design: "d" };
     const map = Object.fromEntries(all.map((i) => [keys[i.icon] ?? "", i.href]).filter(([k]) => k));
     return (
       <div className="sh sh-inbox">
@@ -201,7 +197,6 @@ export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, lab
           {mobile}
           <header className="vr-top sh-desktop no-print">
             <div className="vr-search">{search}</div>
-            <Link href="/scan" className="vr-icon" aria-label={labels.scan} title={labels.scan}><ScanLine aria-hidden /></Link>
             {menu()}
           </header>
           <main className="sh-main">{children}</main>
@@ -224,7 +219,7 @@ export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, lab
         </aside>
         <div className="min-w-0">
           {mobile}
-          <header className="sh-head sh-desktop no-print">{search}<div className="sh-right"><div className="sh-actions">{scan}{add}</div></div></header>
+          <header className="sh-head sh-desktop no-print">{search}<div className="sh-right"><div className="sh-actions">{add}</div></div></header>
           <main className="sh-main">{children}</main>
         </div>
       </div>
@@ -263,7 +258,7 @@ export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, lab
         </aside>
         <div className="min-w-0">
           {mobile}
-          <header className="sh-railhead sh-desktop no-print">{search}<div className="sh-right"><div className="sh-actions">{scan}</div></div></header>
+          <header className="sh-railhead sh-desktop no-print">{search}</header>
           <main className="sh-main">{children}</main>
         </div>
       </div>
@@ -279,7 +274,7 @@ export function OfficeShell({ shell, icons, pulse, extra, main, admin, user, lab
         <div className="sh-more">{settingsMenu}</div>
         <div className="sh-right">
           {search}
-          <div className="sh-actions">{scan}{add}{menu()}</div>
+          <div className="sh-actions">{add}{menu()}</div>
         </div>
       </header>
       <main className="sh-main">{children}</main>

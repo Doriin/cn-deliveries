@@ -293,7 +293,7 @@
   --d-accent: #186adc; --d-accent-hover: #2d78e1; --d-accent-press: #1659b6; --d-on-accent: #ffffff;
   --d-link: #186adc; --d-pick: #e8f1fc; --d-road: #186adc;
   /* status: the site's success / destructive / warning, darkened where they are read as text */
-  --d-stop: #db2424; --d-stop-wash: #fdecec; --d-ok: #1e8f4d; --d-ok-wash: #e7f8ee; --d-now: #f59f0a;
+  --d-stop: #db2424; --d-stop-wash: #fdecec; --d-ok: #18794a; --d-ok-wash: #e7f8ee; --d-now: #f59f0a;
   --d-pay-wash: #fef3e2; --d-pay-ink: #7b420a;
   --d-display: "DM Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans Variable", ui-sans-serif, system-ui, sans-serif;
@@ -302,8 +302,9 @@
   --color-brand-500: #2d78e1; --color-brand-600: #186adc; --color-brand-700: #1659b6; --color-brand-800: #184a91; --color-brand-900: #143667;
   --color-ink-700: #434f60; --color-ink-800: #2c3644; --color-ink-900: #1d2530; --color-ink-950: #121821;
   --color-accent-100: #fdf0d8; --color-accent-400: #f7b23b; --color-accent-500: #f59f0a; --color-accent-600: #d57e0b;
-  --color-slate-50: #f9fafb; --color-slate-100: #f3f5f7; --color-slate-200: #e3e7ed; --color-slate-300: #ccd3db; --color-slate-400: #9ca6b4;
-  --color-slate-500: #7d8a9b; --color-slate-600: #647287; --color-slate-700: #434f60; --color-slate-800: #2c3644; --color-slate-900: #1d2530; --color-slate-950: #10161e;
+  --color-slate-50: #f9fafb; --color-slate-100: #f3f5f7; --color-slate-200: #e3e7ed; --color-slate-300: #ccd3db; --color-slate-400: #8794a5;
+  /* 500 and 600 carry small grey text: one step darker than the site's, to read at 4.5:1 on white and on the grey page. */
+  --color-slate-500: #647287; --color-slate-600: #556173; --color-slate-700: #434f60; --color-slate-800: #2c3644; --color-slate-900: #1d2530; --color-slate-950: #10161e;
 }
 /* Where a design's own colour was its identity, it now uses the company's. */
 [data-design="insula"] { --d-page: #f3f5f7; --d-dock: #e9edf2; --color-floor: #f3f5f7; }

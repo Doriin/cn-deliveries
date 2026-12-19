@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import { formatMDL } from "@/lib/money";
 import { VOLUME_ORDERS } from "@/lib/pricing";
 import { zoneName } from "@/lib/zones";
+import { withoutCancelled } from "./clientLedger";
 import { Statement, type StatementRow } from "./Statement";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -29,21 +30,25 @@ export default async function PortalAccountPage({ searchParams }: { searchParams
   const locale = await getLocale();
   const [[account], volumeZones] = await Promise.all([
     loadAccounts({ id: client.id }),
-    db.zone.findMany({ where: { volumePrice: { not: null } }, orderBy: { sortOrder: "asc" } }),
+    db.zone.findMany({ where: { volumePrice: { not: null } }, orderBy: { sortOrder: "asc" }, include: { clientPrices: { where: { clientId: client.id } } } }),
   ]);
-  const { ledger, balance } = account!;
+  const { balance } = account!;
+  const ledger = withoutCancelled(account!.ledger);
 
   const thisMonth = todayMD().slice(0, 7);
   const month = isMonth(m) && m < thisMonth ? m : thisMonth;
+  const past = month < thisMonth;
   const { start, end } = monthBounds(month);
   const s = summarize(ledger, start, end);
   const monthName = fmtMonth(month, locale);
+  // The volume price is worth showing only when it is lower than what the client pays already.
+  const volumeSaves = s.discount > 0 || volumeZones.some((z) => (z.clientPrices[0]?.price ?? z.basePrice) > z.volumePrice!);
   const volume = { zones: volumeZones.map((z) => zoneName(z, locale)).join(" + "), count: s.volumeOrders, from: VOLUME_ORDERS, amount: formatMDL(s.discount) };
   const step = "grid h-9 w-9 place-items-center rounded-lg text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900";
 
   const rows = s.lines.toReversed().map((l): StatementRow => {
     const line = { id: l.id, at: fmtDateTime(l.at, locale), change: l.change, balance: l.balance };
-    if (l.kind === "payout") return { ...line, title: t(l.payout.reversalOfId ? "payoutCancelled" : "payout"), detail: t(`methods.${l.payout.method}`), cancelled: !!l.payout.reversal };
+    if (l.kind === "payout") return { ...line, title: t("payout"), detail: t(`methods.${l.payout.method}`) };
     const { order, effect } = l;
     return {
       ...line,
@@ -63,13 +68,20 @@ export default async function PortalAccountPage({ searchParams }: { searchParams
           <span className="min-w-36 text-center text-sm font-semibold text-slate-900 first-letter:uppercase">{monthName}</span>
           {month < thisMonth && <Link href={`/portal/account?m=${shiftMonth(month, 1)}`} aria-label={ta("nextMonth")} className={step}><ChevronRight className="h-4 w-4" aria-hidden /></Link>}
         </nav>
-        {volumeZones.length > 0 && (
+        {volumeZones.length > 0 && volumeSaves && (
           <p className="text-sm text-slate-600">{s.volumeOrders < VOLUME_ORDERS ? ta("volumeToGo", volume) : s.discount > 0 ? ta("volumeApplied", volume) : t("volumeOwnPrice", volume)}</p>
         )}
       </div>
 
       <div className="pt-stats grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4">
-        <div className="col-span-2 lg:col-span-1"><Stat label={balance < 0 ? t("toPay") : t("toReceive")} value={formatMDL(Math.abs(balance))} hint={ta("now")} /></div>
+        {/* A past month shows what it closed with, like the last line of its statement. */}
+        <div className="col-span-2 lg:col-span-1">
+          {past ? (
+            <Stat label={s.closing < 0 ? t("toPay") : t("toReceive")} value={formatMDL(Math.abs(s.closing))} hint={t("monthEnd")} />
+          ) : (
+            <Stat label={balance < 0 ? t("toPay") : t("toReceive")} value={formatMDL(Math.abs(balance))} hint={ta("now")} />
+          )}
+        </div>
         <Stat label={t("collected")} value={formatMDL(s.collected)} hint={monthName} />
         <Stat label={t("received")} value={formatMDL(s.reimbursed)} hint={monthName} />
         {client.feeMode === "INVOICE" || s.invoice > 0 ? (

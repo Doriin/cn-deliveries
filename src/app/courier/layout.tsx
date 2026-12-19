@@ -1,76 +1,64 @@
 import type { Metadata, Viewport } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { LogOut, ShieldCheck } from "lucide-react";
+import { CourierToaster } from "@/components/courier/Toasters";
 import { requireUser, COURIER_APP_ROLES } from "@/lib/auth";
 import { logout, setLocale } from "@/app/actions/auth";
-import { setDesign } from "@/app/actions/design";
-import { DESIGNS, DESIGN_META } from "@/lib/design";
-import { getDesign } from "@/lib/design.server";
 import { LOCALES } from "@/i18n/config";
-import { SubmitButton } from "@/components/SubmitButton";
 import { CourierNav } from "./CourierNav";
 import { AccountSheet } from "./AccountSheet";
+import { CallOffice, OfficePhoneProvider } from "./Office";
 import { OfflineBanner } from "./OfflineBanner";
+import { TopActions } from "./TopActions";
+import { getDay } from "./day";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const design = await getDesign();
-  return {
-    title: "CN Curier",
-    manifest: "/manifest.webmanifest",
-    // Only Dispecerat has a dark header for the phone's white clock to sit on.
-    appleWebApp: { capable: true, title: "CN Curier", statusBarStyle: design === "dispecerat" ? "black-translucent" : "default" },
-    icons: { apple: "/icons/180" },
-  };
-}
+export const metadata: Metadata = {
+  title: "CN Curier",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "CN Curier", statusBarStyle: "black-translucent" },
+  icons: { apple: "/icons/180" },
+};
 
-/** Matches the top of the screen in each design, so the phone's status bar and the app read as one surface. */
-export async function generateViewport(): Promise<Viewport> {
-  const design = await getDesign();
-  return { themeColor: DESIGN_META[design].statusBar, width: "device-width", initialScale: 1, viewportFit: "cover" };
-}
+/** The phone's status bar continues the blue top of the app. */
+export const viewport: Viewport = { themeColor: "#1b4f98", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 const LANGUAGE_NAMES: Record<string, string> = { ro: "Română", ru: "Русский", en: "English" };
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 
+/** The courier app looks the same whatever design the office uses: its styles (courier.css) stand on their own. */
 export default async function CourierLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser(COURIER_APP_ROLES);
-  const t = await getTranslations("courier");
-  const tn = await getTranslations("nav");
-  const td = await getTranslations("design");
-  const locale = await getLocale();
-  const design = await getDesign();
+  const [t, locale, day] = await Promise.all([getTranslations("courier"), getLocale(), getDay(user.id)]);
   return (
-    <div className="cr app-shell">
-      <div className="cr-cover">
+    <OfficePhoneProvider phone={process.env.COMPANY_PHONE || null}>
+      <div className="cr app-shell">
         <OfflineBanner text={t("offline")} />
+        <TopActions scanLabel={t("scanTitle")}>
+          <AccountSheet initials={initials(user.name)} name={user.name} title={t("account")} closeLabel={t("close")}>
+            <div className="cr-form">
+              <div role="group" aria-label={t("language")} className="cr-opts" data-cols="3">
+                {LOCALES.map((l) => (
+                  <form key={l} action={setLocale}>
+                    <button name="locale" value={l} aria-pressed={l === locale} className="cr-opt">{LANGUAGE_NAMES[l]}</button>
+                  </form>
+                ))}
+              </div>
+              <CallOffice label={t("callOffice")} button />
+              <Link href="/security" className="cr-btn"><ShieldCheck aria-hidden />{t("security")}</Link>
+              <form action={logout}>
+                <button className="cr-btn"><LogOut aria-hidden />{t("logout")}</button>
+              </form>
+            </div>
+          </AccountSheet>
+        </TopActions>
+        <main className="cr-main">{children}</main>
+        <CourierNav
+          labels={{ deliver: t("navDeliver"), pickups: t("navPickups"), depot: t("navDepot"), cash: t("navCash"), fuel: t("navFuel") }}
+          counts={{ deliver: day.deliver.reduce((a, g) => a + g.stops.length, day.retry.length), pickups: day.pickups.length, depot: day.load.length + day.unload.length }}
+        />
+        <CourierToaster />
       </div>
-      <div className="cr-me-anchor">
-        <AccountSheet initials={initials(user.name)} name={user.name} role={tn(`role.${user.role}`)} title={t("account")} closeLabel={t("close")}>
-          <h3 className="cr-label">{t("language")}</h3>
-          <form action={setLocale} className="cr-opts" data-cols="3">
-            {LOCALES.map((l) => (
-              <button key={l} name="locale" value={l} aria-pressed={l === locale} className="cr-opt cr-tap">
-                {LANGUAGE_NAMES[l]}
-              </button>
-            ))}
-          </form>
-          <h3 className="cr-label">{td("title")}</h3>
-          <form action={setDesign} className="cr-opts" data-cols="2">
-            {DESIGNS.map((d) => (
-              <button key={d} name="design" value={d} aria-pressed={d === design} className="cr-opt cr-tap">
-                {td(`name.${d}`)}
-              </button>
-            ))}
-          </form>
-          <form action={logout}>
-            <SubmitButton variant="secondary" size="lg" className="cr-logout w-full">
-              <LogOut className="h-5 w-5" aria-hidden /> {t("logout")}
-            </SubmitButton>
-          </form>
-        </AccountSheet>
-      </div>
-      <main className="cr-main">{children}</main>
-      <CourierNav route={design === "expres"} labels={{ today: t(design === "expres" ? "navRoute" : "navToday"), scan: t("navScan"), cash: t("navCash"), fuel: t("navFuel") }} />
-    </div>
+    </OfficePhoneProvider>
   );
 }

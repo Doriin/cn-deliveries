@@ -1,10 +1,9 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { ArrowLeft, Package, PackagePlus, Wallet } from "lucide-react";
+import { Package, PackagePlus, Wallet } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser, OFFICE_ROLES } from "@/lib/auth";
-import { Badge, LinkButton, PageHeader } from "@/components/ui";
+import { BackLink, Badge, LinkButton, PageHeader } from "@/components/ui";
 import { ClientForm } from "../ClientForm";
 import { PortalAccess } from "./PortalAccess";
 import { ShopConnections } from "./ShopConnections";
@@ -19,10 +18,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   ]);
   if (!client) notFound();
   return (
-    <div className="mx-auto max-w-4xl">
-      <Link href="/clients" className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors duration-150 hover:text-slate-900"><ArrowLeft className="h-4 w-4" aria-hidden />{t("back")}</Link>
+    <div className="max-w-4xl">
+      <BackLink href="/clients">{t("back")}</BackLink>
       <PageHeader
-        title={<span className="flex flex-wrap items-center gap-3">{client.name}{!client.active && <Badge className="bg-slate-100 text-slate-500">{t("inactive")}</Badge>}</span>}
+        title={<span className="flex flex-wrap items-center gap-3">{client.name}{!client.active && <Badge className="bg-slate-100 text-slate-600">{t("inactive")}</Badge>}</span>}
         subtitle={[client.contactName, client.phone].filter(Boolean).join(", ") || undefined}
         actions={
           <>

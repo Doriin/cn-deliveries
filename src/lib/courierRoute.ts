@@ -123,8 +123,8 @@ export async function loadCourierRoute(courierId: string, day: string): Promise<
       };
     });
 
-  const left = plan?.left ?? 0;
-  const stops = plan ? [plan.next, ...plan.rest].filter((s): s is CourierStop => !!s) : [];
+  const stops: CourierStop[] = plan?.stops ?? [];
+  const left = stops.length;
   return {
     courier: { id: user.id, name: user.name, phone: user.phone, initials: initials(user.name) },
     day,
@@ -136,8 +136,8 @@ export async function loadCourierRoute(courierId: string, day: string): Promise<
     startedAt: events[0]?.createdAt ?? null,
     lastAt: events.at(-1)?.createdAt ?? null,
     steps,
-    next: plan?.next ?? null,
-    rest: plan?.rest ?? [],
+    next: stops[0] ?? null,
+    rest: stops.slice(1),
     stats: {
       delivered: steps.filter((s) => s.status === "DELIVERED").length,
       failed: steps.filter((s) => s.status === "FAILED_ATTEMPT").length,

@@ -9,6 +9,7 @@ import { apiShipment, bearerKey, hashKey, newApiKey, newWebhookSecret, type ApiE
 export const SHIPMENT_ROW = {
   id: true,
   trackingNo: true,
+  trackKey: true,
   externalRef: true,
   status: true,
   statusReason: true,

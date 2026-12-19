@@ -3,10 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ChevronRight, HandCoins } from "lucide-react";
-import { EmptyState, Input } from "@/components/ui";
 import { PaySheet, type Payee } from "@/components/courier/PaySheet";
 import { formatMDL } from "@/lib/money";
+import { leaveFor } from "../../BackLink";
 
 type PayClient = Payee & { address: string | null };
 
@@ -26,30 +25,31 @@ export function PayClients({ clients, cash }: { clients: PayClient[]; cash: numb
   return (
     <>
       {clients.length === 0 ? (
-        <EmptyState icon={HandCoins} title={t("payEmpty")} hint={t("payEmptyHint")} />
+        <div className="cr-none"><b>{t("payEmpty")}</b>{t("payEmptyHint")}</div>
       ) : (
-        <section className="cr-sec">
+        <>
           {clients.length > 6 && (
-            <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("paySearch")} aria-label={t("paySearch")} autoComplete="off" className="cr-field mb-2 w-full" />
+            <div className="cr-pad">
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("paySearch")} aria-label={t("paySearch")} autoComplete="off" className="cr-input" />
+            </div>
           )}
-          <ul className="cr-rows">
+          <ul className="cr-list">
             {shown.map((c) => (
               <li key={c.id}>
-                <button type="button" className="cr-li cr-tap" onClick={() => { setPicked(c); setOpen(true); }}>
+                <button type="button" className="cr-row" onClick={() => { setPicked(c); setOpen(true); }}>
                   <div>
                     <b>{c.name}</b>
-                    {c.address && <span>{c.address}</span>}
+                    {c.address && <small>{c.address}</small>}
                   </div>
                   <em>{formatMDL(c.balance)}</em>
-                  <ChevronRight aria-hidden />
                 </button>
               </li>
             ))}
           </ul>
-          {shown.length === 0 && <p className="cr-hint py-4">{t("payNoMatch")}</p>}
-        </section>
+          {shown.length === 0 && <div className="cr-none">{t("payNoMatch")}</div>}
+        </>
       )}
-      <PaySheet client={client} cash={cash} open={open} onOpenChange={setOpen} onPaid={() => router.push("/courier/cash")} />
+      <PaySheet client={client} cash={cash} open={open} onOpenChange={setOpen} onPaid={() => leaveFor(router, "/courier/cash")} />
     </>
   );
 }

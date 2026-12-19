@@ -1,17 +1,19 @@
+import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { ArrowLeft, Building2, ChevronLeft, ChevronRight, Package } from "lucide-react";
+import { Building2, ChevronLeft, ChevronRight, Package } from "lucide-react";
 import { ActionForm } from "@/components/ActionForm";
+import { CopyButton } from "@/components/CopyButton";
 import { SubmitButton } from "@/components/SubmitButton";
-import { Badge, Card, Field, Input, LinkButton, PageHeader, Select, Table, Td, Th, Tracking, cx } from "@/components/ui";
+import { BackLink, Badge, Card, Field, Input, LinkButton, PageHeader, Select, Table, Td, Th, Tracking, colMDL, cx } from "@/components/ui";
 import { Stat } from "@/components/office/Stat";
 import { cancelPayoutAction, recordPayoutAction } from "@/app/actions/accounts";
 import { formatPercent, summarize } from "@/lib/accounts";
 import { loadAccounts, type ClientAccount } from "@/lib/clientAccounts";
 import { fmtDateTime, fmtMonth, isMonth, monthBounds, shiftMonth, todayMD } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { formatMDL } from "@/lib/money";
+import { baniToInput, formatMDL } from "@/lib/money";
 import { VOLUME_ORDERS } from "@/lib/pricing";
 import { zoneName } from "@/lib/zones";
 
@@ -19,19 +21,24 @@ type Payout = Extract<ClientAccount["ledger"][number], { kind: "payout" }>["payo
 
 const NUM = "whitespace-nowrap text-right tabular-nums";
 const FOOT = "border-t border-slate-200 bg-slate-50/70 font-semibold";
-const NONE = <span className="text-slate-300">—</span>;
+const NONE = <span className="text-slate-400">—</span>;
+const money = (bani: number) => formatMDL(bani, { fixed: true });
+/** "MD24 AG00 0225 1000 1310 4168", easier to read out and check. */
+const groupIban = (iban: string) => iban.replace(/(.{4})(?=.)/g, "$1 ");
 
 /** One client's account: what we owe them now, each month's orders and reimbursements, and what to invoice. */
 export default async function ClientAccountPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string }> }) {
+  await requireUser(OFFICE_ROLES);
   const { id } = await params;
   const { m } = await searchParams;
   const t = await getTranslations("account");
   const tl = await getTranslations("clients");
   const tc = await getTranslations("common");
   const locale = await getLocale();
-  const [[account], volumeZones] = await Promise.all([
+  const [[account], volumeZones, bank] = await Promise.all([
     loadAccounts({ id }),
     db.zone.findMany({ where: { volumePrice: { not: null } }, orderBy: { sortOrder: "asc" } }),
+    db.client.findUnique({ where: { id }, select: { iban: true } }),
   ]);
   if (!account) notFound();
   const { client, ledger, balance } = account;
@@ -48,7 +55,7 @@ export default async function ClientAccountPage({ params, searchParams }: { para
 
   return (
     <>
-      <Link href="/clients" className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors duration-150 hover:text-slate-900"><ArrowLeft className="h-4 w-4" aria-hidden />{tl("back")}</Link>
+      <BackLink href="/clients">{tl("back")}</BackLink>
       <PageHeader
         title={t("title", { name: client.name })}
         subtitle={t("terms", { mode: tc(`feeMode.${client.feeMode}`), percent: formatPercent(client.codFeeBps) })}
@@ -72,23 +79,38 @@ export default async function ClientAccountPage({ params, searchParams }: { para
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label={balance < 0 ? t("owesUs") : t("owed")} value={formatMDL(Math.abs(balance))} hint={t("now")} />
-        <Stat label={t("collected")} value={formatMDL(s.collected)} hint={monthName} />
-        <Stat label={t("reimbursed")} value={formatMDL(s.reimbursed)} hint={monthName} />
+        <Stat label={balance < 0 ? t("owesUs") : t("owed")} value={colMDL(Math.abs(balance))} hint={t("now")} />
+        <Stat label={t("collected")} value={colMDL(s.collected)} hint={monthName} />
+        <Stat label={t("reimbursed")} value={colMDL(s.reimbursed)} hint={monthName} />
         {client.feeMode === "INVOICE" || s.invoice > 0 ? (
-          <Stat label={t("toInvoice")} value={formatMDL(s.invoice)} hint={t("invoiceOrders", { count: s.invoiceOrders, month: monthName })} />
+          <Stat label={t("toInvoice")} value={colMDL(s.invoice)} hint={t("invoiceOrders", { count: s.invoiceOrders, month: monthName })} />
         ) : (
-          <Stat label={t("deducted")} value={formatMDL(fees)} hint={monthName} />
+          <Stat label={t("deducted")} value={colMDL(fees)} hint={monthName} />
         )}
       </div>
 
-      <Card title={t("record")} className="mt-6">
+      <Card
+        title={t("record")}
+        className="mt-6"
+        actions={
+          balance > 0 &&
+          (bank?.iban ? (
+            <span className="flex items-center gap-1">
+              <span className="text-xs font-medium text-slate-600">IBAN</span>
+              <span className="font-mono text-sm text-slate-900">{groupIban(bank.iban)}</span>
+              <CopyButton value={bank.iban} />
+            </span>
+          ) : (
+            <Link href={`/clients/${client.id}`} className="text-sm text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline">{t("noIban")}</Link>
+          ))
+        }
+      >
         {balance > 0 ? (
           <ActionForm action={recordPayoutAction} className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[10rem_14rem_1fr_auto]">
             <input type="hidden" name="clientId" value={client.id} />
             <input type="hidden" name="expected" value={balance} />
-            {/* Keyed by the balance so the fields empty after a save. */}
-            <Field label={t("amount")}><Input key={balance} name="amount" inputMode="decimal" autoComplete="off" required className="w-full tabular-nums" /></Field>
+            {/* Keyed by the balance so the fields start over after a save: the whole balance, which is what is usually paid out. */}
+            <Field label={t("amount")}><Input key={balance} name="amount" inputMode="decimal" autoComplete="off" required defaultValue={baniToInput(balance)} className="w-full tabular-nums" /></Field>
             <Field label={t("method")}>
               <Select name="method" defaultValue="TRANSFER">
                 <option value="TRANSFER">{t("methods.TRANSFER")}</option>
@@ -99,7 +121,7 @@ export default async function ClientAccountPage({ params, searchParams }: { para
             <SubmitButton>{t("recordButton")}</SubmitButton>
           </ActionForm>
         ) : (
-          <p className="text-sm text-slate-500">{t("nothingOwed")}</p>
+          <p className="text-sm text-slate-600">{t("nothingOwed")}</p>
         )}
       </Card>
 
@@ -111,7 +133,7 @@ export default async function ClientAccountPage({ params, searchParams }: { para
           </tr>
         </thead>
         <tbody>
-          {s.lines.length === 0 && <tr><Td colSpan={7} className="py-8 text-center text-slate-500">{t("empty", { month: monthName })}</Td></tr>}
+          {s.lines.length === 0 && <tr><Td colSpan={7} className="py-8 text-center text-slate-600">{t("empty", { month: monthName })}</Td></tr>}
           {s.lines.toReversed().map((l) => (
             <tr key={l.id}>
               <Td className="whitespace-nowrap text-[13px] tabular-nums text-slate-600">{fmtDateTime(l.at, locale)}</Td>
@@ -125,7 +147,7 @@ export default async function ClientAccountPage({ params, searchParams }: { para
                     </div>
                     <div className="text-[13px] text-slate-500">{l.order.recipientName}</div>
                   </Td>
-                  <Td className={NUM}>{l.effect.collected ? formatMDL(l.effect.collected) : NONE}</Td>
+                  <Td className={NUM}>{l.effect.collected ? money(l.effect.collected) : NONE}</Td>
                   <Td className={cx(NUM, "text-slate-600")}><Fee value={l.effect.deliveryFee} normal={l.order.deliveryFee} invoiced={l.effect.invoice > 0} /></Td>
                   <Td className={cx(NUM, "text-slate-600")}><Fee value={l.effect.commission} invoiced={l.effect.invoice > 0} /></Td>
                   <Td className={NUM}>{NONE}</Td>
@@ -136,25 +158,25 @@ export default async function ClientAccountPage({ params, searchParams }: { para
                   <Td className={NUM}>{NONE}</Td>
                   <Td className={NUM}>{NONE}</Td>
                   <Td className={NUM}>{NONE}</Td>
-                  <Td className={cx(NUM, "font-medium text-slate-900", l.payout.reversal && "line-through opacity-60")}>{l.payout.amount > 0 ? "−" : "+"}{formatMDL(Math.abs(l.payout.amount))}</Td>
+                  <Td className={cx(NUM, "font-medium text-slate-900", l.payout.reversal && "line-through opacity-60")}>{l.payout.amount > 0 ? "−" : "+"}{money(Math.abs(l.payout.amount))}</Td>
                 </>
               )}
-              <Td className={cx(NUM, "font-semibold text-slate-900")}>{formatMDL(l.balance)}</Td>
+              <Td className={cx(NUM, "font-semibold text-slate-900")}>{money(l.balance)}</Td>
             </tr>
           ))}
           <tr>
-            <Td colSpan={6} className="text-slate-500">{t("opening")}</Td>
-            <Td className={cx(NUM, "text-slate-500")}>{formatMDL(s.opening)}</Td>
+            <Td colSpan={6} className="text-slate-600">{t("opening")}</Td>
+            <Td className={cx(NUM, "text-slate-600")}>{money(s.opening)}</Td>
           </tr>
         </tbody>
         <tfoot>
           <tr className={FOOT}>
             <Td colSpan={2}>{t("total", { month: monthName })}</Td>
-            <Td className={NUM}>{formatMDL(s.collected)}</Td>
-            <Td className={NUM}>{formatMDL(s.deliveryFees)}</Td>
-            <Td className={NUM}>{formatMDL(s.commission)}</Td>
-            <Td className={NUM}>{formatMDL(s.reimbursed)}</Td>
-            <Td className={NUM}>{formatMDL(s.closing)}</Td>
+            <Td className={NUM}>{colMDL(s.collected)}</Td>
+            <Td className={NUM}>{colMDL(s.deliveryFees)}</Td>
+            <Td className={NUM}>{colMDL(s.commission)}</Td>
+            <Td className={NUM}>{colMDL(s.reimbursed)}</Td>
+            <Td className={NUM}>{money(s.closing)}</Td>
           </tr>
         </tfoot>
       </Table>
@@ -165,7 +187,7 @@ export default async function ClientAccountPage({ params, searchParams }: { para
 /** A fee taken from the balance shows with a minus; one that goes on the invoice does not. A lowered fee shows the normal one crossed out. */
 function Fee({ value, normal = value, invoiced }: { value: number; normal?: number; invoiced: boolean }) {
   if (!value) return NONE;
-  return <>{normal > value && <s className="mr-1.5 text-slate-400">{formatMDL(normal)}</s>}{!invoiced && "−"}{formatMDL(value)}</>;
+  return <>{normal > value && <s className="mr-1.5 text-slate-500">{money(normal)}</s>}{!invoiced && "−"}{money(value)}</>;
 }
 
 async function PayoutEntry({ payout: p }: { payout: Payout }) {

@@ -143,17 +143,5 @@
   .tr-zero b { font-size: 0.9375rem; font-weight: 600; }
   .tr-zero span { font-size: 0.8125rem; color: var(--d-ink-3); }
 
-  /* ---------- courier app ---------- */
-  [data-design="triaj"] { --cr-cover: #fff; --cr-band: #fafafa; --cr-on: var(--d-ink); --cr-sheet-r: 14px; --cr-run-on: var(--d-ink); --cr-run-now-edge: var(--d-ink); --cr-release: 100ms; }
-  [data-design="triaj"] .cr-top { background: #fff; border-bottom: 1px solid var(--d-line); }
-  [data-design="triaj"] .cr-title { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em !important; }
-  [data-design="triaj"] .cr-addr { font-size: 1.375rem; font-weight: 600; letter-spacing: -0.025em !important; }
-  [data-design="triaj"] .cr-block, [data-design="triaj"] .cr-sec { border-bottom-width: 6px; }
-  [data-design="triaj"] .cr-nav { background: #fff; border-top: 1px solid var(--d-line); }
-  [data-design="triaj"] .cr-tab { font-weight: 500; }
-  [data-design="triaj"] .cr-tab[aria-current="page"] { color: var(--d-ink); font-weight: 600; }
-  [data-design="triaj"] .cr-opt[aria-pressed="true"], [data-design="triaj"] .cr-choice:has(:checked) { background: #f4f4f5; box-shadow: inset 0 0 0 1.5px var(--d-ink); }
-  [data-design="triaj"] .cr-cash-sum { font-family: var(--font-mono); font-weight: 500; letter-spacing: -0.04em; }
-
   @media (prefers-reduced-motion: reduce) { .tr-detail { animation: none; } .tr-mark { transition: none; } }
 }

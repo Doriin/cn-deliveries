@@ -1,21 +1,22 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { BackLink } from "./BackLink";
 
-/** The top of a courier screen: title, an optional figure on the right, and whatever the screen adds under them. */
-export function CourierTop({ title, count, back, backLabel, children }: { title: ReactNode; count?: ReactNode; back?: string; backLabel?: string; children?: ReactNode }) {
+/** The top of a tab: its title and one line about what is left there. */
+export function TabTop({ title, sub }: { title: ReactNode; sub?: ReactNode }) {
   return (
     <header className="cr-top">
-      <div className="cr-top-row">
-        {back && (
-          <Link href={back} aria-label={backLabel} className="cr-back cr-tap">
-            <ArrowLeft aria-hidden />
-          </Link>
-        )}
-        <h1 className="cr-title">{title}</h1>
-        {count && <span className="cr-count">{count}</span>}
-      </div>
-      {children}
+      <h1>{title}</h1>
+      {sub && <p>{sub}</p>}
+    </header>
+  );
+}
+
+/** The top of a screen opened from a tab. */
+export function SubTop({ title, back, backLabel }: { title: ReactNode; back: string; backLabel: string }) {
+  return (
+    <header className="cr-top" data-sub>
+      <BackLink href={back} label={backLabel} />
+      <h1>{title}</h1>
     </header>
   );
 }

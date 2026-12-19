@@ -1,20 +1,26 @@
-/** Parses "12", "12.5", "12,50", "1 200,00" (MDL) into bani. Returns null when invalid. */
+/**
+ * Parses "12", "12.5", "12,50", "1 200,00" and "1.200,50" (MDL, written the way the app shows it) into bani.
+ * A dot followed by exactly three digits is a thousands separator: bani never have three decimals. Returns null when invalid.
+ */
 export function parseMDL(input: string | number | null | undefined): number | null {
   if (input === null || input === undefined) return null;
-  const s = String(input).replace(/\s/g, "").replace(/(mdl|lei|leu)$/i, "").replace(",", ".");
+  let s = String(input).replace(/\s/g, "").replace(/(mdl|lei|leu)$/i, "");
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s)) s = s.replace(/\./g, "");
+  s = s.replace(",", ".");
   if (s === "") return 0;
   if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
   return Math.round(parseFloat(s) * 100);
 }
 
-export function formatMDL(bani: number): string {
+/** "1.250 MDL", "1.250,50 MDL". `fixed` always shows two decimals, so amounts in a column line up ("1.250,00 MDL"). */
+export function formatMDL(bani: number, opts: { fixed?: boolean } = {}): string {
   const v = bani / 100;
-  return `${v.toLocaleString("ro-MD", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })} MDL`;
+  return `${v.toLocaleString("ro-MD", { minimumFractionDigits: opts.fixed || v % 1 ? 2 : 0, maximumFractionDigits: 2 })} MDL`;
 }
 
-/** Bani → plain number string for form inputs ("60", "12.5"). */
+/** Bani → plain number string for form inputs, with the decimal comma the app shows everywhere ("60", "12,5"). */
 export function baniToInput(bani: number): string {
-  return String(bani / 100);
+  return String(bani / 100).replace(".", ",");
 }
 
 /** Parses kg ("2", "2.5", "2,5") into grams. */

@@ -60,11 +60,21 @@
   .ui-th:first-child { border-top-left-radius: var(--d-r-box); } .ui-th:last-child { border-top-right-radius: var(--d-r-box); }
   .ui-td { padding: 0.6rem 0.75rem; vertical-align: middle; border-bottom: 1px solid var(--d-line); }
   .ui-table-wrap tbody tr:last-child .ui-td { border-bottom: 0; }
+  /* Long lists keep their column names in view below the menu bar (from 1024px, where the table fits without sideways scrolling). */
+  @media (min-width: 1024px) {
+    .ui-table-sticky { overflow: visible; }
+    .ui-table-sticky .ui-th { position: sticky; top: var(--sh-top, 0px); z-index: 2; }
+  }
 
   .ui-alert { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.6rem 0.75rem; border-radius: min(var(--d-r-box), 12px); font-size: 0.875rem; font-weight: 500; }
   .ui-alert-error { background: var(--d-stop-wash); color: color-mix(in srgb, var(--d-stop) 78%, black); }
   .ui-alert-success { background: var(--d-ok-wash); color: color-mix(in srgb, var(--d-ok) 80%, black); }
   .ui-alert-info { background: var(--d-pick); color: var(--d-ink); }
+  .ui-alert-quiet { background: var(--d-dock); color: var(--d-ink-2); }
+  /* A small question in the middle of the page (confirm a cash handover). */
+  .ui-dialog { width: min(26rem, calc(100vw - 2rem)); margin: auto; padding: 1.25rem; border: 0; border-radius: var(--d-r-box);
+    background: var(--d-surface); color: var(--d-ink); box-shadow: 0 12px 40px rgb(15 23 42 / 0.18), 0 0 0 1px var(--d-line); }
+  .ui-dialog::backdrop { background: rgb(15 23 42 / 0.28); }
   /* a figure with its name: no box of its own, a hairline above ties a row of them together */
   .ui-stat { min-width: 0; padding: 0.75rem 0 0.25rem; border-top: 2px solid var(--d-ink); }
   .ui-stat-label { font-size: 0.8125rem; font-weight: 500; color: var(--d-ink-3); }
@@ -157,6 +167,8 @@
   /* ----- top bar (Dispecerat, Semnal, Verde) ----- */
   .sh-bar { position: sticky; top: 0; z-index: 20; align-items: stretch; gap: 0.25rem; height: 3.25rem; padding: 0 1rem 0 1.25rem; background: var(--d-shell); color: var(--d-on-shell); }
   @media (min-width: 1024px) { .sh-bar.sh-desktop { display: flex; } }
+  .sh-topbar { --sh-top: 3.25rem; }
+  [data-design="semnal"] .sh-topbar { --sh-top: 3.625rem; }
   .sh-bar .sh-brand { margin-right: 1.25rem; }
   .sh-bar .sh-nav { display: flex; }
   .sh-bar .sh-link { padding: 0 0.7rem; opacity: 0.76; box-shadow: inset 0 -3px 0 transparent; }
@@ -164,18 +176,30 @@
   .sh-bar .sh-link[aria-current="page"] { opacity: 1; box-shadow: inset 0 -3px 0 var(--sh-mark, var(--d-now)); }
   .sh-bar .sh-ico { display: none; }
   .sh-bar .sh-badge { background: #fff; color: var(--d-stop); margin-left: 0.1rem; }
+  /* On the dark bar the blue focus ring would not show. */
+  html[data-design] .sh-bar :focus-visible { outline-color: #fff; }
   .sh-bar { --sh-search-bg: rgb(255 255 255 / 0.13); --sh-search-line: transparent; --sh-search-ink: rgb(255 255 255 / 0.78); --sh-search-text: #fff; }
   .sh-bar .ui-btn-secondary { background: transparent; color: inherit; border-color: color-mix(in srgb, currentColor 35%, transparent); }
   @media (hover: hover) { .sh-bar .ui-btn-secondary:hover { background: color-mix(in srgb, currentColor 10%, transparent); } }
-  .sh-bar .sh-search { min-width: 9.5rem; }
+  /* A set width, so the box takes its full size when the bar has room and shrinks only when it has not. */
+  .sh-bar .sh-search { width: 17rem; min-width: 9.5rem; }
   /* on a company-blue bar the logo turns white and the main button turns white, like the website's hero button */
   .sh-bar, .sh-mobile, .brand-panel { --logo-mark: var(--logo-on-shell, var(--brand-logo)); }
   .sh-drawer, .sh-pop { --logo-mark: var(--brand-logo); }
   :is([data-design="dispecerat"], [data-design="semnal"]) :is(.sh-bar, .sh-mobile) .sh-new.ui-btn-primary { background: #fff; color: var(--color-brand-700); }
   @media (hover: hover) { :is([data-design="dispecerat"], [data-design="semnal"]) :is(.sh-bar, .sh-mobile) .sh-new.ui-btn-primary:hover { background: var(--color-brand-50); } }
+  /* Below 1600px the "/" hint gives its room to the search words; the shortcut itself still works. */
+  @media (max-width: 1599px) { .sh-bar .sh-search kbd { display: none; } .sh-bar .sh-search input { padding-right: 0.75rem; } }
   /* small laptops: the menu keeps its words, the buttons fall back to icons */
   @media (max-width: 1439px) {
-    .sh-bar .sh-link { padding: 0 0.6rem; }
+    .sh-bar .sh-brand { margin-right: 0.75rem; }
+    .sh-bar .sh-link { padding: 0 0.5rem; }
+    /* Settings shrinks to its gear, so the search keeps room for its words in every language. */
+    .sh-bar .sh-more .sh-ico { display: inline-flex; }
+    .sh-bar .sh-more .sh-ico svg { width: 1.125rem; height: 1.125rem; }
+    .sh-bar .sh-more .sh-lbl { display: none; }
+    .sh-bar .sh-new span { display: none; }
+    .sh-bar .sh-new { width: var(--d-ctl-h); padding: 0; }
     .sh-bar .sh-only-icon.sh-wide { width: var(--d-ctl-h); padding: 0; }
     .sh-bar .sh-only-icon.sh-wide span { display: none; }
   }
@@ -184,8 +208,6 @@
     .sh-bar { padding: 0 0.75rem 0 1rem; }
     .sh-bar .sh-brand { margin-right: 0.6rem; }
     .sh-bar .sh-link { padding: 0 0.5rem; }
-    .sh-bar .sh-new span { display: none; }
-    .sh-bar .sh-new { width: var(--d-ctl-h); padding: 0; }
   }
   /* the Russian and English menus are longer, so they take the same steps on wider screens */
   @media (max-width: 1679px) {
@@ -207,6 +229,8 @@
   .sh-bar .sh-more, .sh-bar .sh-more .sh-menu { display: flex; }
   .sh-bar .sh-more .sh-link { height: 100%; }
   .sh-bar .sh-more .sh-pop { right: auto; left: 0; transform-origin: 0 0; }
+  /* Once settings is only a gear near the right edge, its menu opens towards the page, so it never runs off the screen. */
+  @media (max-width: 1439px) { .sh-bar .sh-more .sh-pop { left: auto; right: 0; transform-origin: 100% 0; } }
   .sh-cap .sh-menu > .sh-link { height: 2.25rem; }
   .sh-railbar .sh-menu > .sh-link { width: 4.75rem; }
   .sh-railbar .sh-pop { left: calc(100% + 0.25rem); bottom: 0; top: auto; right: auto; transform-origin: 0 100%; }

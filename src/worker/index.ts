@@ -7,6 +7,8 @@ try {
 }
 
 async function main() {
+  const { exitOnConfigProblems } = await import("../lib/config");
+  exitOnConfigProblems("worker");
   // Imported after the env is loaded so Prisma picks up DATABASE_URL.
   const { syncAll, sheetsConfigured } = await import("./sheets/sync");
   const minutes = Math.max(1, Number(process.env.SHEETS_SYNC_MINUTES ?? 2));

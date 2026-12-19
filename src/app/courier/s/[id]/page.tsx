@@ -1,141 +1,121 @@
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { Navigation, Phone } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser, COURIER_APP_ROLES } from "@/lib/auth";
-import { claimShipment } from "@/app/actions/courier";
-import { cashHeld } from "@/lib/cash";
-import { loadAccounts } from "@/lib/clientAccounts";
-import { cashToLeave } from "@/lib/courierDay";
-import { courierNextStatuses, courierPrimaryStatus, courierSection, mapsUrl } from "@/lib/courier";
-import { codDue, FINAL_STATUSES, STATUS_TONE } from "@/lib/status";
+import { codAtDoor, courierNextStatuses, courierPrimaryStatus, courierSection, courierTab, TAB_PATH } from "@/lib/courier";
+import { stopKey } from "@/lib/courierDay";
+import { FINAL_STATUSES } from "@/lib/status";
 import { formatKg, formatMDL } from "@/lib/money";
-import { fmtDate, fmtDateTime } from "@/lib/dates";
-import { StatusBadge } from "@/components/StatusBadge";
-import { LeaveCash } from "@/components/courier/LeaveCash";
-import { SubmitButton } from "@/components/SubmitButton";
-import { Tracking, btnClass, cx } from "@/components/ui";
-import { CourierTop } from "../../CourierTop";
-import { CourierActions } from "./CourierActions";
+import { fmtDate, todayMD } from "@/lib/dates";
+import { SubTop } from "../../CourierTop";
+import { CallOffice } from "../../Office";
+import { address, Facts, Place } from "../../parts";
+import { Claim } from "./Claim";
+import { ParcelActions } from "./ParcelActions";
 
-function Place({ label, address, locality, name, phone, callLabel, mapLabel }: { label?: string; address: string | null; locality?: string | null; name: string; phone: string | null; callLabel: string; mapLabel: string }) {
-  return (
-    <div className="cr-place">
-      {label && <div className="cr-place-label">{label}</div>}
-      <h2 className="cr-addr">{address ?? name}</h2>
-      {locality && <div className="cr-city">{locality}</div>}
-      {(address || phone) && <div className="cr-person">{[address && name, phone].filter(Boolean).join(" · ")}</div>}
-      {(phone || address) && (
-        <div className="cr-quick">
-          {phone && <a href={`tel:${phone.replace(/\s/g, "")}`} className={cx(btnClass("secondary", "lg"), "cr-qbtn")}><Phone aria-hidden /><span>{callLabel}</span></a>}
-          {address && <a href={mapsUrl([address, locality])} target="_blank" rel="noreferrer" className={cx(btnClass("secondary", "lg"), "cr-qbtn")}><Navigation aria-hidden /><span>{mapLabel}</span></a>}
-        </div>
-      )}
-    </div>
-  );
-}
-
-export default async function CourierParcel({ params }: { params: Promise<{ id: string }> }) {
+/** One parcel: where to, what to collect, and the one step that comes next. */
+export default async function ParcelPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser(COURIER_APP_ROLES);
   const { id } = await params;
-  const t = await getTranslations("courier");
-  const ts = await getTranslations("status");
-  const tr = await getTranslations("reason");
-  const locale = await getLocale();
-  const s = await db.shipment.findUnique({
-    where: { id },
-    include: { client: true, courier: { select: { name: true } }, codPayments: true, events: { where: { undoneAt: null }, orderBy: { createdAt: "desc" }, take: 5 } },
-  });
+  const [t, ts, tr, locale, s] = await Promise.all([
+    getTranslations("courier"), getTranslations("status"), getTranslations("reason"), getLocale(),
+    db.shipment.findUnique({
+      where: { id },
+      include: {
+        client: true,
+        courier: { select: { name: true } },
+        codPayments: { select: { amount: true } },
+        events: { where: { undoneAt: null }, orderBy: { createdAt: "desc" }, take: 1, select: { note: true } },
+      },
+    }),
+  ]);
   if (!s) notFound();
   const mine = s.courierId === user.id;
   const closed = FINAL_STATUSES.includes(s.status);
-  const codLeft = codDue(s.status, s.codAmount, s.codPayments.reduce((a, p) => a + p.amount, 0));
-  const pickupAddress = s.senderAddress ?? s.client.address;
-  const atPickup = courierSection(s.status) === "pickup";
-  const next = courierNextStatuses(s.status);
-  const due = codLeft > 0 && !closed;
-  const [accounts, held] = mine && atPickup ? await Promise.all([loadAccounts({ id: s.clientId }), cashHeld(user.id)]) : [[], null];
+  const delivering = courierSection(s.status) === "deliver";
+  const atSender = courierTab(s.status) === "pickups";
+  const cod = codAtDoor(s.status, s.codAmount, s.codPayments.reduce((a, p) => a + p.amount, 0));
+  const senderAddress = s.senderAddress ?? s.client.address;
+  const primary = courierPrimaryStatus(s.status);
+  const note = s.events[0]?.note;
+  const title =
+    s.status === "OUT_FOR_DELIVERY" ? t("delivery")
+    : s.status === "FAILED_ATTEMPT" ? t("retryTitle")
+    : atSender ? t(s.status === "RETURNING" ? "toGiveBack" : "toPickUp")
+    : ts(s.status);
+  const back = closed ? TAB_PATH.deliver : atSender && mine ? `${TAB_PATH.pickups}/${stopKey(s.clientId, senderAddress)}` : TAB_PATH[courierTab(s.status)];
+  const destination = [s.recipientLocality, address(s.recipientAddress)].filter(Boolean).join(", ");
+  // The courier's own words say more than "Other".
+  const reason = s.statusReason && (s.statusReason === "OTHER" && note ? note : [tr(s.statusReason), note].filter(Boolean).join(": "));
+
+  // Someone else's parcel shows only what tells it apart (sender, place, number): the recipient's name, phone, address
+  // and the money appear once the courier takes it. Tracking numbers follow each other, so this page must not list strangers.
+  if (!mine) {
+    return (
+      <>
+        <SubTop title={title} back={back} backLabel={t("back")} />
+        <Place title={s.client.name} lines={[atSender ? null : s.recipientLocality]} phone={null} map={null} />
+        <Facts
+          rows={[
+            atSender && { label: t("goesTo"), value: s.recipientLocality },
+            { label: t("parcel"), value: [s.pieces > 1 && t("pieces", { count: s.pieces }), s.weightGrams > 0 && formatKg(s.weightGrams)].filter(Boolean).join(", ") },
+            { label: t("number"), value: s.trackingNo },
+          ]}
+        />
+        {closed ? (
+          <div className="cr-closed">
+            <p>{t("parcelClosed")}</p>
+            <CallOffice label={t("callOffice")} />
+          </div>
+        ) : (
+          <>
+            <Claim id={s.id} from={s.courierId} fromName={s.courier?.name ?? null} canPickUp={!s.courierId && (s.status === "NEW" || s.status === "CONFIRMED")} />
+            <p className="cr-hint" style={{ marginTop: 14 }}>{t("othersParcel")}</p>
+          </>
+        )}
+      </>
+    );
+  }
 
   return (
-    <div className="cr-page">
-      <CourierTop back="/courier" backLabel={t("back")} title={<Tracking>{s.trackingNo}</Tracking>} />
-
-      <section className="cr-block">
-        <div className="cr-meta">
-          <StatusBadge status={s.status} size="md" />
-          {s.statusReason && <span>{tr(s.statusReason)}</span>}
-        </div>
-        {atPickup && (
-          <>
-            <Place label={t("pickup")} address={pickupAddress} name={s.senderName ?? s.client.name} phone={s.senderPhone ?? s.client.phone} callLabel={t("call")} mapLabel={t("map")} />
-            {mine && <LeaveCash client={{ id: s.clientId, name: s.client.name, balance: cashToLeave(s.status, accounts[0]?.balance) }} cash={held?.get(user.id)?.amount ?? 0} />}
-            <hr className="cr-rule" />
-          </>
-        )}
-        <Place label={atPickup ? t("delivery") : undefined} address={s.recipientAddress} locality={s.recipientLocality} name={s.recipientName} phone={s.recipientPhone} callLabel={t("call")} mapLabel={t("map")} />
-        {(due || s.notes || s.backupPhone) && (
-          <div className="cr-facts">
-            {due && (
-              <div className="cr-fact cr-pay">
-                <span>{t("due")}</span>
-                <b>{formatMDL(codLeft)}</b>
-              </div>
-            )}
-            {s.backupPhone && (
-              <div className="cr-fact">
-                <span>{t("backupPhone")}</span>
-                <b><a href={`tel:${s.backupPhone.replace(/\s/g, "")}`} className="text-brand-700">{s.backupPhone}</a></b>
-              </div>
-            )}
-            {s.notes && (
-              <div className="cr-fact cr-note">
-                <span>{t("officeNote")}</span>
-                <b>{s.notes}</b>
-              </div>
-            )}
-          </div>
-        )}
-      </section>
-
-      <section className="cr-sec">
-        <h2 className="cr-sec-title">{t("details")}</h2>
-        <dl className="cr-dl">
-          <dt>{t("client")}</dt><dd>{s.client.name}</dd>
-          {pickupAddress && !atPickup && <><dt>{t("pickup")}</dt><dd>{pickupAddress}</dd></>}
-          <dt>{t("parcel")}</dt>
-          <dd>{s.pieces} × {s.weightGrams ? formatKg(s.weightGrams) : "—"}{s.contents ? ` · ${s.contents}` : ""}</dd>
-          {s.desiredDate && <><dt>{t("date")}</dt><dd>{fmtDate(s.desiredDate, locale)}</dd></>}
-        </dl>
-      </section>
-
-      <section className="cr-sec">
-        <h2 className="cr-sec-title">{t("history")}</h2>
-        <ol className="cr-hist">
-          {s.events.map((e) => (
-            <li key={e.id} data-tone={STATUS_TONE[e.toStatus]}>
-              <b>{ts(e.toStatus)}{e.reason && <span> · {tr(e.reason)}</span>}</b>
-              <time>{fmtDateTime(e.createdAt, locale)}</time>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {mine ? (
-        next.length > 0 ? (
-          <>
-            <div className="cr-bar-space" aria-hidden />
-            <CourierActions id={s.id} next={next} primary={courierPrimaryStatus(s.status)!} codLeft={codLeft} recipientName={s.recipientName} />
-          </>
-        ) : (
-          <p className="cr-closed">{t("nothingToDo")}</p>
-        )
-      ) : closed ? null : (
-        <form action={claimShipment} className="cr-sec cr-claim">
-          <input type="hidden" name="id" value={s.id} />
-          <p>{s.courier ? t("assignedTo", { name: s.courier.name }) : t("unassigned")}</p>
-          <SubmitButton size="lg" className="cr-go">{t("takeParcel")}</SubmitButton>
-        </form>
+    <>
+      <SubTop title={title} back={back} backLabel={t("back")} />
+      {atSender ? (
+        <Place title={s.senderName ?? s.client.name} lines={[senderAddress && address(senderAddress)]} phone={s.senderPhone ?? s.client.phone} map={senderAddress ? [senderAddress] : null} />
+      ) : (
+        <Place title={address(s.recipientAddress)} lines={[s.recipientLocality, s.recipientName]} phone={s.recipientPhone} map={[s.recipientAddress, s.recipientLocality]} />
       )}
-    </div>
+      <Facts
+        rows={[
+          delivering && { label: t("due"), value: cod > 0 ? formatMDL(cod) : t("nothingDue"), sum: cod > 0 },
+          !!reason && { label: t(s.status === "FAILED_ATTEMPT" ? "lastTime" : "reason"), value: <span className="cr-bad">{reason}</span>, wide: reason.length > 24 },
+          atSender && { label: t("recipient"), value: s.recipientName },
+          atSender && { label: t("goesTo"), value: destination },
+          !atSender && !!s.backupPhone && { label: t("backupPhone"), value: <a href={`tel:${s.backupPhone.replace(/[^\d+]/g, "")}`}>{s.backupPhone}</a> },
+          { label: t("officeNote"), value: s.notes, wide: true },
+          { label: t("parcel"), value: [s.pieces > 1 && t("pieces", { count: s.pieces }), s.weightGrams > 0 && formatKg(s.weightGrams), s.contents].filter(Boolean).join(", "), wide: !!s.contents },
+          !atSender && { label: t("from"), value: s.client.name },
+          !!s.desiredDate && s.desiredDate.toISOString().slice(0, 10) > todayMD() && { label: t("date"), value: fmtDate(s.desiredDate, locale) },
+          { label: t("number"), value: s.trackingNo },
+        ]}
+      />
+      {closed ? (
+        <div className="cr-closed">
+          <p>{t("parcelClosed")}</p>
+          <CallOffice label={t("callOffice")} />
+        </div>
+      ) : primary ? (
+        <ParcelActions
+          id={s.id}
+          delivering={delivering}
+          primary={primary}
+          others={courierNextStatuses(s.status).filter((x) => x !== primary)}
+          cod={cod}
+          recipientName={s.recipientName}
+          address={address(s.recipientAddress)}
+          home={back}
+        />
+      ) : null}
+    </>
   );
 }

@@ -25,8 +25,10 @@ export default async function EditOrderPage({ params }: { params: Promise<{ id: 
       <PageHeader title={t("editTitle", { tracking: s.trackingNo })} />
       <OrderForm
         {...data}
+        phone={process.env.COMPANY_PHONE || undefined}
         initial={{
           id: s.id,
+          version: s.updatedAt.getTime(),
           zoneId: s.zoneId,
           manualFee: s.feeOverridden ? s.deliveryFee : null,
           ownNotes,

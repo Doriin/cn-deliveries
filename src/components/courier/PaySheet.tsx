@@ -5,10 +5,14 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { payClient } from "@/app/actions/accounts";
 import type { FormState } from "@/components/ActionForm";
-import { Alert, Button, Input, Spinner } from "@/components/ui";
+import { Spinner } from "@/components/ui";
+import { guard, useErrorText } from "./guard";
 import { splitPayout } from "@/lib/accounts";
 import { baniToInput, formatMDL, parseMDL } from "@/lib/money";
+import { vibrate } from "@/lib/vibrate";
 import { Sheet } from "./Sheet";
+
+const payAction = guard(payClient);
 
 /** Who is paid and how much they are owed, bani. */
 export type Payee = { id: string; name: string; balance: number };
@@ -19,7 +23,7 @@ export type Payee = { id: string; name: string; balance: number };
  */
 export function PaySheet({ client, cash, open, onOpenChange, onPaid }: { client: Payee | null; cash: number; open: boolean; onOpenChange: (open: boolean) => void; onPaid?: () => void }) {
   const t = useTranslations("courier");
-  const [state, run, pending] = useActionState<FormState, FormData>(payClient, {});
+  const [state, run, pending] = useActionState<FormState, FormData>(payAction, {});
   // Errors from an earlier attempt must not show up on a freshly opened form.
   const [seen, setSeen] = useState<FormState>(state);
   useEffect(() => {
@@ -28,9 +32,7 @@ export function PaySheet({ client, cash, open, onOpenChange, onPaid }: { client:
 
   useEffect(() => {
     if (!state.ok) return;
-    try {
-      navigator.vibrate?.(30);
-    } catch {}
+    vibrate();
     toast.success(t("payDone", { name: client?.name ?? "" }));
     onOpenChange(false);
     onPaid?.();
@@ -45,42 +47,41 @@ export function PaySheet({ client, cash, open, onOpenChange, onPaid }: { client:
   );
 }
 
+/** The rows keep their place while the amount is typed ("—" until it is valid); a problem takes the last row's place. */
 function PayForm({ client, cash, pending, error, onSubmit }: { client: Payee; cash: number; pending: boolean; error?: string; onSubmit: (fd: FormData) => void }) {
   const t = useTranslations("courier");
-  const te = useTranslations("errors");
-  const [value, setValue] = useState("");
-  const amount = parseMDL(value) ?? 0;
+  const errorText = useErrorText();
+  const [value, setValue] = useState(() => (cash > 0 ? baniToInput(Math.min(cash, client.balance)) : ""));
+  const parsed = parseMDL(value);
+  const amount = parsed ?? 0;
   const tooBig = amount > client.balance;
   const valid = amount > 0 && !tooBig;
   const { fromCash, fromOffice } = splitPayout(amount, cash);
+  const money = (bani: number) => (valid ? formatMDL(bani) : "—");
+  const problem = tooBig ? errorText("payoutTooBig") : value.trim() && parsed === null ? errorText("invalidAmount") : error ? errorText(error) : null;
 
   return (
-    <form className="cr-form" onSubmit={(e) => { e.preventDefault(); if (valid && !pending) onSubmit(new FormData(e.currentTarget)); }}>
+    <form className="cr-form" noValidate onSubmit={(e) => { e.preventDefault(); if (valid && !pending) onSubmit(new FormData(e.currentTarget)); }}>
       <input type="hidden" name="clientId" value={client.id} />
       <input type="hidden" name="expected" value={client.balance} />
-      <div className="cr-amount">
-        <span>{t("payOwed")}</span>
-        <b>{formatMDL(client.balance)}</b>
-      </div>
-      <div>
-        <label className="cr-label" htmlFor="pay-amount">{t("payAmount")}</label>
-        <div className="flex gap-2">
-          <Input id="pay-amount" name="amount" inputMode="decimal" autoComplete="off" enterKeyHint="done" required readOnly={pending} value={value} onChange={(e) => setValue(e.target.value)} className="cr-field cr-field-num flex-1 min-w-0" />
-          <Button type="button" variant="secondary" disabled={pending} className="!h-12" onClick={() => setValue(baniToInput(client.balance))}>{t("payAll")}</Button>
-        </div>
-      </div>
-      {valid && (
-        <dl className="cr-dl" aria-live="polite">
-          <dt>{t("payFromCash")}</dt><dd className="text-right tabular-nums">{formatMDL(fromCash)}</dd>
-          {fromOffice > 0 && <><dt>{t("payFromOffice")}</dt><dd className="text-right tabular-nums">{formatMDL(fromOffice)}</dd></>}
-          <dt>{t("payLeft")}</dt><dd className="text-right tabular-nums">{formatMDL(client.balance - amount)}</dd>
-        </dl>
-      )}
-      {tooBig ? <Alert>{te("payoutTooBig")}</Alert> : error && <Alert>{te(error)}</Alert>}
-      <Button type="submit" size="lg" disabled={pending || !valid} aria-busy={pending} className="cr-go cr-confirm">
+      <label>
+        <span>{t("payAmount")}</span>
+        <input className="cr-input" data-big name="amount" inputMode="decimal" autoComplete="off" enterKeyHint="done" readOnly={pending} value={value} aria-invalid={!!problem} onChange={(e) => setValue(e.target.value)} />
+      </label>
+      <dl className="cr-dl" data-flat aria-live="polite">
+        <div><dt>{t("payOwed")}</dt><dd>{formatMDL(client.balance)}</dd></div>
+        <div><dt>{t("payFromCash")}</dt><dd>{money(fromCash)}</dd></div>
+        <div><dt>{t("payFromOffice")}</dt><dd>{money(fromOffice)}</dd></div>
+        {problem ? (
+          <div role="alert"><dt className="cr-error">{problem}</dt><dd /></div>
+        ) : (
+          <div><dt>{t("payLeft")}</dt><dd>{money(client.balance - amount)}</dd></div>
+        )}
+      </dl>
+      <button className="cr-btn" data-go disabled={pending || !valid} aria-busy={pending}>
         {pending && <Spinner className="h-5 w-5" />}
-        <span className="truncate">{valid ? t("payConfirm", { amount: formatMDL(amount) }) : t("payClient")}</span>
-      </Button>
+        {valid ? t("payConfirm", { amount: formatMDL(amount) }) : t("leaveButton")}
+      </button>
     </form>
   );
 }

@@ -1,3 +1,4 @@
+import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ExternalLink, RefreshCw, Sheet } from "lucide-react";
@@ -12,6 +13,7 @@ import { serviceAccountEmail, sheetsConfigured } from "@/worker/sheets/sync";
 import { DEFAULT_HEADERS, INPUT_FIELDS, OUTPUT_FIELDS } from "@/lib/sheetColumns";
 
 export default async function SyncPage() {
+  await requireUser(OFFICE_ROLES);
   const t = await getTranslations("sync");
   const locale = await getLocale();
   const configured = sheetsConfigured();
@@ -84,12 +86,16 @@ export default async function SyncPage() {
             <Card><EmptyState icon={RefreshCw} title={t("neverRun")} hint={t("neverRunHint")} className="py-10" /></Card>
           ) : (
             <Table>
-              <thead><tr><Th>{t("time")}</Th><Th>{t("client")}</Th><Th>{t("result")}</Th><Th className="text-right">{t("imported")}</Th><Th className="text-right">{t("updated")}</Th><Th>{t("message")}</Th></tr></thead>
+              <thead><tr><Th>{t("time")}</Th><Th>{t("client")}</Th><Th>{t("result")}</Th><Th className="text-right">{t("imported")}</Th><Th className="text-right">{t("updated")}</Th><Th className="hidden lg:table-cell">{t("message")}</Th></tr></thead>
               <tbody>
                 {logs.map((l) => (
                   <tr key={l.id}>
                     <Td className="whitespace-nowrap text-[13px] tabular-nums text-slate-600">{fmtDateTime(l.startedAt, locale)}</Td>
-                    <Td className="font-medium text-slate-900">{l.client.name}</Td>
+                    <Td className="font-medium text-slate-900">
+                      {l.client.name}
+                      {/* Below 1024px the message has no column of its own. */}
+                      {l.message && <div className="line-clamp-2 max-w-xs text-[13px] font-normal text-slate-600 lg:hidden">{l.message}</div>}
+                    </Td>
                     <Td>
                       {l.errors > 0 ? (
                         <Badge className="bg-red-50 text-red-800"><span className="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden />{t("statusErrors", { count: l.errors })}</Badge>
@@ -97,9 +103,9 @@ export default async function SyncPage() {
                         <Badge className="bg-emerald-50 text-emerald-800"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />{t("statusOk")}</Badge>
                       )}
                     </Td>
-                    <Td className="text-right tabular-nums">{l.imported || <span className="text-slate-300">0</span>}</Td>
-                    <Td className="text-right tabular-nums">{l.updated || <span className="text-slate-300">0</span>}</Td>
-                    <Td className="max-w-md truncate text-[13px] text-slate-500"><span title={l.message ?? undefined}>{l.message}</span></Td>
+                    <Td className="text-right tabular-nums">{l.imported || <span className="text-slate-400">0</span>}</Td>
+                    <Td className="text-right tabular-nums">{l.updated || <span className="text-slate-400">0</span>}</Td>
+                    <Td className="hidden max-w-md truncate text-[13px] text-slate-600 lg:table-cell"><span title={l.message ?? undefined}>{l.message}</span></Td>
                   </tr>
                 ))}
               </tbody>
@@ -113,7 +119,7 @@ export default async function SyncPage() {
             {INPUT_FIELDS.map((f) => <code key={f} className="rounded-md bg-slate-100 px-2 py-1 font-mono text-xs text-slate-700">{DEFAULT_HEADERS[f]}</code>)}
             {OUTPUT_FIELDS.map((f) => <code key={f} className="rounded-md bg-brand-50 px-2 py-1 font-mono text-xs text-brand-800">{DEFAULT_HEADERS[f]}</code>)}
           </div>
-          <p className="mt-3 text-xs text-slate-500">{t("outputHint")}</p>
+          <p className="mt-3 text-xs text-slate-600">{t("outputHint")}</p>
         </Card>
       </div>
     </>

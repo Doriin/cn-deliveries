@@ -6,6 +6,7 @@ import ru from "../../messages/ru.json";
 import { isDay, calendarDate } from "./dates";
 import { checkOrder, type PortalOrder } from "./portal";
 import { normalizePhone } from "./text";
+import { trackPath } from "./trackLink";
 
 /** The API that online shops (plugins, the Shopify app, a client's own code) use to send orders. Pure rules. */
 
@@ -164,6 +165,7 @@ export const errorMessage = (code: string): string => (en.errors as Record<strin
 export type ApiShipmentRow = {
   id: string;
   trackingNo: string;
+  trackKey: string;
   externalRef: string | null;
   status: ShipmentStatus;
   statusReason: string | null;
@@ -181,7 +183,7 @@ export function apiShipment(s: ApiShipmentRow, baseUrl: string) {
   return {
     id: s.id,
     trackingNo: s.trackingNo,
-    trackingUrl: `${baseUrl}/track/${encodeURIComponent(s.trackingNo)}`,
+    trackingUrl: `${baseUrl}${trackPath(s)}`,
     externalRef: s.externalRef,
     status: s.status,
     statusLabel: labels("status", s.status),
@@ -211,9 +213,13 @@ export function pushDelay(tries: number): number | null {
   return tries >= 1 && tries <= steps.length ? steps[tries - 1]! : null;
 }
 
-/** This TMS's public address: `PUBLIC_URL`, or the address the request came to. */
+/**
+ * This TMS's public address: `PUBLIC_URL`. Only on a dev machine without it, the address the request came to; on the live
+ * server the request's Host headers are never trusted (anyone can send them, and these links reach shops and labels).
+ */
 export function baseUrl(h: { get(name: string): string | null }): string {
   const env = process.env.PUBLIC_URL?.replace(/\/+$/, "");
   if (env) return env;
+  if (process.env.NODE_ENV === "production") throw new Error("PUBLIC_URL is not set");
   return `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000"}`;
 }

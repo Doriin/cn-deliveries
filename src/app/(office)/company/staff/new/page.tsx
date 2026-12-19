@@ -8,7 +8,7 @@ export default async function NewEmployeePage({ searchParams }: { searchParams: 
   await requireUser(OFFICE_ROLES);
   const t = await getTranslations("company");
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <BackLink href="/company/staff">{t("staffBack")}</BackLink>
       <PageHeader title={t("staffNew")} />
       <EmployeeForm from={(await searchParams).user} />

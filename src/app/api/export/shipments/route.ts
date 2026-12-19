@@ -1,14 +1,11 @@
 import { getTranslations } from "next-intl/server";
 import { currentUser, OFFICE_ROLES } from "@/lib/auth";
 import { chargedFees } from "@/lib/clientAccounts";
+import { csvCell as cell } from "@/lib/csv";
 import { db } from "@/lib/db";
 import { fmtDateTime } from "@/lib/dates";
 import { shipmentWhere, type ShipmentFilters } from "@/lib/shipmentFilters";
 
-const cell = (v: unknown) => {
-  const s = v === null || v === undefined ? "" : String(v);
-  return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
 const num = (bani: number) => (bani / 100).toFixed(2).replace(".", ",");
 
 /** CSV for Excel (semicolon separated, UTF-8 BOM, decimal comma), filtered like the shipments list. */
@@ -21,7 +18,7 @@ export async function GET(req: Request) {
   const tr = await getTranslations("reason");
   const tc = await getTranslations("common");
   const rows = await db.shipment.findMany({
-    where: shipmentWhere(f),
+    where: await shipmentWhere(f),
     orderBy: { createdAt: "asc" },
     include: { client: { select: { name: true } }, courier: { select: { name: true } }, zone: { select: { nameRo: true } }, codPayments: { select: { amount: true } } },
   });

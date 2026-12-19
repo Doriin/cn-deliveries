@@ -35,6 +35,9 @@
 
   /* ---------- office frame ---------- */
   .sh-island .sh-main { max-width: 1200px; padding-bottom: 8rem; }
+  /* Sticky bars (bulk actions, order summary) float above the tab bar; sticky table heads sit under the top. */
+  .sh-island { --float-gap: 6.5rem; --sh-top: 4rem; }
+  [data-design="insula"] .ui-table-sticky .ui-th { background: var(--d-surface); }
   .isl-top { position: sticky; top: 0; z-index: 30; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; padding: 0.75rem 1.5rem; }
   @media (min-width: 1024px) { .isl-top.sh-desktop { display: grid; } }
   /* the iOS 26 scroll edge: content softens and blurs as it slides under the top */
@@ -254,31 +257,6 @@
   .in-seg a b { font-weight: 500; color: var(--d-ink-3); }
   .in-seg a[data-alert] b { color: #e5281d; font-weight: 700; }
   .in-empty { margin-top: 1.5rem; padding: 2.5rem; border-radius: 22px; background: #fff; text-align: center; color: var(--d-ink-3); }
-
-  /* ---------- courier app ---------- */
-  [data-design="insula"] { --cr-band: transparent; --cr-cover: var(--d-page); --cr-on: var(--d-accent); --cr-r-block: 22px; --cr-sheet-r: 28px; --cr-scrim: rgb(0 0 0 / 0.22);
-    --cr-tab-h: 3.375rem; --cr-nav-pt: 0px; --cr-nav-pb: 0px; --cr-nav-h: calc(5.25rem + env(safe-area-inset-bottom));
-    --cr-release: 520ms; --cr-release-ease: var(--d-ease);
-    --cr-run-bg: #fff; --cr-run-on: #34c759; --cr-run-now-edge: #007aff; --cr-run-line: #e5e5ea; }
-  [data-design="insula"] .cr-top { background: var(--d-page); }
-  [data-design="insula"] .cr-title { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em !important; }
-  [data-design="insula"] .cr-block, [data-design="insula"] .cr-sec { margin: 0 0.75rem 0.75rem; border-radius: 22px; border-bottom: 0; }
-  [data-design="insula"] .cr-li { border-bottom: 0.5px solid var(--d-line); }
-  [data-design="insula"] .cr-addr { font-size: 1.625rem; font-weight: 700; letter-spacing: -0.025em !important; }
-  [data-design="insula"] .cr-pay { border-radius: 14px; margin: 0; border-bottom: 0; }
-  [data-design="insula"] .cr-go { height: 3.375rem; font-size: 1.0625rem; box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--d-accent) 90%, transparent); }
-  [data-design="insula"] .cr-nav { left: 1rem; right: 1rem; bottom: max(0.75rem, env(safe-area-inset-bottom)); max-width: 22rem; padding: 0.25rem; border: 0; border-radius: 999px;
-    background: rgb(255 255 255 / 0.66); -webkit-backdrop-filter: blur(24px) saturate(1.9); backdrop-filter: blur(24px) saturate(1.9);
-    box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.95), 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 16px 40px -14px rgb(0 0 0 / 0.3); }
-  [data-design="insula"] .cr-tab { border-radius: 999px; color: var(--d-ink); font-size: 0.65625rem; font-weight: 600; }
-  [data-design="insula"] .cr-tab[aria-current="page"] { background: rgb(0 0 0 / 0.065); color: var(--d-accent); }
-  [data-design="insula"] .cr-tab[aria-current="page"] svg { animation: nv-bounce 700ms var(--d-ease); }
-  [data-design="insula"] .cr-bar { bottom: calc(5.25rem + env(safe-area-inset-bottom)); margin: 0 0.75rem; border: 0; border-radius: 24px; background: rgb(255 255 255 / 0.8); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.06), 0 10px 30px -14px rgb(0 0 0 / 0.3); }
-  [data-design="insula"] .cr-sheet { background: #f2f2f7; }
-  [data-design="insula"] .cr-opt, [data-design="insula"] .cr-choice { background: #fff; box-shadow: none; }
-  [data-design="insula"] .cr-opt[aria-pressed="true"], [data-design="insula"] .cr-choice:has(:checked) { background: #fff; color: var(--d-accent); box-shadow: inset 0 0 0 2px var(--d-accent); }
-  [data-design="insula"] .cr-seg { background: rgb(118 118 128 / 0.12); box-shadow: none; }
-  [data-design="insula"] .cr-seg-thumb { background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / 0.12); transition-timing-function: var(--d-ease) !important; transition-duration: 560ms !important; }
 
   @media (prefers-reduced-motion: reduce) {
     .isl, .isl-more, .tb-tab, .tb-lens, .tb-pop, .tb-search .sh-search { transition-duration: 1ms !important; }

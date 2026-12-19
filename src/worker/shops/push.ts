@@ -7,7 +7,7 @@ import { shopifyPush, type PushOutcome } from "@/lib/shopify";
 
 /** Sends each status change to the shop that sent the order, retrying for about a day when the shop does not answer. */
 
-const base = () => process.env.PUBLIC_URL?.replace(/\/+$/, "") || "http://localhost:3000";
+const base = () => process.env.PUBLIC_URL?.replace(/\/+$/, "") || "http://localhost:3000"; // required on the live server (src/lib/config.ts)
 
 /** The shop to tell: the order's own connection, or the one that replaced its key. */
 async function target(conn: ShopConnection): Promise<ShopConnection | null> {

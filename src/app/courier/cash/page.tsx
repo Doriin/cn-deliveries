@@ -1,130 +1,70 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { ChevronRight, HandCoins, Wallet } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser, COURIER_APP_ROLES } from "@/lib/auth";
-import { cashHeld } from "@/lib/cash";
 import { CASH_METHODS } from "@/lib/courier";
 import { formatMDL } from "@/lib/money";
-import { fmtDateTime } from "@/lib/dates";
-import { AutoRefresh } from "@/components/AutoRefresh";
-import { EmptyState, LinkButton, Tracking } from "@/components/ui";
-import { CourierTop } from "../CourierTop";
+import { calendarDate, fmtDayMonth, todayMD } from "@/lib/dates";
+import { getDay } from "../day";
+import { HomeRefresh } from "../HomeRefresh";
+import { TabTop } from "../CourierTop";
+import { Group, None } from "../parts";
 
+type Move = { id: string; at: Date; title: string; detail: string; amount: number; /** Went straight to the bank: not part of the cash. */ bank?: boolean };
+
+/** The cash on the courier, and every move that made it: collected, left with clients, handed to the office. */
 export default async function CashPage() {
   const user = await requireUser(COURIER_APP_ROLES);
-  const t = await getTranslations("courier");
-  const tc = await getTranslations("common");
-  const locale = await getLocale();
-  const [open, other, handovers, payouts, held] = await Promise.all([
+  const since = new Date(Date.now() - 14 * 864e5);
+  const [t, locale, { cashHeld }, payments, payouts, handovers] = await Promise.all([
+    getTranslations("courier"),
+    getLocale(),
+    getDay(user.id),
     db.codPayment.findMany({
-      where: { courierId: user.id, handoverId: null, method: { in: [...CASH_METHODS] } },
-      include: { shipment: { select: { id: true, trackingNo: true, recipientName: true } } },
-      orderBy: { collectedAt: "desc" },
+      // Cash still on the courier stays listed however old it is.
+      where: { courierId: user.id, OR: [{ collectedAt: { gte: since } }, { handoverId: null, method: { in: [...CASH_METHODS] } }] },
+      include: { shipment: { select: { recipientName: true } } },
     }),
-    db.codPayment.findMany({
-      where: { courierId: user.id, method: { notIn: [...CASH_METHODS] }, collectedAt: { gte: new Date(Date.now() - 7 * 864e5) } },
-      include: { shipment: { select: { id: true, trackingNo: true, recipientName: true } } },
-      orderBy: { collectedAt: "desc" },
-    }),
-    db.cashHandover.findMany({ where: { courierId: user.id }, orderBy: { createdAt: "desc" }, take: 10, include: { receivedBy: { select: { name: true } } } }),
     // Cancelled reimbursements are left out.
-    db.clientPayout.findMany({
-      where: { courierId: user.id, reversalOfId: null, reversal: null, createdAt: { gte: new Date(Date.now() - 7 * 864e5) } },
-      include: { client: { select: { name: true } } },
-      orderBy: { createdAt: "desc" },
-    }),
-    cashHeld(user.id),
+    db.clientPayout.findMany({ where: { courierId: user.id, reversalOfId: null, reversal: null, createdAt: { gte: since } }, include: { client: { select: { name: true } } } }),
+    db.cashHandover.findMany({ where: { courierId: user.id, createdAt: { gte: since } }, include: { receivedBy: { select: { name: true } } } }),
   ]);
+  const moves: Move[] = [
+    ...payments.map((p) => ({
+      id: p.id, at: p.collectedAt, title: p.shipment.recipientName, detail: [t(`method.${p.method}`), p.receiptNo].filter(Boolean).join(" "),
+      amount: p.amount, bank: !(CASH_METHODS as readonly string[]).includes(p.method),
+    })),
+    ...payouts.map((p) => ({
+      id: p.id, at: p.createdAt, title: p.client.name, amount: -p.fromCash,
+      detail: [t("leftWithClient"), p.amount > p.fromCash && t("plusOffice", { amount: formatMDL(p.amount - p.fromCash) })].filter(Boolean).join(", "),
+    })),
+    ...handovers.map((h) => ({ id: h.id, at: h.createdAt, title: t("handedOver"), detail: t("receivedByOffice", { name: h.receivedBy.name }), amount: -h.amount })),
+  ].sort((a, b) => b.at.getTime() - a.at.getTime());
+  const days = new Map<string, Move[]>();
+  for (const m of moves) {
+    const day = todayMD(m.at);
+    days.set(day, [...(days.get(day) ?? []), m]);
+  }
 
   return (
-    <div className="cr-page">
-      <AutoRefresh seconds={45} />
-      <CourierTop title={t("navCash")} />
-
-      <section className="cr-block cr-cash">
-        <div className="cr-meta"><span>{t("cashInHand")}</span></div>
-        <div className="cr-cash-sum">{formatMDL(held.get(user.id)?.amount ?? 0)}</div>
-        <p className="cr-hint">{t("cashHint")}</p>
-        <LinkButton size="lg" href="/courier/cash/pay" className="cr-go mt-3">
-          <HandCoins className="h-5 w-5" aria-hidden /> {t("payClient")}
-        </LinkButton>
-      </section>
-
-      <section className="cr-sec">
-        <h2 className="cr-sec-title">{t("cashPayments")}</h2>
-        {open.length === 0 ? (
-          <EmptyState icon={Wallet} title={t("cashEmpty")} className="!py-8" />
-        ) : (
-          <ul className="cr-rows">
-            {open.map((p) => (
-              <li key={p.id}>
-                <Link href={`/courier/s/${p.shipment.id}`} className="cr-li cr-tap">
-                  <div>
-                    <b>{p.shipment.recipientName}</b>
-                    <span><Tracking>{p.shipment.trackingNo}</Tracking> · {tc(`method.${p.method}`)}{p.receiptNo && ` · ${p.receiptNo}`}</span>
-                  </div>
-                  <em>{formatMDL(p.amount)}</em>
-                  <ChevronRight aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {payouts.length > 0 && (
-        <section className="cr-sec">
-          <h2 className="cr-sec-title">{t("payouts")}</h2>
-          <ul className="cr-rows">
-            {payouts.map((p) => (
-              <li key={p.id} className="cr-li">
-                <div>
-                  <b>{p.client.name}</b>
-                  <span>{fmtDateTime(p.createdAt, locale)}{p.amount > p.fromCash && ` · ${t("payoutOffice", { amount: formatMDL(p.amount - p.fromCash) })}`}</span>
-                </div>
-                <em>−{formatMDL(p.amount)}</em>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {other.length > 0 && (
-        <section className="cr-sec">
-          <h2 className="cr-sec-title">{t("cardPayments")}</h2>
-          <ul className="cr-rows">
-            {other.map((p) => (
-              <li key={p.id} className="cr-li">
-                <div>
-                  <b>{p.shipment.recipientName}</b>
-                  <span><Tracking>{p.shipment.trackingNo}</Tracking> · {tc(`method.${p.method}`)}</span>
-                </div>
-                <em>{formatMDL(p.amount)}</em>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="cr-sec">
-        <h2 className="cr-sec-title">{t("handovers")}</h2>
-        {handovers.length === 0 ? (
-          <EmptyState icon={HandCoins} title={t("handoversEmpty")} className="!py-8" />
-        ) : (
-          <ul className="cr-rows">
-            {handovers.map((h) => (
-              <li key={h.id} className="cr-li" data-done>
-                <div>
-                  <b>{fmtDateTime(h.createdAt, locale)}</b>
-                  <span>{t("receivedByOffice", { name: h.receivedBy.name })}</span>
-                </div>
-                <em>{formatMDL(h.amount)}</em>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
+    <>
+      <HomeRefresh />
+      <TabTop title={formatMDL(cashHeld)} sub={t("cashSub")} />
+      <div className="cr-pad"><Link href="/courier/cash/pay" className="cr-btn">{t("payClient")}</Link></div>
+      {moves.length === 0 && <None title={t("cashEmpty")} hint={t("cashEmptyHint")} />}
+      {[...days].map(([day, list]) => (
+        <Group key={day} title={day === todayMD() ? t("today") : fmtDayMonth(calendarDate(day), locale)}>
+          {list.map((m) => (
+            <li key={m.id} className="cr-row">
+              <div>
+                <b>{m.title}</b>
+                {m.detail && <small>{m.detail}</small>}
+              </div>
+              <em data-quiet={m.bank || undefined}>{m.bank ? "" : m.amount < 0 ? "−" : "+"}{formatMDL(Math.abs(m.amount))}</em>
+            </li>
+          ))}
+        </Group>
+      ))}
+    </>
   );
 }

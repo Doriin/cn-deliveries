@@ -43,7 +43,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
 
   const row = (s: VehicleService) => [fmtDate(s.doneAt, locale), s.odometerKm !== null && t("atKm", { km: s.odometerKm.toLocaleString("ro-MD") }), s.note].filter(Boolean).join(" · ");
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <BackLink href="/company/vehicles">{t("vehiclesBack")}</BackLink>
       <PageHeader
         title={<span className="flex flex-wrap items-center gap-3">{vehicle.plate}{!vehicle.active && <Badge className="bg-slate-100 text-slate-600">{t("notUsed")}</Badge>}</span>}

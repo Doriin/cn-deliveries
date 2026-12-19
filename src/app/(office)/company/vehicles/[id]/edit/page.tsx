@@ -15,7 +15,7 @@ export default async function EditVehiclePage({ params }: { params: Promise<{ id
   if (!vehicle) notFound();
   const empty = Object.values(vehicle._count).every((n) => n === 0);
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <BackLink href={`/company/vehicles/${vehicle.id}`}>{vehicle.plate}</BackLink>
       <PageHeader title={t("edit")} />
       <VehicleForm vehicle={vehicle} />

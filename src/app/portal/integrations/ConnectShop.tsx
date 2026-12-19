@@ -95,7 +95,11 @@ export function ConnectShop({ apiUrl }: { apiUrl: string }) {
       {platform === "shopify" ? (
         <p className="text-sm text-slate-600">{t("shopifyHint")}</p>
       ) : (
-        <Button type="submit" disabled={pending} aria-busy={pending}>{t("createKey")}</Button>
+        <>
+          {/* The key shows once and the plugin goes in from a computer, so a key made on a phone would be lost. */}
+          <p className="text-sm font-medium text-slate-700 md:hidden">{t("fromComputer")}</p>
+          <Button type="submit" disabled={pending} aria-busy={pending} className="max-md:hidden">{t("createKey")}</Button>
+        </>
       )}
     </form>
   );

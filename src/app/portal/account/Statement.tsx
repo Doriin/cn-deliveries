@@ -47,7 +47,10 @@ export function Statement({ rows, month, opening, total }: Props) {
             <>
               <div>
                 <div className={cx("truncate font-semibold text-slate-900", l.cancelled && STRUCK)}>{l.order ? l.detail : l.title}</div>
-                <div className="truncate text-[13px] text-slate-500">{l.order ? <Tracking className="!text-xs">{l.title}</Tracking> : l.detail}</div>
+                <div className="flex min-w-0 items-center gap-2 text-[13px] text-slate-500">
+                  <span className="truncate">{l.order ? <Tracking className="!text-xs">{l.title}</Tracking> : l.detail}</span>
+                  {l.order?.returned && <Badge className="shrink-0 bg-stone-100 text-stone-700">{ta("returned")}</Badge>}
+                </div>
                 <div className="text-xs text-slate-500">{l.at}</div>
               </div>
               <div>

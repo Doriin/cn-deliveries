@@ -1,7 +1,7 @@
 import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { Banknote, CheckCircle2, HandCoins, Truck, Wallet } from "lucide-react";
+import { Banknote, CheckCircle2, HandCoins, Landmark, Truck, Wallet } from "lucide-react";
 import { db } from "@/lib/db";
 import { dayBounds, fmtDateTime, isDay, todayMD } from "@/lib/dates";
 import { Card, EmptyState, Input, PageHeader, Table, Td, Th, Tracking, colMDL, cx } from "@/components/ui";
@@ -11,7 +11,8 @@ import { ReceiveCash } from "@/components/day/ReceiveCash";
 import { codDue } from "@/lib/status";
 import { summarize } from "@/lib/accounts";
 import { cashHeld } from "@/lib/cash";
-import { loadAccounts } from "@/lib/clientAccounts";
+import { loadAccounts, loadBankChecks } from "@/lib/clientAccounts";
+import { BankChecks } from "@/components/office/BankChecks";
 import { formatMDL } from "@/lib/money";
 
 const METHODS = ["CASH_RECEIPT", "CASH_NO_RECEIPT", "CARD", "TRANSFER"] as const;
@@ -58,10 +59,14 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
 
   // Client accounts: what moved in this period, and what is owed now.
   const accounts = (await loadAccounts())
-    .map(({ client, ledger, balance }) => ({ id: client.id, name: client.name, balance, ...summarize(ledger, range.gte, range.lt) }))
+    .map(({ client, ledger, balance, pending, payable }) => ({ id: client.id, name: client.name, balance, pending, payable, ...summarize(ledger, range.gte, range.lt) }))
     .filter((c) => c.lines.length > 0 || c.balance !== 0);
   const deducted = (c: (typeof accounts)[number]) => c.deliveryFees + c.commission - c.invoice;
   const sumOf = (pick: (c: (typeof accounts)[number]) => number) => accounts.reduce((a, c) => a + pick(c), 0);
+
+  // Card and transfer money still to find in the bank, whatever the dates: it is not paid out until then.
+  const bankChecks = await loadBankChecks();
+  const pendingTotal = sumOf((c) => c.pending);
 
   // Cash currently held by couriers (not yet handed over to the office), regardless of the date filter.
   const held = [...(await cashHeld())].map(([courierId, h]) => ({ courierId, ...h }));
@@ -118,11 +123,21 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat icon={Banknote} tone="bg-emerald-50 text-emerald-600" label={t("statCollected")} value={colMDL(collected)} hint={t("statPaymentsHint", { count: payments.length })} />
         <Stat icon={Wallet} tone="bg-accent-100 text-accent-600" label={t("held")} value={colMDL(heldTotal)} hint={t("statHeldHint")} />
-        <Stat icon={HandCoins} tone="bg-brand-50 text-brand-600" label={t("statToPay")} value={colMDL(sumOf((c) => Math.max(0, c.balance)))} hint={t("statToPayHint")} />
+        <Stat icon={HandCoins} tone="bg-brand-50 text-brand-600" label={t("statToPay")} value={colMDL(sumOf((c) => c.payable))} hint={pendingTotal > 0 ? t("statToPayPendingHint", { amount: money(pendingTotal) }) : t("statToPayHint")} />
         <Stat icon={Truck} label={t("statOnRoad")} value={colMDL(outstanding.sum)} hint={t("statOnRoadHint", { count: outstanding.count })} />
       </div>
 
       <div className="mt-6 space-y-8">
+        {bankChecks.length > 0 && (
+          <Card title={<span className="inline-flex items-center gap-2"><Landmark className="h-4 w-4 text-slate-500" aria-hidden />{t("bankTitle")}</span>} actions={<span className="hidden text-xs text-slate-500 md:inline">{t("bankHint")}</span>}>
+            <BankChecks
+              rows={bankChecks.map((p) => ({
+                id: p.id, at: fmtDateTime(p.collectedAt, locale), amount: p.amount, method: p.method as "CARD" | "TRANSFER",
+                trackingNo: p.shipment.trackingNo, shipmentId: p.shipment.id, client: p.shipment.client.name, courier: p.courier?.name ?? null,
+              }))}
+            />
+          </Card>
+        )}
         <Card title={t("held")} actions={held.length > 0 && <span className="hidden text-xs text-slate-500 md:inline">{t("heldHint")}</span>} flush>
           {held.length === 0 ? (
             <EmptyState icon={CheckCircle2} title={t("nothingHeld")} hint={t("nothingHeldHint")} className="py-10" />

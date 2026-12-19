@@ -15,6 +15,7 @@ import { Sheet } from "./Sheet";
 const payAction = guard(payClient);
 
 /** Who is paid and how much they are owed, bani. */
+/** `balance`: what may be paid to the client now (card and transfer money waiting for the bank left out), bani. */
 export type Payee = { id: string; name: string; balance: number };
 
 /**

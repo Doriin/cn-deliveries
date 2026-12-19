@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import type { PayoutMethod } from "@prisma/client";
 import { requireUser, COURIER_APP_ROLES, OFFICE_ROLES } from "@/lib/auth";
-import { cancelPayout, recordPayout } from "@/lib/clientAccounts";
+import { cancelPayout, confirmBankPayments, recordPayout } from "@/lib/clientAccounts";
+import { getTranslations } from "next-intl/server";
 import { int, str } from "@/lib/form";
 import { parseMDL } from "@/lib/money";
 import type { FormState } from "@/components/ActionForm";
@@ -46,6 +47,17 @@ export async function recordPayoutAction(_: FormState, form: FormData): Promise<
   const err = await recordPayout({ ...input, method, userId: user.id });
   revalidatePath(`/clients/${input.clientId}/account`);
   return err ? { error: err } : { ok: true };
+}
+
+/** The office ticks the card and transfer payments that arrived in the bank. */
+export async function confirmBankAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser(OFFICE_ROLES);
+  const ids = form.getAll("ids").map(String).filter(Boolean);
+  if (ids.length === 0) return { error: "nothingChecked" };
+  const count = await confirmBankPayments(ids, user.id);
+  revalidatePath("/", "layout");
+  const t = await getTranslations("cod");
+  return { ok: true, message: t("bankDone", { count }) };
 }
 
 /** The office cancels a reimbursement recorded by mistake, with a reason. */

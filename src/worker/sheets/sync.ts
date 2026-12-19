@@ -1,12 +1,15 @@
 import fs from "node:fs";
 import { google, type sheets_v4 } from "googleapis";
-import type { Client } from "@prisma/client";
+import { Prisma, type Client } from "@prisma/client";
 import { db } from "@/lib/db";
 import { chargedFees } from "@/lib/clientAccounts";
-import { createShipment } from "@/lib/shipments";
+import { canChange } from "@/lib/portal";
+import { createShipment, updateShipment } from "@/lib/shipments";
 import { headersFor, OUTPUT_FIELDS, type SheetField } from "@/lib/sheetColumns";
+import { FINAL_STATUSES } from "@/lib/status";
 import ro from "../../../messages/ro.json";
-import { buildHeaderIndex, colLetter, parseRow, sheetRepeats } from "./map";
+import { changedFields, rowMatch, sheetAction, snapshot, withSheetChanges } from "./changes";
+import { buildHeaderIndex, colLetter, parseRow, sheetRepeats, type HeaderIndex } from "./map";
 
 export type SyncResult = { imported: number; updated: number; errors: number; message?: string };
 
@@ -46,6 +49,76 @@ function fmtDate(d: Date) {
   return d.toLocaleString("ro-MD", { timeZone: "Europe/Chisinau", dateStyle: "short", timeStyle: "short" });
 }
 
+/** Bookkeeping on an order: nothing the office sees on the order changed, so its updatedAt stays (no false "changed meanwhile"). */
+const keep = (s: { id: string; updatedAt: Date }, data: Prisma.ShipmentUpdateInput) =>
+  db.shipment.update({ where: { id: s.id }, data: { ...data, updatedAt: s.updatedAt } });
+
+type RowAt = { rowNumber: number; row: string[] };
+
+/**
+ * The client's open orders against their rows now. Until pickup a changed row changes the order (written in its history);
+ * after pickup, or when a change cannot be saved, the office is told on the order and the homepage. A row that disappears
+ * never cancels: before pickup the office is told. Returns the note to write on rows, as { row number: key under sheetErrors }.
+ */
+async function followSheet(clientId: string, idx: HeaderIndex, rows: Map<string, RowAt>): Promise<Map<number, string>> {
+  const notes = new Map<number, string>();
+  const orders = await db.shipment.findMany({ where: { clientId, source: "SHEET", OR: [{ status: { notIn: FINAL_STATUSES } }, { sheetIssue: { not: null } }] } });
+  for (const s of orders) {
+    let issue = s.sheetIssue;
+    if (FINAL_STATUSES.includes(s.status)) {
+      if (issue) await keep(s, { sheetIssue: null, sheetPending: Prisma.DbNull });
+      continue;
+    }
+    const loc = rows.get(s.trackingNo);
+    const parsed = loc ? parseRow(loc.row, idx, loc.rowNumber) : null;
+    if (!loc || !parsed || parsed.kind === "empty") {
+      if (canChange(s.status) && !issue) await keep(s, { sheetIssue: "REMOVED" });
+      else if (!canChange(s.status) && issue === "REMOVED") await keep(s, { sheetIssue: null });
+      continue;
+    }
+    if (issue === "REMOVED" || issue === "KEPT") {
+      await keep(s, { sheetIssue: null });
+      issue = null;
+    }
+    if (parsed.kind === "error") {
+      notes.set(loc.rowNumber, parsed.error);
+      continue;
+    }
+    const snap = snapshot(parsed.row.input);
+    if (s.sheetInput === null) {
+      // Imported before rows were kept on their orders: compared from now on.
+      await keep(s, { sheetInput: snap });
+      continue;
+    }
+    const changed = changedFields(s.sheetInput, snap);
+    const action = sheetAction(s.status, changed);
+    if (action === "none") {
+      if (issue === "CHANGED") await keep(s, { sheetIssue: null, sheetPending: Prisma.DbNull });
+      continue;
+    }
+    if (action === "apply") {
+      try {
+        await updateShipment(
+          s.id,
+          (current) => {
+            if (!canChange(current.status)) throw new Error("picked up meanwhile");
+            return withSheetChanges(current, parsed.row.input, changed);
+          },
+          null,
+          null,
+          { kind: "SHEET", data: { sheetInput: snap, sheetIssue: null, sheetPending: Prisma.DbNull } },
+        );
+        continue;
+      } catch (e) {
+        console.error(`[sheets] ${s.trackingNo}: change from the sheet not applied:`, e instanceof Error ? e.message : e);
+      }
+    }
+    notes.set(loc.rowNumber, action === "apply" ? "change_not_applied" : "changed_after_pickup");
+    if (issue !== "CHANGED" || JSON.stringify(s.sheetPending) !== JSON.stringify(snap)) await keep(s, { sheetIssue: "CHANGED", sheetPending: snap });
+  }
+  return notes;
+}
+
 /** Imports new rows from the client's sheet and writes tracking no./status/fee back. */
 export async function syncClient(client: Client): Promise<SyncResult> {
   const api = sheetsApi();
@@ -78,7 +151,8 @@ export async function syncClient(client: Client): Promise<SyncResult> {
 
   let imported = 0;
   let errors = 0;
-  const rowByTracking = new Map<string, { rowNumber: number; row: string[] }>();
+  const rowByTracking = new Map<string, RowAt>();
+  const tracked: (RowAt & { note: string })[] = [];
   const fail = (rowNumber: number, error: string, note: string) => {
     errors++;
     put("tmsNote", rowNumber, SHEET_ERR_RO[error] ?? error, note);
@@ -97,8 +171,8 @@ export async function syncClient(client: Client): Promise<SyncResult> {
       fail(rowNumber, repeat, note);
       continue;
     }
-    put("tmsNote", rowNumber, "", note);
     rowByTracking.set(existing, { rowNumber, row });
+    tracked.push({ rowNumber, row, note });
   }
 
   for (let i = 1; i < values.length; i++) {
@@ -121,22 +195,38 @@ export async function syncClient(client: Client): Promise<SyncResult> {
     try {
       // The unique (clientId, sheetRowKey) protects against duplicates if a previous write-back failed.
       let s = await db.shipment.findUnique({ where: { clientId_sheetRowKey: { clientId: client.id, sheetRowKey: r.row.rowKey } } });
-      if (s && rowByTracking.has(s.trackingNo)) {
+      const match = rowMatch(s && { status: s.status, trackingInSheet: rowByTracking.has(s.trackingNo) });
+      if (match === "duplicate") {
         fail(rowNumber, "duplicate_order", note);
         continue;
       }
+      if (match === "replace") {
+        // The key belonged to a finished order (rows cleared, order numbers starting over): this row is a new order.
+        await keep(s!, { sheetRowKey: null });
+        s = null;
+      }
+      const created = !s;
       if (!s) {
         s = await createShipment({ ...r.row.input, clientId: client.id }, { source: "SHEET", sheetRowKey: r.row.rowKey });
         imported++;
       }
       put("trackingNo", rowNumber, s.trackingNo);
       put("tmsNote", rowNumber, "", note);
-      rowByTracking.set(s.trackingNo, { rowNumber, row: [] });
-      await db.shipment.update({ where: { id: s.id }, data: { sheetNeedsSync: true } });
+      rowByTracking.set(s.trackingNo, { rowNumber, row });
+      await db.shipment.update({ where: { id: s.id }, data: { sheetNeedsSync: true, ...(created && { sheetInput: snapshot(r.row.input) }) } });
     } catch (e) {
       console.error(`[sheets] ${client.name}, row ${rowNumber}:`, e);
       fail(rowNumber, "save_failed", note);
     }
+  }
+
+  // Rows that already had a tracking number: changes since import, rows gone, and the note each row gets.
+  const notes = await followSheet(client.id, idx, rowByTracking);
+  for (const r of tracked) {
+    const key = notes.get(r.rowNumber);
+    // A change the office has to look at is shown on the order, not counted as a sync error.
+    if (key && !key.startsWith("change")) errors++;
+    put("tmsNote", r.rowNumber, key ? (SHEET_ERR_RO[key] ?? key) : "", r.note);
   }
 
   // Write back the status of shipments that changed.

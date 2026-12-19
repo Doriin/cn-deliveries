@@ -167,7 +167,7 @@
     "deliveredNeedsCod": "The shipment is delivered, so its payments must cover the COD. Undo the delivery first, or lower the COD.",
     "nothingToUndo": "There is no step to undo.",
     "undoReasonRequired": "Write why the step is undone.",
-    "payoutTooBig": "The amount is more than we owe the client.",
+    "payoutTooBig": "The amount is more than can be paid to the client now.",
     "balanceChanged": "The client's balance changed. Check the amount and try again.",
     "payoutCancelled": "This reimbursement was already cancelled.",
     "cancelReasonRequired": "Write why it is cancelled.",
@@ -212,7 +212,9 @@
     "tooManyTries": "Too many wrong tries. Try again in a few minutes.",
     "invalidCode": "The code is wrong or has expired. Type the code the app shows now.",
     "codeExpired": "Too much time has passed. Sign in again with your email and password.",
-    "twoStepRequired": "Admin accounts need two-step verification."
+    "twoStepRequired": "Admin accounts need two-step verification.",
+    "bankConfirmed": "This payment was confirmed in the bank: its amount and method can no longer change.",
+    "nothingChecked": "Tick at least one payment."
   },
   "sheetErrors": {
     "missing_recipientName": "Recipient name is missing",
@@ -227,7 +229,9 @@
     "cod_too_high": "COD amount too high",
     "invalid_pieces": "Invalid number of pieces (1–999)",
     "text_too_long": "Text too long (at most 500 characters)",
-    "save_failed": "The row could not be saved. Check the data or call us"
+    "save_failed": "The row could not be saved. Check the data or call us",
+    "changed_after_pickup": "Change not applied: the parcel was already picked up. Call the office.",
+    "change_not_applied": "The change could not be applied. Call the office."
   },
   "dashboard": {
     "title": "Dashboard",
@@ -421,7 +425,20 @@
     "codDue": "To collect",
     "createdFrom": "Created from",
     "createdTo": "to",
-    "piecesShort": "Pcs"
+    "piecesShort": "Pcs",
+    "bankWaiting": "Waiting for the bank",
+    "bankConfirmedOn": "Confirmed in the bank {date}",
+    "bankConfirmedNote": "This payment was confirmed in the bank. Only the receipt number can change.",
+    "changeSheet": "Changed by the client in their Google Sheet",
+    "sheetChangedTitle": "The client changed the order in their sheet after pickup",
+    "sheetChangedHint": "The change was not applied. Check with the client and the driver, correct the order if needed, then press “Done”.",
+    "sheetCompare": "Order → client's sheet",
+    "sheetSame": "The order already matches the sheet.",
+    "sheetRemovedTitle": "The order's row is gone from the client's sheet",
+    "sheetRemovedHint": "The order was not cancelled. Ask the client whether to cancel it or deliver it anyway.",
+    "sheetDone": "Done",
+    "sheetKeep": "Deliver it anyway",
+    "undoneByCourier": "tapped by mistake in the driver app"
   },
   "clients": {
     "title": "Clients",
@@ -620,7 +637,15 @@
     "owedNow": "Owed now",
     "heldReimbursed": "{amount} reimbursed to clients",
     "receiveTitle": "Receive the cash from {name}",
-    "note": "Note (optional)"
+    "note": "Note (optional)",
+    "bankTitle": "Card and transfer payments to check in the bank",
+    "bankHint": "Tick the payments that reached the company account. Until then they are not paid out to the client.",
+    "bankAll": "Tick all",
+    "bankConfirm": "Confirm ticked payments",
+    "bankChecked": "{count, plural, one {# payment ticked} other {# payments ticked}} · {amount}",
+    "bankDone": "{count, plural, =0 {No new payment to confirm} one {# payment confirmed} other {# payments confirmed}}",
+    "statToPayPendingHint": "Not counting {amount} waiting for the bank",
+    "bankAt": "Collected"
   },
   "labels": {
     "print": "{count, plural, one {Print the label} other {Print # labels}}",
@@ -919,10 +944,13 @@
       "balanceChanged": "The client's balance changed. Check the amount and try again.",
       "typeSomething": "Type the number, name, phone or street.",
       "nothingFound": "None of your parcels match.",
-      "nothingSelected": "There are no parcels left here."
+      "nothingSelected": "There are no parcels left here.",
+      "undoTooLate": "It can no longer be undone. Call the office."
     },
     "security": "Password and security",
-    "othersParcel": "The recipient, address and amount appear once you take the parcel."
+    "othersParcel": "The recipient, address and amount appear once you take the parcel.",
+    "undo": "Undo",
+    "undone": "Undone. The parcel is as it was before"
   },
   "scan": {
     "title": "Scan parcels",
@@ -1225,7 +1253,11 @@
     "remindersTitle": "{count, plural, one {# date to renew} other {# dates to renew}}",
     "reminderSee": "See",
     "takenOne": "{to} took a parcel over from {from}",
-    "takenMany": "{count, plural, one {# parcel} other {# parcels}} taken over from another driver today"
+    "takenMany": "{count, plural, one {# parcel} other {# parcels}} taken over from another driver today",
+    "bankTask": "{count, plural, one {# card or transfer payment} other {# card or transfer payments}} to check in the bank",
+    "check": "Check",
+    "sheetChanged": "{name}: changed in the sheet after pickup",
+    "sheetRemoved": "{name}: row gone from the sheet"
   },
   "shell": {
     "more": "More",
@@ -1295,7 +1327,14 @@
     "cancelButton": "Cancel reimbursement",
     "volumeToGo": "{zones}: {count} of {from} orders for the lower price",
     "volumeApplied": "{zones}: {count, plural, one {# order} other {# orders}}, lower price applied (−{amount})",
-    "volumeOwnPrice": "{zones}: {count, plural, one {# order} other {# orders}}, this client already pays less"
+    "volumeOwnPrice": "{zones}: {count, plural, one {# order} other {# orders}}, this client already pays less",
+    "pendingHint": "Now · of which {amount} is waiting for the bank",
+    "pending": "{amount} paid by card or transfer is waiting for the bank check on the COD page. It can be paid out after that.",
+    "confirmTitle": "Pay {name}",
+    "confirmWhole": "Everything that can be paid to the client now.",
+    "confirmLeft": "{amount} will still be left to pay.",
+    "confirmButton": "Yes, record the payment",
+    "back": "Back"
   },
   "portal": {
     "nav": {

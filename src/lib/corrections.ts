@@ -6,12 +6,15 @@ export type PaymentValues = { amount: number; method: PaymentMethod; receiptNo: 
 
 /**
  * Whether a recorded payment may change to `next` (null = deleted). Returns an error key (under `errors.`) or null.
- * Cash the office already received keeps its amount and method; a delivered order keeps enough COD to cover it.
+ * Cash the office already received, and a card or transfer payment it confirmed with the bank, keep their amount and method;
+ * a delivered order keeps enough COD to cover it.
  */
 export function checkPaymentChange(i: {
   current: PaymentValues;
   next: PaymentValues | null;
   handedOver: boolean;
+  /** A card or transfer payment the office saw arrive in the bank. */
+  confirmed?: boolean;
   status: ShipmentStatus;
   /** bani */
   codAmount: number;
@@ -23,7 +26,9 @@ export function checkPaymentChange(i: {
     if (next.amount <= 0) return "invalidAmount";
     if (next.method === "CASH_RECEIPT" && !next.receiptNo) return "receiptRequired";
   }
-  if (i.handedOver && (!next || next.amount !== current.amount || next.method !== current.method)) return "handedOver";
+  const changed = !next || next.amount !== current.amount || next.method !== current.method;
+  if (i.handedOver && changed) return "handedOver";
+  if (i.confirmed && changed) return "bankConfirmed";
   if (i.status === "DELIVERED" && i.paidOthers + (next?.amount ?? 0) < i.codAmount) return "deliveredNeedsCod";
   return null;
 }
@@ -73,14 +78,14 @@ const WITH_DELIVERY_MS = 2 * 60_000;
 
 /**
  * The payments taken together with a delivery step: recorded by the same person within two minutes of it. Cash the office
- * already received is left alone.
+ * already received, and card or transfer money it confirmed with the bank, is left alone.
  */
-export function deliveryPayments<P extends { recordedById: string | null; collectedAt: Date; handoverId: string | null }>(
+export function deliveryPayments<P extends { recordedById: string | null; collectedAt: Date; handoverId: string | null; confirmedAt?: Date | null }>(
   event: { userId: string | null; createdAt: Date },
   payments: P[],
 ): P[] {
   if (!event.userId) return [];
-  return payments.filter((p) => !p.handoverId && p.recordedById === event.userId && Math.abs(p.collectedAt.getTime() - event.createdAt.getTime()) <= WITH_DELIVERY_MS);
+  return payments.filter((p) => !p.handoverId && !p.confirmedAt && p.recordedById === event.userId && Math.abs(p.collectedAt.getTime() - event.createdAt.getTime()) <= WITH_DELIVERY_MS);
 }
 
 type UndoEvent = { id: string; toStatus: ShipmentStatus; reason: string | null; createdAt: Date; undoneAt: Date | null };
@@ -96,4 +101,15 @@ export function undoTarget<E extends UndoEvent>(events: E[], status: ShipmentSta
   if (last.toStatus !== status) return null;
   const prev = active[active.length - 2]!;
   return { event: last, back: prev.toStatus, reason: prev.reason };
+}
+
+/** Steps a driver can take back themselves, right after tapping the wrong reason. */
+export const COURIER_UNDO: ShipmentStatus[] = ["FAILED_ATTEMPT", "REFUSED"];
+export const COURIER_UNDO_MS = 2 * 60_000;
+/** Kept as the undo reason when the driver took their own step back; the office reads it in its own language. */
+export const COURIER_UNDO_REASON = "@courier";
+
+/** The driver may take back their own failed or refused delivery within two minutes. */
+export function courierCanUndo(e: { toStatus: ShipmentStatus; userId: string | null; createdAt: Date }, courierId: string, now: Date): boolean {
+  return e.userId === courierId && COURIER_UNDO.includes(e.toStatus) && now.getTime() - e.createdAt.getTime() <= COURIER_UNDO_MS;
 }

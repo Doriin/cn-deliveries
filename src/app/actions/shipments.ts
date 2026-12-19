@@ -6,7 +6,7 @@ import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { date, int, str } from "@/lib/form";
 import { parseKg, parseMDL } from "@/lib/money";
-import { ActionError, assignCourier, changeStatus, createShipment, fixPayment, recordCod, scheduleShipment, undoLastStatus, updateShipment, type ShipmentInput } from "@/lib/shipments";
+import { ActionError, assignCourier, changeStatus, createShipment, fixPayment, recordCod, resolveSheetIssue, scheduleShipment, undoLastStatus, updateShipment, type ShipmentInput } from "@/lib/shipments";
 import { bulkOutcome, pickedCourier } from "@/lib/bulk";
 import { looksLikePhone, MAX } from "@/lib/portal";
 import { STATUSES } from "@/lib/status";
@@ -192,6 +192,17 @@ export async function fixPaymentAction(_: FormState, form: FormData): Promise<Fo
 }
 
 /** Undoes the order's latest status step, with a reason. Office only. */
+/** The office settled what the client's sheet says about this order. */
+export async function resolveSheetAction(_: FormState, form: FormData): Promise<FormState> {
+  await requireUser(OFFICE_ROLES);
+  const id = str(form, "id");
+  if (!id) return { error: "notFound" };
+  await resolveSheetIssue(id);
+  revalidatePath(`/shipments/${id}`);
+  revalidatePath("/");
+  return { ok: true };
+}
+
 export async function undoStatusAction(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser(OFFICE_ROLES);
   const id = str(form, "id")!;

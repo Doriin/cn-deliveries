@@ -32,7 +32,7 @@ export default async function PortalAccountPage({ searchParams }: { searchParams
     loadAccounts({ id: client.id }),
     db.zone.findMany({ where: { volumePrice: { not: null } }, orderBy: { sortOrder: "asc" }, include: { clientPrices: { where: { clientId: client.id } } } }),
   ]);
-  const { balance } = account!;
+  const { balance, pending } = account!;
   const ledger = withoutCancelled(account!.ledger);
 
   const thisMonth = todayMD().slice(0, 7);
@@ -79,7 +79,7 @@ export default async function PortalAccountPage({ searchParams }: { searchParams
           {past ? (
             <Stat label={s.closing < 0 ? t("toPay") : t("toReceive")} value={formatMDL(Math.abs(s.closing))} hint={t("monthEnd")} />
           ) : (
-            <Stat label={balance < 0 ? t("toPay") : t("toReceive")} value={formatMDL(Math.abs(balance))} hint={ta("now")} />
+            <Stat label={balance < 0 ? t("toPay") : t("toReceive")} value={formatMDL(Math.abs(balance))} hint={pending > 0 ? ta("pendingHint", { amount: formatMDL(pending) }) : ta("now")} />
           )}
         </div>
         <Stat label={t("collected")} value={formatMDL(s.collected)} hint={monthName} />

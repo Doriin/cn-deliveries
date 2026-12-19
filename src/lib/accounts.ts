@@ -1,4 +1,4 @@
-import type { FeeMode, ShipmentStatus } from "@prisma/client";
+import type { FeeMode, PaymentMethod, ShipmentStatus } from "@prisma/client";
 import { todayMD } from "./dates";
 import { VOLUME_ORDERS } from "./pricing";
 
@@ -16,6 +16,8 @@ export type OrderRow = {
   closedAt: Date;
   /** COD collected from the recipient. */
   codPaid: number;
+  /** Part of `codPaid` paid by card or transfer that the office has not yet seen arrive in the bank. */
+  codPending?: number;
   deliveryFee: number;
   /** Fee if the client reaches VOLUME_ORDERS that month. Null: the order's zone doesn't count. */
   volumeFee: number | null;
@@ -72,11 +74,23 @@ export function splitPayout(amount: number, cashHeld: number): { fromCash: numbe
   return { fromCash, fromOffice: amount - fromCash };
 }
 
-/** Whether a reimbursement may be recorded. `expected` is the balance the person saw. Returns an error key or null. */
-export function checkPayout(i: { amount: number; balance: number; expected: number }): string | null {
+/** Card and transfer payments count for the client only once the office has seen the money arrive in the bank. */
+export const BANK_METHODS: PaymentMethod[] = ["CARD", "TRANSFER"];
+export const needsBankCheck = (method: PaymentMethod): boolean => BANK_METHODS.includes(method);
+
+/** COD of delivered orders paid by card or transfer and not yet confirmed by the office, bani. */
+export function awaitingBank(orders: Pick<OrderRow, "status" | "codPending">[]): number {
+  return orders.reduce((sum, o) => sum + (o.status === "DELIVERED" ? (o.codPending ?? 0) : 0), 0);
+}
+
+/** What may be paid to a client now: the balance, less the money still waiting for the bank. Never below zero. */
+export const payableNow = (balance: number, pending: number): number => Math.max(0, balance - pending);
+
+/** Whether a reimbursement may be recorded. `expected` is the payable amount the person saw. Returns an error key or null. */
+export function checkPayout(i: { amount: number; payable: number; expected: number }): string | null {
   if (i.amount <= 0) return "invalidAmount";
-  if (i.balance !== i.expected) return "balanceChanged";
-  if (i.amount > i.balance) return "payoutTooBig";
+  if (i.payable !== i.expected) return "balanceChanged";
+  if (i.amount > i.payable) return "payoutTooBig";
   return null;
 }
 

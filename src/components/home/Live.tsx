@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { AlertTriangle, ArrowLeftRight, Banknote, CalendarClock, ChevronRight, CircleCheck, MapPinOff, PackagePlus, Phone, Plus, RefreshCw, Truck, UserPlus } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Banknote, CalendarClock, ChevronRight, CircleCheck, FileSpreadsheet, Landmark, MapPinOff, PackagePlus, Phone, Plus, RefreshCw, Truck, UserPlus } from "lucide-react";
 import type { PaymentMethod } from "@prisma/client";
 import type { Day, DayCourier, DayTask } from "@/lib/day";
 import type { TakenParcel } from "@/lib/claims";
@@ -161,6 +161,16 @@ function Attention({ day, t, tr, ts, f, extra: rows = [] }: { day: Day; t: T; tr
           </li>
         );
       }
+      case "sheet": {
+        const p = k.parcel;
+        return (
+          <li key={`s${p.id}`} data-tone="bad">
+            <FileSpreadsheet size={16} aria-hidden />
+            <div className="txt"><b>{t(p.sheetIssue === "CHANGED" ? "sheetChanged" : "sheetRemoved", { name: p.who })}</b><span>{p.client} · {ts(p.status)}</span></div>
+            <div className="acts"><LinkButton href={`/shipments/${p.id}`} variant="secondary" size="sm">{t("open")}</LinkButton></div>
+          </li>
+        );
+      }
       case "confirm": {
         const p = k.parcel;
         return (
@@ -208,6 +218,14 @@ function Attention({ day, t, tr, ts, f, extra: rows = [] }: { day: Day; t: T; tr
             <RefreshCw size={16} aria-hidden />
             <div className="txt"><b>{t("syncErrors", { count: k.count })}</b></div>
             <div className="acts"><LinkButton href="/sync" variant="secondary" size="sm">{t("open")}</LinkButton></div>
+          </li>
+        );
+      case "bank":
+        return (
+          <li key="bank" data-tone="cash">
+            <Landmark size={16} aria-hidden />
+            <div className="txt"><b>{t("bankTask", { count: k.count })}</b><span>{f.mdl(k.amount)}</span></div>
+            <div className="acts"><LinkButton href="/cod" variant="secondary" size="sm">{t("check")}</LinkButton></div>
           </li>
         );
     }

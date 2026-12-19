@@ -223,6 +223,15 @@ The owner asked to go on with the review's second priority.
 - Verified on a copy of the database: large anonymous requests get 413, small ones pass; a driver gets 403 on another driver's photo and 200 on their own; a fuel receipt with GPS data is saved without it. The built image runs as `node`, answers `/api/health`, writes only to uploads, loads `sharp`, refuses `cn_local_pw`. 278 tests and typecheck pass.
 - Not verified: Caddy, the backup and the firewall scripts (no server yet; shellcheck passes).
 
+## Money and Sheets fixes from the review (2026-12-19)
+The owner chose the review's first wave. Decisions: card and transfer payments are paid to the client only after the office confirms them in the bank; a Sheets row changed after import changes its order until pickup, after that only the office is told; a row that disappears never cancels its order.
+- [x] Card and transfer COD waits for the bank: `CodPayment.confirmedAt`/`confirmedById` (existing ones counted as confirmed). Client account gives `pending` and `payable` (`src/lib/accounts.ts`, `loadAccounts()`); payouts, "Lasă banii" and the driver's pay screen use `payable`. The COD page lists them to tick and confirm (`BankChecks`); the homepage shows a task; the order shows "waiting for the bank" or the confirmation date; a confirmed payment keeps its amount and method, and undoing the delivery leaves it.
+- [x] Paying a client asks for confirmation first (`PayoutForm`: amount, method, IBAN, what is left), and refuses more than can be paid now.
+- [x] Sheets: a row's values are kept on its order (`sheetInput`). Before pickup a change is applied through `updateShipment()` (history kind `SHEET`); after pickup the order gets `sheetIssue = CHANGED`, the row a note for the client, the office an alert with the difference and "Am rezolvat"; a missing row gives `REMOVED` (office keeps it: `KEPT`). A row key used again by a finished order makes a new order instead of reusing the old one. Rules in `src/worker/sheets/changes.ts`.
+- [x] Driver: after "Nu răspunde"/other failed or refused reason the toast has "Anulează" for 10 s; the driver can take back their own step within 2 minutes (`courierUndo`, `courierCanUndo()`), shown in the office history as tapped by mistake.
+- Verified in the browser: bank list and confirm, payout dialog and limit, homepage tasks, sheet alerts and both resolutions, driver undo. 299 tests and typecheck pass.
+- Not verified: against a real Google Sheet (no service account yet); the portal's "waiting for the bank" line.
+
 ## Phase 3 — Clients & recipients
 - [x] Public tracking page (built early, see design pass)
 - [x] COD payouts & monthly statements (office side, see Client accounts)

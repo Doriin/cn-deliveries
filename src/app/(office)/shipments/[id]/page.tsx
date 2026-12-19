@@ -3,15 +3,17 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { AlertTriangle, CalendarDays, ExternalLink, MapPin, Pencil, PencilLine, Phone, Printer } from "lucide-react";
+import { AlertTriangle, CalendarDays, ExternalLink, FileSpreadsheet, MapPin, Pencil, PencilLine, Phone, Printer } from "lucide-react";
 import { db } from "@/lib/db";
 import { ActionForm } from "@/components/ActionForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { StatusBadge, statusFill } from "@/components/StatusBadge";
 import { RouteLine, type RouteStop } from "@/components/RouteLine";
 import { BackLink, Card, Field, Input, LinkButton, Select, btnClass, colMDL, cx } from "@/components/ui";
-import { recordCodAction } from "@/app/actions/shipments";
+import { recordCodAction, resolveSheetAction } from "@/app/actions/shipments";
+import { changedFields, snapshot, type SheetSnapshot } from "@/worker/sheets/changes";
 import { allowedNext, codDue, COD_NOT_DUE, MAIN_FLOW, STATUS_TONE, wasPickedUp } from "@/lib/status";
+import { needsBankCheck } from "@/lib/accounts";
 import { chargedFees } from "@/lib/clientAccounts";
 import { mapsUrl } from "@/lib/courier";
 import { fmtDateTime, fmtDayShort } from "@/lib/dates";
@@ -19,8 +21,8 @@ import { dateInput } from "@/lib/form";
 import { baniToInput, formatKg, formatMDL } from "@/lib/money";
 import { zoneName } from "@/lib/zones";
 import { StatusChanger } from "./StatusChanger";
-import { ChangeLines, PaymentFix, UndoStep } from "./Corrections";
-import { undoTarget } from "@/lib/corrections";
+import { ChangeLines, DetailLines, PaymentFix, UndoStep } from "./Corrections";
+import { COURIER_UNDO_REASON, undoTarget } from "@/lib/corrections";
 import { trackPath } from "@/lib/trackLink";
 import { DeliveryAssignmentForm } from "./DeliveryAssignmentForm";
 import { LIST_COOKIE, savedQuery } from "../listMemory";
@@ -69,6 +71,9 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
   const active = s.events.filter((e) => !e.undoneAt);
   const undo = undoTarget(s.events, s.status);
   const codPaid = s.codPayments.reduce((a, p) => a + p.amount, 0);
+  // What the client's sheet says now against the order, while a change made after pickup waits for the office: field → [order, sheet].
+  const sheetNow = s.sheetIssue === "CHANGED" && s.sheetPending ? (s.sheetPending as SheetSnapshot) : null;
+  const sheetDiff = sheetNow && Object.fromEntries(changedFields(snapshot(s), sheetNow).map((f) => [f, [snapshot(s)[f], sheetNow[f]] as [string | number | null, string | number | null]]));
   const codLeft = codDue(s.status, s.codAmount, codPaid);
   const fixed = (bani: number) => formatMDL(bani, { fixed: true });
   /** Delivery failed, blocked or going back: the missing COD is not expected, and nothing is owed to the client for it. */
@@ -121,6 +126,31 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
           </div>
         )}
       </section>
+
+      {(s.sheetIssue === "CHANGED" || s.sheetIssue === "REMOVED") && (
+        <div className="ui-alert ui-alert-error mb-5">
+          <FileSpreadsheet className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold">{t(s.sheetIssue === "CHANGED" ? "sheetChangedTitle" : "sheetRemovedTitle")}</div>
+            <p className="mt-0.5 font-normal">{t(s.sheetIssue === "CHANGED" ? "sheetChangedHint" : "sheetRemovedHint")}</p>
+            {sheetDiff && (
+              Object.keys(sheetDiff).length > 0 ? (
+                <div className="mt-2 font-normal">
+                  <div className="text-xs font-medium opacity-80">{t("sheetCompare")}</div>
+                  {DetailLines({ data: sheetDiff, t, tc, zoneLabel: (code) => code, dayLabel: (iso) => fmtDayShort(new Date(`${iso}T00:00:00Z`), locale) }).map((l, i) => <div key={i}>{l}</div>)}
+                </div>
+              ) : (
+                <p className="mt-2 font-normal">{t("sheetSame")}</p>
+              )
+            )}
+            <ActionForm action={resolveSheetAction} className="mt-3 flex flex-wrap gap-2">
+              <input type="hidden" name="id" value={s.id} />
+              {s.sheetIssue === "CHANGED" && <LinkButton href={`/shipments/${s.id}/edit`} variant="secondary" size="sm">{t("editOrder")}</LinkButton>}
+              <SubmitButton variant="secondary" size="sm">{t(s.sheetIssue === "CHANGED" ? "sheetDone" : "sheetKeep")}</SubmitButton>
+            </ActionForm>
+          </div>
+        </div>
+      )}
 
       <div className="grid items-start gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
@@ -195,7 +225,7 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
                         </div>
                         {ev.undoneAt && (
                           <div className="mt-0.5 text-[13px] text-red-700">
-                            {t("undoneBy", { name: ev.undoneBy?.name ?? "—", time: fmt(ev.undoneAt) })}{ev.undoReason && `: ${ev.undoReason}`}
+                            {t("undoneBy", { name: ev.undoneBy?.name ?? "—", time: fmt(ev.undoneAt) })}{ev.undoReason && `: ${ev.undoReason === COURIER_UNDO_REASON ? t("undoneByCourier") : ev.undoReason}`}
                           </div>
                         )}
                         {ev.note && <div className="mt-0.5 whitespace-pre-line text-slate-600">{ev.note}</div>}
@@ -254,6 +284,9 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
                       <li key={p.id} className="py-2">
                         <div className="flex justify-between gap-2"><span className="font-medium">{tc(`method.${p.method}`)}</span><span className="font-semibold tabular-nums">{fixed(p.amount)}</span></div>
                         <div className="text-xs text-slate-600">{fmt(p.collectedAt)}{p.receiptNo && ` · ${t("receiptNo")} ${p.receiptNo}`}{p.courier && ` · ${p.courier.name}`}</div>
+                        {needsBankCheck(p.method) && (
+                          <div className={cx("text-xs font-medium", p.confirmedAt ? "text-emerald-700" : "text-amber-800")}>{p.confirmedAt ? t("bankConfirmedOn", { date: fmt(p.confirmedAt) }) : t("bankWaiting")}</div>
+                        )}
                         <PaymentFix shipmentId={s.id} payment={p} t={t} tc={tc} />
                       </li>
                     ))}

@@ -157,7 +157,7 @@ export function onTheList(p: { status: ShipmentStatus; inVan: boolean; later: bo
   return p.inVan || p.status === "RETURNING" || !p.later;
 }
 
-/** What to leave with the client at this stop, bani: their balance, where a parcel is picked up from them. */
+/** What to leave with the client at this stop, bani: what may be paid to them now, where a parcel is picked up from them. */
 export function cashToLeave(status: ShipmentStatus, balance: number | undefined): number {
   return courierSection(status) === "pickup" ? Math.max(0, balance ?? 0) : 0;
 }
@@ -190,7 +190,7 @@ export async function loadCourierDay(courierId: string): Promise<CourierDay> {
     .filter(onTheList);
 
   const pickups = [...new Set(rows.filter((s) => courierSection(s.status) === "pickup").map((s) => s.clientId))];
-  const balances = new Map(pickups.length ? (await loadAccounts({ id: { in: pickups } })).map((a) => [a.client.id, a.balance]) : []);
+  const balances = new Map(pickups.length ? (await loadAccounts({ id: { in: pickups } })).map((a) => [a.client.id, a.payable]) : []);
 
   const stops = orderStops(
     rows.map((s): CourierStop => {

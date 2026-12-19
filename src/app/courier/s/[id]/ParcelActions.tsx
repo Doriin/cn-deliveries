@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ArrowLeft, ChevronRight, Signature } from "lucide-react";
 import type { ShipmentStatus } from "@prisma/client";
 import { courierUpdate } from "@/app/actions/courier";
+import { courierUndo } from "@/app/actions/courierUndo";
 import type { FormState } from "@/components/ActionForm";
 import { PhotoInput } from "@/components/PhotoInput";
 import { SignaturePad } from "@/components/SignaturePad";
@@ -14,6 +15,7 @@ import { guard, PARCEL_CHANGED, useErrorText } from "@/components/courier/guard"
 import { Sheet } from "@/components/courier/Sheet";
 import { Spinner } from "@/components/ui";
 import { laterDays } from "@/lib/courier";
+import { COURIER_UNDO } from "@/lib/corrections";
 import { calendarDate, todayMD } from "@/lib/dates";
 import { baniToInput, formatMDL, parseMDL } from "@/lib/money";
 import { FAILURE_REASONS, HOLD_REASONS, REFUSAL_REASONS } from "@/lib/status";
@@ -62,7 +64,20 @@ export function ParcelActions({ id, delivering, primary, others, cod, recipientN
   useEffect(() => {
     if (state.ok) {
       vibrate();
-      toast.success(t(`done.${sent.current}`, { address }));
+      // A reason tapped by mistake can be taken back from the list for a few seconds.
+      const undo = COURIER_UNDO.includes(sent.current) && {
+        duration: 10_000,
+        action: {
+          label: t("undo"),
+          onClick: async () => {
+            const r = await courierUndo(id).catch(() => ({ error: "saveFailed" }));
+            if (r.error) toast.error(errorText(r.error));
+            else toast.success(t("undone"));
+            router.refresh();
+          },
+        },
+      };
+      toast.success(t(`done.${sent.current}`, { address }), undo || undefined);
       leaveFor(router, home);
       return;
     }

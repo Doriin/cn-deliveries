@@ -6,14 +6,15 @@ import { Building2, ChevronLeft, ChevronRight, Package } from "lucide-react";
 import { ActionForm } from "@/components/ActionForm";
 import { CopyButton } from "@/components/CopyButton";
 import { SubmitButton } from "@/components/SubmitButton";
-import { BackLink, Badge, Card, Field, Input, LinkButton, PageHeader, Select, Table, Td, Th, Tracking, colMDL, cx } from "@/components/ui";
+import { BackLink, Badge, Card, Field, Input, LinkButton, PageHeader, Table, Td, Th, Tracking, colMDL, cx } from "@/components/ui";
 import { Stat } from "@/components/office/Stat";
-import { cancelPayoutAction, recordPayoutAction } from "@/app/actions/accounts";
+import { cancelPayoutAction } from "@/app/actions/accounts";
+import { PayoutForm } from "@/components/office/PayoutForm";
 import { formatPercent, summarize } from "@/lib/accounts";
 import { loadAccounts, type ClientAccount } from "@/lib/clientAccounts";
 import { fmtDateTime, fmtMonth, isMonth, monthBounds, shiftMonth, todayMD } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { baniToInput, formatMDL } from "@/lib/money";
+import { formatMDL } from "@/lib/money";
 import { VOLUME_ORDERS } from "@/lib/pricing";
 import { zoneName } from "@/lib/zones";
 
@@ -41,7 +42,7 @@ export default async function ClientAccountPage({ params, searchParams }: { para
     db.client.findUnique({ where: { id }, select: { iban: true } }),
   ]);
   if (!account) notFound();
-  const { client, ledger, balance } = account;
+  const { client, ledger, balance, pending, payable } = account;
 
   const thisMonth = todayMD().slice(0, 7);
   const month = isMonth(m) && m < thisMonth ? m : thisMonth;
@@ -79,7 +80,7 @@ export default async function ClientAccountPage({ params, searchParams }: { para
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label={balance < 0 ? t("owesUs") : t("owed")} value={colMDL(Math.abs(balance))} hint={t("now")} />
+        <Stat label={balance < 0 ? t("owesUs") : t("owed")} value={colMDL(Math.abs(balance))} hint={pending > 0 ? t("pendingHint", { amount: formatMDL(pending) }) : t("now")} />
         <Stat label={t("collected")} value={colMDL(s.collected)} hint={monthName} />
         <Stat label={t("reimbursed")} value={colMDL(s.reimbursed)} hint={monthName} />
         {client.feeMode === "INVOICE" || s.invoice > 0 ? (
@@ -93,7 +94,7 @@ export default async function ClientAccountPage({ params, searchParams }: { para
         title={t("record")}
         className="mt-6"
         actions={
-          balance > 0 &&
+          payable > 0 &&
           (bank?.iban ? (
             <span className="flex items-center gap-1">
               <span className="text-xs font-medium text-slate-600">IBAN</span>
@@ -105,23 +106,13 @@ export default async function ClientAccountPage({ params, searchParams }: { para
           ))
         }
       >
-        {balance > 0 ? (
-          <ActionForm action={recordPayoutAction} className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[10rem_14rem_1fr_auto]">
-            <input type="hidden" name="clientId" value={client.id} />
-            <input type="hidden" name="expected" value={balance} />
-            {/* Keyed by the balance so the fields start over after a save: the whole balance, which is what is usually paid out. */}
-            <Field label={t("amount")}><Input key={balance} name="amount" inputMode="decimal" autoComplete="off" required defaultValue={baniToInput(balance)} className="w-full tabular-nums" /></Field>
-            <Field label={t("method")}>
-              <Select name="method" defaultValue="TRANSFER">
-                <option value="TRANSFER">{t("methods.TRANSFER")}</option>
-                <option value="CASH">{t("methods.CASH")}</option>
-              </Select>
-            </Field>
-            <Field label={t("note")}><Input key={balance} name="note" autoComplete="off" /></Field>
-            <SubmitButton>{t("recordButton")}</SubmitButton>
-          </ActionForm>
+        {payable > 0 ? (
+          <>
+            <PayoutForm key={payable} clientId={client.id} name={client.name} iban={bank?.iban ? groupIban(bank.iban) : null} payable={payable} />
+            {pending > 0 && <p className="mt-3 text-sm text-slate-600">{t("pending", { amount: formatMDL(pending) })}</p>}
+          </>
         ) : (
-          <p className="text-sm text-slate-600">{t("nothingOwed")}</p>
+          <p className="text-sm text-slate-600">{t(balance > 0 && pending > 0 ? "pending" : "nothingOwed", { amount: formatMDL(pending) })}</p>
         )}
       </Card>
 

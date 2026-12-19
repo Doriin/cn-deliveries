@@ -1,4 +1,4 @@
-import type { FeeMode, PaymentMethod, Prisma, Shipment, ShipmentSource, ShipmentStatus, ShipmentType } from "@prisma/client";
+import { Prisma, type ChangeKind, type FeeMode, type PaymentMethod, type Shipment, type ShipmentSource, type ShipmentStatus, type ShipmentType } from "@prisma/client";
 import { db } from "./db";
 import { calculateFee, volumeFee } from "./pricing";
 import { checkCodPayment, FINAL_STATUSES, validateTransition, wasPickedUp } from "./status";
@@ -117,8 +117,15 @@ export async function createShipment(
  * `details` can be worked out from the order as it is at that moment (and may throw ActionError to refuse).
  * `version` is the order's `updatedAt` (ms) as the person saw it: a save over changes made meanwhile is refused.
  * The order keeps the fee it was charged unless the client, zone or weight changed or another fee was typed.
+ * `also`: how the history names the change (a client's sheet), and more fields to save with it.
  */
-export async function updateShipment(id: string, details: ShipmentInput | ((current: Shipment) => ShipmentInput), userId?: string | null, version?: number | null) {
+export async function updateShipment(
+  id: string,
+  details: ShipmentInput | ((current: Shipment) => ShipmentInput),
+  userId?: string | null,
+  version?: number | null,
+  also: { kind?: ChangeKind; data?: Pick<Prisma.ShipmentUncheckedUpdateInput, "sheetInput" | "sheetIssue" | "sheetPending"> } = {},
+) {
   return db.$transaction(async (tx) => {
     await lockShipment(tx, id);
     const current = await tx.shipment.findUniqueOrThrow({ where: { id }, include: { codPayments: { select: { amount: true } } } });
@@ -135,10 +142,10 @@ export async function updateShipment(id: string, details: ShipmentInput | ((curr
     const saved = await tx.shipment.update({
       where: { id },
       // The order keeps the COD percentage it was created with, unless it moves to another client.
-      data: { ...data, codFeeBps: data.clientId === current.clientId ? current.codFeeBps : data.codFeeBps, sheetNeedsSync: current.source === "SHEET" ? true : current.sheetNeedsSync },
+      data: { ...also.data, ...data, codFeeBps: data.clientId === current.clientId ? current.codFeeBps : data.codFeeBps, sheetNeedsSync: current.source === "SHEET" ? true : current.sheetNeedsSync },
     });
     if (Object.keys(changed).length) {
-      await tx.shipmentChange.create({ data: { shipmentId: id, kind: "DETAILS", data: await readableIds(changed, tx), userId: userId ?? null } });
+      await tx.shipmentChange.create({ data: { shipmentId: id, kind: also.kind ?? "DETAILS", data: await readableIds(changed, tx), userId: userId ?? null } });
     }
     return saved;
   });
@@ -400,7 +407,7 @@ export function fixPayment(p: { paymentId: string; next: PaymentValues | null; u
     const current: PaymentValues = { amount: pay.amount, method: pay.method, receiptNo: pay.receiptNo };
     const next = p.next && { ...p.next, receiptNo: p.next.receiptNo || null };
     const paidOthers = pay.shipment.codPayments.filter((x) => x.id !== pay.id).reduce((a, x) => a + x.amount, 0);
-    const err = checkPaymentChange({ current, next, handedOver: !!pay.handoverId, status: pay.shipment.status, codAmount: pay.shipment.codAmount, paidOthers });
+    const err = checkPaymentChange({ current, next, handedOver: !!pay.handoverId, confirmed: !!pay.confirmedAt, status: pay.shipment.status, codAmount: pay.shipment.codAmount, paidOthers });
     if (err) throw new ActionError(err);
     if (!next) {
       await tx.codPayment.delete({ where: { id: pay.id } });
@@ -411,6 +418,19 @@ export function fixPayment(p: { paymentId: string; next: PaymentValues | null; u
     await tx.codPayment.update({ where: { id: pay.id }, data: next });
     await tx.shipmentChange.create({ data: { shipmentId: pay.shipmentId, kind: "PAYMENT_EDITED", data: { before: current, after: next }, userId: p.userId ?? null } });
   });
+}
+
+/**
+ * The office looked at what the client's sheet says: a change made after pickup is settled (the sheet's values become the
+ * ones to compare with), and an order whose row is gone is kept. Its updatedAt stays: the order itself did not change.
+ */
+export async function resolveSheetIssue(id: string): Promise<void> {
+  const s = await db.shipment.findUnique({ where: { id }, select: { id: true, sheetIssue: true, sheetPending: true, updatedAt: true } });
+  if (s?.sheetIssue === "CHANGED") {
+    await db.shipment.update({ where: { id }, data: { sheetIssue: null, sheetInput: s.sheetPending ?? Prisma.DbNull, sheetPending: Prisma.DbNull, updatedAt: s.updatedAt } });
+  } else if (s?.sheetIssue === "REMOVED") {
+    await db.shipment.update({ where: { id }, data: { sheetIssue: "KEPT", updatedAt: s.updatedAt } });
+  }
 }
 
 /**

@@ -1,9 +1,10 @@
-import type { Prisma, ShipmentStatus } from "@prisma/client";
+import type { Prisma, SheetIssue, ShipmentStatus } from "@prisma/client";
 import { db } from "./db";
 import { calendarDate, dayBounds, todayMD } from "./dates";
 import { codDue, FINAL_STATUSES } from "./status";
 import { dayGroup, type DayGroup } from "./dayGroups";
 import { cashHeld } from "./cash";
+import { BANK_METHODS } from "./accounts";
 import { arrangeStops, loadRouteOrders } from "./routeOrder";
 
 /**
@@ -64,6 +65,8 @@ export type DayParcel = {
   /** Same moment as a position on the 09–18 line (0–100). */
   at: number;
   noZone: boolean;
+  /** Something in the client's sheet the office has to look at. */
+  sheetIssue: SheetIssue | null;
   notes: string | null;
   pieces: number;
   weightGrams: number;
@@ -90,11 +93,13 @@ export type DayCourier = {
 
 export type DayTask =
   | { kind: "problem"; parcel: DayParcel }
+  | { kind: "sheet"; parcel: DayParcel }
   | { kind: "confirm"; parcel: DayParcel }
   | { kind: "assign"; parcel: DayParcel }
   | { kind: "zone"; parcel: DayParcel }
   | { kind: "cash"; courier: DayCourier }
-  | { kind: "sync"; count: number };
+  | { kind: "sync"; count: number }
+  | { kind: "bank"; count: number; amount: number };
 
 export type Day = {
   /** YYYY-MM-DD in Moldova time. */
@@ -125,7 +130,7 @@ export async function loadDay(): Promise<Day> {
     codPayments: { select: { amount: true, collectedAt: true } },
     events: { where: { toStatus: "FAILED_ATTEMPT", undoneAt: null }, select: { id: true } },
   } satisfies Prisma.ShipmentInclude;
-  const [rows, unpriced, allCouriers, held, syncErrors, createdToday, orders] = await Promise.all([
+  const [rows, unpriced, allCouriers, held, syncErrors, createdToday, orders, bank] = await Promise.all([
     db.shipment.findMany({ where: { OR: [{ status: { notIn: FINAL_STATUSES } }, { deliveredAt: { gte: start, lt: end } }] }, include }),
     db.shipment.findMany({
       where: { status: "DELIVERED", deliveredAt: { gte: new Date(start.getTime() - NO_ZONE_DAYS * 86_400_000), lt: start }, zoneId: null, feeOverridden: false },
@@ -136,6 +141,7 @@ export async function loadDay(): Promise<Day> {
     db.sheetSyncLog.count({ where: { startedAt: { gte: start }, errors: { gt: 0 } } }),
     db.shipment.count({ where: { createdAt: { gte: start, lt: end } } }),
     loadRouteOrders(date),
+    db.codPayment.aggregate({ where: { confirmedAt: null, method: { in: BANK_METHODS } }, _count: true, _sum: { amount: true } }),
   ]);
 
   const toParcel = (s: (typeof rows)[number], group: DayGroup): DayParcel => {
@@ -164,6 +170,7 @@ export async function loadDay(): Promise<Day> {
       at: onDayLine(moment),
       // Without a zone and without a fee typed by hand, the order is charged nothing.
       noZone: !s.zoneId && !s.feeOverridden,
+      sheetIssue: s.sheetIssue,
       notes: s.notes,
       pieces: s.pieces,
       weightGrams: s.weightGrams,
@@ -216,11 +223,13 @@ export async function loadDay(): Promise<Day> {
 
   const tasks: DayTask[] = [
     ...active.filter((p) => p.group === "bad").map((parcel) => ({ kind: "problem" as const, parcel })),
+    ...active.filter((p) => p.sheetIssue === "CHANGED" || p.sheetIssue === "REMOVED").map((parcel) => ({ kind: "sheet" as const, parcel })),
     ...active.filter((p) => p.status === "NEW").map((parcel) => ({ kind: "confirm" as const, parcel })),
     ...unassigned.filter((p) => p.status !== "NEW" && p.group !== "bad").map((parcel) => ({ kind: "assign" as const, parcel })),
     ...[...parcels, ...unpriced.map((s) => toParcel(s, "done"))].filter((p) => p.noZone).map((parcel) => ({ kind: "zone" as const, parcel })),
     ...dayCouriers.filter((c) => c.cash > 0).map((courier) => ({ kind: "cash" as const, courier })),
     ...(syncErrors > 0 ? [{ kind: "sync" as const, count: syncErrors }] : []),
+    ...(bank._count > 0 ? [{ kind: "bank" as const, count: bank._count, amount: bank._sum.amount ?? 0 }] : []),
   ];
 
   return {

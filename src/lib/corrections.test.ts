@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ShipmentStatus } from "@prisma/client";
-import { checkDetailsChange, checkPaymentChange, deliveryPayments, diffDetails, keepsFees, undoTarget } from "./corrections";
+import { checkDetailsChange, checkPaymentChange, courierCanUndo, deliveryPayments, diffDetails, keepsFees, undoTarget } from "./corrections";
 
 const pay = (amount: number, method: "CASH_RECEIPT" | "CASH_NO_RECEIPT" | "CARD" = "CASH_NO_RECEIPT", receiptNo: string | null = null) => ({ amount, method, receiptNo });
 
@@ -21,6 +21,13 @@ describe("payment corrections", () => {
     expect(checkPaymentChange({ ...handed, next: pay(100000, "CASH_RECEIPT", "11") })).toBe("handedOver");
     expect(checkPaymentChange({ ...handed, next: pay(134900, "CARD") })).toBe("handedOver");
     expect(checkPaymentChange({ ...handed, next: null })).toBe("handedOver");
+  });
+  it("keeps a card or transfer payment the office confirmed with the bank: only the receipt number can change", () => {
+    const confirmed = { ...base, confirmed: true, current: pay(134900, "CARD") };
+    expect(checkPaymentChange({ ...confirmed, next: pay(134900, "CARD", "R-7") })).toBeNull();
+    expect(checkPaymentChange({ ...confirmed, next: pay(100000, "CARD") })).toBe("bankConfirmed");
+    expect(checkPaymentChange({ ...confirmed, next: pay(134900) })).toBe("bankConfirmed");
+    expect(checkPaymentChange({ ...confirmed, next: null })).toBe("bankConfirmed");
   });
   it("does not leave a delivered order with less COD than it needs", () => {
     const delivered = { ...base, status: "DELIVERED" as ShipmentStatus, current: pay(134900) };
@@ -77,6 +84,9 @@ describe("undoing a delivery", () => {
   it("leaves cash the office already received", () => {
     expect(deliveryPayments(delivered, [p("handed", "2026-12-11T10:05:00Z", { handover: "h1" })])).toEqual([]);
   });
+  it("leaves a card or transfer payment the office confirmed with the bank", () => {
+    expect(deliveryPayments(delivered, [{ ...p("bank", "2026-12-11T10:05:00Z"), confirmedAt: new Date("2026-12-11T12:00:00Z") }])).toEqual([]);
+  });
   it("finds nothing for a step without a person", () => {
     expect(deliveryPayments({ ...delivered, userId: null }, [{ ...p("x", "2026-12-11T10:05:00Z"), recordedById: null }])).toEqual([]);
   });
@@ -99,5 +109,26 @@ describe("fees of an edited order", () => {
     expect(keepsFees(order, { ...next, feeOverride: 5000 })).toBe(false);
     expect(keepsFees({ ...order, feeOverridden: true, deliveryFee: 5000 }, { ...next, feeOverride: 4500 })).toBe(false);
     expect(keepsFees({ ...order, feeOverridden: true, deliveryFee: 5000 }, next)).toBe(false);
+  });
+});
+
+describe("a driver taking back a reason tapped by mistake", () => {
+  const at = new Date("2026-12-19T10:00:00Z");
+  const step = (o: Partial<{ toStatus: ShipmentStatus; userId: string | null; createdAt: Date }> = {}) => ({ toStatus: "FAILED_ATTEMPT" as ShipmentStatus, userId: "andrei", createdAt: at, ...o });
+  const after = (s: number) => new Date(at.getTime() + s * 1000);
+
+  it("is allowed right after their own failed or refused delivery", () => {
+    expect(courierCanUndo(step(), "andrei", after(5))).toBe(true);
+    expect(courierCanUndo(step({ toStatus: "REFUSED" }), "andrei", after(90))).toBe(true);
+  });
+  it("is not allowed after two minutes", () => {
+    expect(courierCanUndo(step(), "andrei", after(120))).toBe(true);
+    expect(courierCanUndo(step(), "andrei", after(121))).toBe(false);
+  });
+  it("is not allowed for another person's step or for other steps", () => {
+    expect(courierCanUndo(step({ userId: "mihai" }), "andrei", after(5))).toBe(false);
+    expect(courierCanUndo(step({ userId: null }), "andrei", after(5))).toBe(false);
+    expect(courierCanUndo(step({ toStatus: "DELIVERED" }), "andrei", after(5))).toBe(false);
+    expect(courierCanUndo(step({ toStatus: "PICKED_UP" }), "andrei", after(5))).toBe(false);
   });
 });

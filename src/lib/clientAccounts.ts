@@ -1,12 +1,15 @@
 import type { PayoutMethod, Prisma, ShipmentStatus } from "@prisma/client";
 import { db } from "./db";
-import { ACCOUNT_STATUSES, applyVolume, checkPayout, clientLedger, closedAt, splitPayout } from "./accounts";
+import { ACCOUNT_STATUSES, applyVolume, awaitingBank, BANK_METHODS, checkPayout, clientLedger, closedAt, needsBankCheck, payableNow, splitPayout } from "./accounts";
 import { cashHeld, lockCourier } from "./cash";
 import { ActionError, run } from "./shipments";
 
 type Tx = Prisma.TransactionClient;
 
-/** Clients with every movement of their account and the balance owed to them now (negative: the client owes us). */
+/**
+ * Clients with every movement of their account and the balance owed to them now (negative: the client owes us).
+ * `pending`: card and transfer money the office has not seen in the bank yet; `payable`: what may be paid to them now.
+ */
 export async function loadAccounts(where?: Prisma.ClientWhereInput, tx: Tx = db) {
   const clients = await tx.client.findMany({
     where,
@@ -17,7 +20,7 @@ export async function loadAccounts(where?: Prisma.ClientWhereInput, tx: Tx = db)
         where: { status: { in: ACCOUNT_STATUSES } },
         select: {
           id: true, trackingNo: true, recipientName: true, status: true, deliveredAt: true, updatedAt: true, deliveryFee: true, volumeFee: true, feeMode: true, codFeeBps: true,
-          codPayments: { select: { amount: true } },
+          codPayments: { select: { amount: true, method: true, confirmedAt: true } },
           events: { where: { toStatus: "RETURNED", undoneAt: null }, select: { createdAt: true }, orderBy: { createdAt: "desc" } },
         },
       },
@@ -33,10 +36,13 @@ export async function loadAccounts(where?: Prisma.ClientWhereInput, tx: Tx = db)
     const orders = shipments.map(({ codPayments, events, deliveredAt, updatedAt, ...s }) => ({
       ...s,
       codPaid: codPayments.reduce((a, p) => a + p.amount, 0),
+      codPending: codPayments.reduce((a, p) => a + (needsBankCheck(p.method) && !p.confirmedAt ? p.amount : 0), 0),
       closedAt: closedAt({ status: s.status, deliveredAt, returnedAt: events[0]?.createdAt }) ?? updatedAt,
     }));
     const ledger = clientLedger(orders, payouts);
-    return { client, ledger, balance: ledger.at(-1)?.balance ?? 0 };
+    const balance = ledger.at(-1)?.balance ?? 0;
+    const pending = awaitingBank(orders);
+    return { client, ledger, balance, pending, payable: payableNow(balance, pending) };
   });
 }
 
@@ -63,6 +69,25 @@ export async function chargedFees(orders: { id: string; clientId: string; status
   return fees;
 }
 
+/** Card and transfer payments the office has not yet seen arrive in the bank, oldest first. */
+export function loadBankChecks() {
+  return db.codPayment.findMany({
+    where: { confirmedAt: null, method: { in: BANK_METHODS } },
+    orderBy: { collectedAt: "asc" },
+    include: { courier: { select: { name: true } }, shipment: { select: { id: true, trackingNo: true, client: { select: { name: true } } } } },
+  });
+}
+
+/** The office saw these card and transfer payments arrive in the bank: from now on they can be paid to the client. Returns how many. */
+export async function confirmBankPayments(ids: string[], userId: string): Promise<number> {
+  if (ids.length === 0) return 0;
+  const r = await db.codPayment.updateMany({
+    where: { id: { in: ids }, confirmedAt: null, method: { in: BANK_METHODS } },
+    data: { confirmedAt: new Date(), confirmedById: userId },
+  });
+  return r.count;
+}
+
 /** Makes reimbursements of one client wait for each other, so a balance is never paid twice. */
 async function lockClient(tx: Tx, clientId: string) {
   const rows = await tx.$queryRaw<unknown[]>`SELECT 1 FROM "Client" WHERE id = ${clientId} FOR NO KEY UPDATE`;
@@ -71,13 +96,13 @@ async function lockClient(tx: Tx, clientId: string) {
 
 /**
  * Records money given to a client. With a `courierId` it comes out of the cash that courier collected, and the missing part
- * from the office. `expected` is the balance the person saw. Returns an error key or null.
+ * from the office. `expected` is the payable amount the person saw. Returns an error key or null.
  */
 export function recordPayout(p: { clientId: string; amount: number; expected: number; method: PayoutMethod; courierId?: string | null; note?: string | null; userId: string }): Promise<string | null> {
   return run(async (tx) => {
     await lockClient(tx, p.clientId);
     const [account] = await loadAccounts({ id: p.clientId }, tx);
-    const err = checkPayout({ amount: p.amount, balance: account!.balance, expected: p.expected });
+    const err = checkPayout({ amount: p.amount, payable: account!.payable, expected: p.expected });
     if (err) throw new ActionError(err);
     let fromCash = 0;
     if (p.courierId) {

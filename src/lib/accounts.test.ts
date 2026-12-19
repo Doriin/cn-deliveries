@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyVolume, checkPayout, clientLedger, formatPercent, orderEffect, parsePercent, splitPayout, summarize, type OrderRow, type PayoutRow } from "./accounts";
+import { applyVolume, awaitingBank, checkPayout, clientLedger, formatPercent, needsBankCheck, orderEffect, parsePercent, payableNow, splitPayout, summarize, type OrderRow, type PayoutRow } from "./accounts";
 
 const order = (o: Partial<OrderRow> = {}): OrderRow => ({
   id: "o1", trackingNo: "CN-261201-0001", recipientName: "Ana", status: "DELIVERED", closedAt: new Date("2026-12-01T10:00:00Z"),
@@ -50,18 +50,38 @@ describe("splitPayout", () => {
 });
 
 describe("checkPayout", () => {
-  it("allows up to the balance", () => {
-    expect(checkPayout({ amount: 92_000, balance: 92_000, expected: 92_000 })).toBeNull();
+  it("allows up to what can be paid now", () => {
+    expect(checkPayout({ amount: 92_000, payable: 92_000, expected: 92_000 })).toBeNull();
   });
   it("refuses an empty or negative amount", () => {
-    expect(checkPayout({ amount: 0, balance: 92_000, expected: 92_000 })).toBe("invalidAmount");
-    expect(checkPayout({ amount: -1, balance: 92_000, expected: 92_000 })).toBe("invalidAmount");
+    expect(checkPayout({ amount: 0, payable: 92_000, expected: 92_000 })).toBe("invalidAmount");
+    expect(checkPayout({ amount: -1, payable: 92_000, expected: 92_000 })).toBe("invalidAmount");
   });
-  it("refuses more than is owed", () => {
-    expect(checkPayout({ amount: 92_001, balance: 92_000, expected: 92_000 })).toBe("payoutTooBig");
+  it("refuses more than can be paid now", () => {
+    expect(checkPayout({ amount: 92_001, payable: 92_000, expected: 92_000 })).toBe("payoutTooBig");
   });
-  it("refuses when the balance changed since it was shown, so a repeated tap pays once", () => {
-    expect(checkPayout({ amount: 10_000, balance: 82_000, expected: 92_000 })).toBe("balanceChanged");
+  it("refuses when the amount changed since it was shown, so a repeated tap pays once", () => {
+    expect(checkPayout({ amount: 10_000, payable: 82_000, expected: 92_000 })).toBe("balanceChanged");
+  });
+});
+
+describe("money waiting for the bank", () => {
+  it("asks the office to confirm card and transfer payments, not cash", () => {
+    expect(needsBankCheck("CARD")).toBe(true);
+    expect(needsBankCheck("TRANSFER")).toBe(true);
+    expect(needsBankCheck("CASH_RECEIPT")).toBe(false);
+    expect(needsBankCheck("CASH_NO_RECEIPT")).toBe(false);
+  });
+  it("adds up what delivered orders still wait for", () => {
+    expect(awaitingBank([order({ codPending: 30_000 }), order({ id: "o2", codPending: 0 }), order({ id: "o3" })])).toBe(30_000);
+  });
+  it("leaves out parcels that came back and orders still open", () => {
+    expect(awaitingBank([order({ status: "RETURNED", codPending: 30_000 }), order({ status: "OUT_FOR_DELIVERY", codPending: 5_000 })])).toBe(0);
+  });
+  it("pays now only what is not waiting for the bank", () => {
+    expect(payableNow(92_000, 30_000)).toBe(62_000);
+    expect(payableNow(20_000, 30_000)).toBe(0);
+    expect(payableNow(-7_000, 0)).toBe(0);
   });
 });
 

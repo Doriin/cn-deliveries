@@ -167,7 +167,7 @@
     "deliveredNeedsCod": "Expedierea e livrată, deci plățile trebuie să acopere rambursul. Anulați întâi livrarea sau micșorați rambursul.",
     "nothingToUndo": "Nu există niciun pas de anulat.",
     "undoReasonRequired": "Scrieți de ce anulați pasul.",
-    "payoutTooBig": "Suma este mai mare decât datorăm clientului.",
+    "payoutTooBig": "Suma este mai mare decât putem plăti acum clientului.",
     "balanceChanged": "Soldul clientului s-a schimbat. Verificați suma și încercați din nou.",
     "payoutCancelled": "Această rambursare a fost deja anulată.",
     "cancelReasonRequired": "Scrieți motivul anulării.",
@@ -212,7 +212,9 @@
     "tooManyTries": "Prea multe încercări greșite. Încearcă din nou peste câteva minute.",
     "invalidCode": "Codul nu e corect sau a expirat. Scrie codul care se vede acum în aplicație.",
     "codeExpired": "Au trecut prea multe minute. Intră din nou cu emailul și parola.",
-    "twoStepRequired": "Conturile de administrator au nevoie de verificarea în doi pași."
+    "twoStepRequired": "Conturile de administrator au nevoie de verificarea în doi pași.",
+    "bankConfirmed": "Plata a fost confirmată în bancă: suma și metoda nu se mai pot schimba.",
+    "nothingChecked": "Bifați cel puțin o plată."
   },
   "sheetErrors": {
     "missing_recipientName": "Lipsește numele destinatarului",
@@ -227,7 +229,9 @@
     "cod_too_high": "Sumă ramburs prea mare",
     "invalid_pieces": "Număr de colete invalid (1–999)",
     "text_too_long": "Text prea lung (maximum 500 de caractere)",
-    "save_failed": "Rândul nu a putut fi salvat. Verificați datele sau sunați-ne"
+    "save_failed": "Rândul nu a putut fi salvat. Verificați datele sau sunați-ne",
+    "changed_after_pickup": "Schimbarea nu s-a aplicat: coletul e deja ridicat. Sunați la oficiu.",
+    "change_not_applied": "Schimbarea nu s-a putut aplica. Sunați la oficiu."
   },
   "dashboard": {
     "title": "Panou",
@@ -421,7 +425,20 @@
     "codDue": "De încasat",
     "createdFrom": "Creată de la",
     "createdTo": "până la",
-    "piecesShort": "Buc."
+    "piecesShort": "Buc.",
+    "bankWaiting": "Așteaptă confirmarea băncii",
+    "bankConfirmedOn": "Confirmat în bancă {date}",
+    "bankConfirmedNote": "Plata a fost confirmată în bancă. Se poate schimba doar numărul bonului.",
+    "changeSheet": "Schimbat de client în foaia Google",
+    "sheetChangedTitle": "Clientul a schimbat comanda în foaie după ridicare",
+    "sheetChangedHint": "Schimbarea nu s-a aplicat. Verificați cu clientul și cu șoferul, corectați comanda dacă e nevoie, apoi apăsați „Am rezolvat”.",
+    "sheetCompare": "Comanda → foaia clientului",
+    "sheetSame": "Comanda corespunde deja foii.",
+    "sheetRemovedTitle": "Rândul comenzii a dispărut din foaia clientului",
+    "sheetRemovedHint": "Comanda nu s-a anulat. Întrebați clientul dacă o anulează sau o livrăm în continuare.",
+    "sheetDone": "Am rezolvat",
+    "sheetKeep": "O livrăm în continuare",
+    "undoneByCourier": "apăsat din greșeală în aplicația șoferului"
   },
   "clients": {
     "title": "Clienți",
@@ -620,7 +637,15 @@
     "owedNow": "Datorăm acum",
     "heldReimbursed": "{amount} rambursat clienților",
     "receiveTitle": "Primiți numerarul de la {name}",
-    "note": "Notă (opțional)"
+    "note": "Notă (opțional)",
+    "bankTitle": "Card și transfer de verificat în bancă",
+    "bankHint": "Bifați plățile ajunse în contul firmei. Până atunci nu se plătesc clientului.",
+    "bankAll": "Bifează toate",
+    "bankConfirm": "Confirmă plățile bifate",
+    "bankChecked": "{count, plural, one {# plată bifată} few {# plăți bifate} other {# de plăți bifate}} · {amount}",
+    "bankDone": "{count, plural, =0 {Nicio plată nouă de confirmat} one {# plată confirmată} few {# plăți confirmate} other {# de plăți confirmate}}",
+    "statToPayPendingHint": "Fără {amount} care așteaptă banca",
+    "bankAt": "Încasat"
   },
   "labels": {
     "print": "{count, plural, one {Tipărește eticheta} few {Tipărește # etichete} other {Tipărește # de etichete}}",
@@ -919,10 +944,13 @@
       "balanceChanged": "Soldul clientului s-a schimbat. Verifică suma și încearcă din nou.",
       "typeSomething": "Scrie numărul, numele, telefonul sau strada.",
       "nothingFound": "Nu am găsit niciun colet de-al tău.",
-      "nothingSelected": "Aici nu mai e niciun colet."
+      "nothingSelected": "Aici nu mai e niciun colet.",
+      "undoTooLate": "Nu se mai poate anula. Sunați la oficiu."
     },
     "security": "Parolă și securitate",
-    "othersParcel": "Destinatarul, adresa și suma apar după ce iei coletul."
+    "othersParcel": "Destinatarul, adresa și suma apar după ce iei coletul.",
+    "undo": "Anulează",
+    "undone": "Anulat. Coletul e cum era înainte"
   },
   "scan": {
     "title": "Scanare colete",
@@ -1225,7 +1253,11 @@
     "remindersTitle": "{count, plural, one {# termen de reînnoit} few {# termene de reînnoit} other {# de termene de reînnoit}}",
     "reminderSee": "Vezi",
     "takenOne": "{to} a preluat un colet de la {from}",
-    "takenMany": "{count, plural, one {# colet preluat} few {# colete preluate} other {# de colete preluate}} de la alt șofer azi"
+    "takenMany": "{count, plural, one {# colet preluat} few {# colete preluate} other {# de colete preluate}} de la alt șofer azi",
+    "bankTask": "{count, plural, one {# plată cu cardul sau prin transfer} few {# plăți cu cardul sau prin transfer} other {# de plăți cu cardul sau prin transfer}} de verificat în bancă",
+    "check": "Verifică",
+    "sheetChanged": "{name}: schimbat în foaie după ridicare",
+    "sheetRemoved": "{name}: rândul a dispărut din foaie"
   },
   "shell": {
     "more": "Mai mult",
@@ -1295,7 +1327,14 @@
     "cancelButton": "Anulează rambursarea",
     "volumeToGo": "{zones}: {count} din {from, plural, one {# comandă} few {# comenzi} other {# de comenzi}} pentru prețul redus",
     "volumeApplied": "{zones}: {count, plural, one {# comandă} few {# comenzi} other {# de comenzi}}, preț redus aplicat (−{amount})",
-    "volumeOwnPrice": "{zones}: {count, plural, one {# comandă} few {# comenzi} other {# de comenzi}}, clientul are deja un preț mai mic"
+    "volumeOwnPrice": "{zones}: {count, plural, one {# comandă} few {# comenzi} other {# de comenzi}}, clientul are deja un preț mai mic",
+    "pendingHint": "Acum · din care {amount} așteaptă banca",
+    "pending": "{amount} cu cardul sau prin transfer așteaptă confirmarea băncii pe pagina Ramburs. Se pot plăti după aceea.",
+    "confirmTitle": "Plătiți clientului {name}",
+    "confirmWhole": "Tot ce putem plăti acum clientului.",
+    "confirmLeft": "Mai rămân de plătit {amount}.",
+    "confirmButton": "Da, înregistrează plata",
+    "back": "Înapoi"
   },
   "portal": {
     "nav": {

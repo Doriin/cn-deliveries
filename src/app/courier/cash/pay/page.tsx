@@ -30,7 +30,7 @@ export default async function PayPage() {
       <SubTop title={t("payTitle")} back="/courier/cash" backLabel={t("back")} />
       <PayClients
         cash={held.get(user.id)?.amount ?? 0}
-        clients={accounts.filter((a) => a.balance > 0).map((a) => ({ id: a.client.id, name: a.client.name, address: a.client.address, balance: a.balance }))}
+        clients={accounts.filter((a) => a.payable > 0).map((a) => ({ id: a.client.id, name: a.client.name, address: a.client.address, balance: a.payable }))}
       />
     </>
   );

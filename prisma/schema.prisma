@@ -63,6 +63,16 @@ enum PaymentMethod {
   TRANSFER
 }
 
+/// Something in a client's sheet the office has to look at.
+enum SheetIssue {
+  /// The client changed the order in the sheet after it was picked up; the change was not applied.
+  CHANGED
+  /// The order's row is gone from the sheet before pickup.
+  REMOVED
+  /// The row is gone, and the office decided to deliver the order anyway.
+  KEPT
+}
+
 enum PayoutMethod {
   CASH
   TRANSFER
@@ -125,6 +135,7 @@ model User {
   shipmentChanges   ShipmentChange[]
   codCollected      CodPayment[]     @relation("CodCourier")
   codRecorded       CodPayment[]     @relation("CodRecorder")
+  codConfirmed      CodPayment[]     @relation("CodConfirmer")
   handoversGiven    CashHandover[]   @relation("HandoverCourier")
   handoversReceived CashHandover[]   @relation("HandoverReceiver")
   payoutsPaid       ClientPayout[]   @relation("PayoutCourier")
@@ -341,6 +352,11 @@ model Shipment {
   courier      User?          @relation("ShipmentCourier", fields: [courierId], references: [id])
 
   sheetNeedsSync Boolean   @default(false)
+  /// The order as last taken from the client's sheet, to notice what the client changes there later.
+  sheetInput     Json?
+  /// The sheet's new values while `sheetIssue` is CHANGED: what the office still has to look at.
+  sheetPending   Json?
+  sheetIssue     SheetIssue?
   deliveredAt    DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
@@ -399,10 +415,15 @@ model CodPayment {
   /// Set when the office confirms it received this cash from the courier.
   handoverId   String?
   handover     CashHandover? @relation(fields: [handoverId], references: [id])
+  /// Card or transfer: when the office saw the money arrive in the bank. Until then it is not paid out to the client.
+  confirmedAt   DateTime?
+  confirmedById String?
+  confirmedBy   User?         @relation("CodConfirmer", fields: [confirmedById], references: [id])
 
   @@index([shipmentId])
   @@index([collectedAt])
   @@index([handoverId])
+  @@index([confirmedAt])
 }
 
 /// Cash a courier hands over to the office, confirmed by an office user.
@@ -471,6 +492,8 @@ enum ChangeKind {
   DETAILS
   PAYMENT_EDITED
   PAYMENT_DELETED
+  /// Details the client changed in their Google Sheet, applied before pickup.
+  SHEET
 }
 
 /// Corrections made after an order was entered (edited details, edited or deleted payments), kept for the order's history.

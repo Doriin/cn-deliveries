@@ -14,14 +14,14 @@ import { ConfirmSubmit } from "./ConfirmSubmit";
 type T = Awaited<ReturnType<typeof getTranslations>>;
 const METHODS: PaymentMethod[] = ["CASH_RECEIPT", "CASH_NO_RECEIPT", "CARD", "TRANSFER"];
 
-/** Edit or delete one recorded COD payment. Cash already handed in keeps its amount and method. */
+/** Edit or delete one recorded COD payment. Cash already handed in, and card or transfer money confirmed in the bank, keep their amount and method. */
 export function PaymentFix({ shipmentId, payment, t, tc }: {
   shipmentId: string;
-  payment: { id: string; amount: number; method: PaymentMethod; receiptNo: string | null; handoverId: string | null };
+  payment: { id: string; amount: number; method: PaymentMethod; receiptNo: string | null; handoverId: string | null; confirmedAt: Date | null };
   t: T;
   tc: T;
 }) {
-  const locked = !!payment.handoverId;
+  const locked = !!payment.handoverId || !!payment.confirmedAt;
   return (
     <details className="group mt-1">
       <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-brand-700 hover:underline [&::-webkit-details-marker]:hidden">
@@ -30,7 +30,7 @@ export function PaymentFix({ shipmentId, payment, t, tc }: {
       <ActionForm action={fixPaymentAction} className="mt-2 grid gap-3 rounded-xl bg-slate-50 p-3">
         <input type="hidden" name="id" value={shipmentId} />
         <input type="hidden" name="paymentId" value={payment.id} />
-        {locked && <p className="text-xs text-slate-600">{t("handedOverNote")}</p>}
+        {locked && <p className="text-xs text-slate-600">{t(payment.handoverId ? "handedOverNote" : "bankConfirmedNote")}</p>}
         {locked ? (
           <>
             <input type="hidden" name="amount" value={baniToInput(payment.amount)} />
@@ -93,6 +93,11 @@ export function ChangeLines({ change, t, tc, zoneLabel, dayLabel }: { change: Sh
     const d = change.data as { before: Pay };
     return { title: t("changePaymentDeleted"), lines: [<s key="p">{pay(d.before)}</s>] };
   }
+  return { title: t(change.kind === "SHEET" ? "changeSheet" : "changeDetails"), lines: DetailLines({ data: change.data as Record<string, [Val, Val]>, t, tc, zoneLabel, dayLabel }) };
+}
+
+/** Changed order fields, one line each: "Field: before → after". */
+export function DetailLines({ data, t, tc, zoneLabel, dayLabel }: { data: Record<string, [Val, Val]>; t: T; tc: T; zoneLabel: (code: string) => string; dayLabel: (iso: string) => string }): ReactNode[] {
   const show = (field: string, v: Val): string => {
     if (v === null) return "—";
     if (field === "codAmount" || field === "deliveryFee") return formatMDL(Number(v));
@@ -103,11 +108,8 @@ export function ChangeLines({ change, t, tc, zoneLabel, dayLabel }: { change: Sh
     if (field === "desiredDate") return dayLabel(String(v));
     return String(v);
   };
-  const d = change.data as Record<string, [Val, Val]>;
-  return {
-    title: t("changeDetails"),
-    lines: Object.entries(d).map(([field, [a, b]]) => (
-      <>{t(`field.${field}`)}: {show(field, a)} → <b className="font-medium text-slate-800">{show(field, b)}</b></>
-    )),
-  };
+  return Object.entries(data).map(([field, [a, b]]) => (
+    <>{t(`field.${field}`)}: {show(field, a)} → <b className="font-medium text-slate-800">{show(field, b)}</b></>
+  ));
 }
+

@@ -11,7 +11,7 @@ import { Alert, Card, Input, LinkButton, btnClass, cx } from "@/components/ui";
 import { orderEffect } from "@/lib/accounts";
 import { requireClient } from "@/lib/auth";
 import { chargedFees } from "@/lib/clientAccounts";
-import { fmtDateTime, fmtDayShort } from "@/lib/dates";
+import { fmtDate, fmtDateTime, fmtDayShort } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { formatKg, formatMDL } from "@/lib/money";
 import { canChange, canSetBackupPhone } from "@/lib/portal";
@@ -128,10 +128,19 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <div className="space-y-8">
           <Card flush title={ts("recipient")}>
             <dl className="pt-dl">
-              <Row label={ts("recipientName")}>{s.recipientName}</Row>
-              <Row label={ts("recipientPhone")}><Tel phone={s.recipientPhone} /></Row>
-              {s.backupPhone && !backupForm && <Row label={ts("backupPhone")}><Tel phone={s.backupPhone} /></Row>}
-              <Row label={ts("address")}>{[s.recipientAddress, s.recipientLocality].filter(Boolean).join(", ")}</Row>
+              {s.personalDataRemovedAt ? (
+                <>
+                  <Row label={ts("address")}>{s.recipientLocality}</Row>
+                  <p className="py-3 text-sm text-slate-600">{t("personalDataRemoved", { date: fmtDate(s.personalDataRemovedAt, locale) })}</p>
+                </>
+              ) : (
+                <>
+                  <Row label={ts("recipientName")}>{s.recipientName}</Row>
+                  <Row label={ts("recipientPhone")}><Tel phone={s.recipientPhone} /></Row>
+                  {s.backupPhone && !backupForm && <Row label={ts("backupPhone")}><Tel phone={s.backupPhone} /></Row>}
+                  <Row label={ts("address")}>{[s.recipientAddress, s.recipientLocality].filter(Boolean).join(", ")}</Row>
+                </>
+              )}
               <Row label={ts("zone")}>{s.zone && zoneName(s.zone, locale)}</Row>
               <Row label={ts("desiredDate")}>{s.desiredDate && fmtDayShort(s.desiredDate, locale)}</Row>
             </dl>

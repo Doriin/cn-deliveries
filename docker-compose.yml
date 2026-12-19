@@ -53,8 +53,10 @@ services:
       SESSION_SECRET: ${SESSION_SECRET}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY}
       PUBLIC_URL: ${PUBLIC_URL}
+    # uploads: removes the delivery photos and signatures of parcels closed 12 months ago (src/lib/retention.ts).
     volumes:
       - ./secrets:/app/secrets:ro
+      - uploads:/app/uploads
     command: npx tsx src/worker/index.ts
 
   # HTTPS for TMS_DOMAIN (certificates from Let's Encrypt), and the size limit on what anyone can send.

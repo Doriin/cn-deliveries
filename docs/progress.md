@@ -232,6 +232,14 @@ The owner chose the review's first wave. Decisions: card and transfer payments a
 - Verified in the browser: bank list and confirm, payout dialog and limit, homepage tasks, sheet alerts and both resolutions, driver undo. 299 tests and typecheck pass.
 - Not verified: against a real Google Sheet (no service account yet); the portal's "waiting for the bank" line.
 
+## Keeping personal data 12 months (2026-12-19)
+The owner decided: recipients' data is kept 12 months (Law 133/2011).
+- [x] Every night at 03:30 (Chișinău) the worker clears parcels closed 12 months ago with nothing done since (`src/lib/retention.ts`): recipient and sender names, phones and addresses, backup phone, notes, the sheet row copy, who received it, courier notes, delivery photos and signatures (files too), and the values of those fields in the change history. Number, dates, locality, weight, money and status history stay. `Shipment.personalDataRemovedAt` (migration `20261219202209_personal_data_removal`) marks them; the worker now mounts the uploads volume.
+- [x] Short-lived records go too: tracking checks and failed sign-ins after a day, ended sessions, Sheets sync logs after 12 months.
+- [x] Office and portal show "Date șterse" in lists and a note on the parcel; a cleared parcel can no longer be edited or have its label printed.
+- Verified on a copy of the database run as of 2027-12-31: all 3256 closed parcels cleared, the 78 open ones untouched, status dates kept, proof files deleted, a second run changes nothing; office page, list, edit redirect and client portal checked in the browser. 302 tests and typecheck pass.
+- Not covered: the clients' own Google Sheets and backups (kept 14 days) still hold the data until they are cleared or expire.
+
 ## Phase 3 — Clients & recipients
 - [x] Public tracking page (built early, see design pass)
 - [x] COD payouts & monthly statements (office side, see Client accounts)
@@ -252,7 +260,6 @@ The owner chose the review's first wave. Decisions: card and transfer payments a
 - Label + tracking page phone number: set `COMPANY_PHONE` in `.env`.
 - On the server set `PUBLIC_URL` (https), `SESSION_SECRET` and `ENCRYPTION_KEY` (two different random strings, keep a copy of the second) and `POSTGRES_PASSWORD`: it does not start without them. Also `TMS_DOMAIN` and `BACKUP_AGE_RECIPIENT` (the private backup key stays off the server).
 - Owner: check who the Google Sheet is shared with (only the service account and the office).
-- Owner: decide how long phones, addresses, delivery photos and signatures are kept (Law 133/2011); nothing is deleted on its own yet.
 - List of localities per zone (seeded with a starter list; owner can extend it in settings).
 
 ## Log

@@ -358,6 +358,8 @@ model Shipment {
   sheetPending   Json?
   sheetIssue     SheetIssue?
   deliveredAt    DateTime?
+  /// When the recipient's and sender's details, notes and proof photos were removed, 12 months after the parcel closed (src/lib/retention.ts).
+  personalDataRemovedAt DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

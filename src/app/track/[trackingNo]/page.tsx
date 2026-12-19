@@ -40,7 +40,9 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
     },
   });
 
-  if (parsed && (!s || !sameKey(key, s.trackKey))) {
+  // A parcel that exists always needs its key, whatever way its number was typed; an unknown number in our format gets
+  // the same answer, so the page does not tell which numbers exist.
+  if (s ? !sameKey(key, s.trackKey) : parsed) {
     return (
       <div className="space-y-6">
         <section className="rounded-3xl bg-white p-5 shadow-card ring-1 ring-slate-900/5 sm:px-7">

@@ -121,6 +121,7 @@
     "WRONG_ITEM": "Produs greșit"
   },
   "errors": {
+    "personalDataRemoved": "Datele personale ale acestei comenzi au fost șterse după 12 luni; comanda nu se mai poate modifica.",
     "amountTooHigh": "Suma este mai mare decât rambursul rămas de încasat.",
     "codNotDue": "Pentru acest colet nu mai este ramburs de încasat.",
     "stepChanged": "Între timp statusul s-a schimbat. Reîncărcați pagina și verificați din nou.",
@@ -263,6 +264,8 @@
     "allGoodHint": "Livrările eșuate, blocate sau refuzate apar aici."
   },
   "shipments": {
+    "personalDataRemoved": "Datele personale (nume, telefoane, adrese, note, poze și semnături) au fost șterse pe {date}. Se păstrează 12 luni după închiderea coletului.",
+    "dataRemoved": "Date șterse",
     "title": "Expedieri",
     "count": "{count, plural, one {# expediere} few {# expedieri} other {# de expedieri}}",
     "new": "Expediere nouă",
@@ -1337,6 +1340,7 @@
     "back": "Înapoi"
   },
   "portal": {
+    "personalDataRemoved": "Datele destinatarului au fost șterse pe {date}: le păstrăm 12 luni după închiderea coletului.",
     "nav": {
       "orders": "Comenzi",
       "new": "Comandă nouă",

@@ -1,5 +1,5 @@
 import { requireUser, OFFICE_ROLES } from "@/lib/auth";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
@@ -13,6 +13,7 @@ export default async function EditShipmentPage({ params }: { params: Promise<{ i
   const t = await getTranslations("shipments");
   const s = await db.shipment.findUnique({ where: { id } });
   if (!s) notFound();
+  if (s.personalDataRemovedAt) redirect(`/shipments/${s.id}`);
   const data = await loadShipmentFormData(await getLocale(), s.courierId);
   const initial: Record<string, string> = {
     id: s.id,

@@ -50,6 +50,21 @@ async function main() {
   console.log("[worker] shop status updates every 1 min");
   cron.schedule("* * * * *", push);
   void push();
+
+  // Personal data of parcels closed 12 months ago, and short-lived records: every night, and once at start.
+  const { removeOldPersonalData, removeOldRecords } = await import("../lib/retention");
+  async function clean() {
+    try {
+      const { parcels, files } = await removeOldPersonalData();
+      await removeOldRecords();
+      if (parcels) console.log(`[retention] personal data removed from ${parcels} parcels (${files} photos and signatures)`);
+    } catch (e) {
+      console.error("[retention] failed", e);
+    }
+  }
+  console.log("[worker] personal data older than 12 months removed daily at 03:30 (Chisinau time)");
+  cron.schedule("30 3 * * *", clean, { timezone: "Europe/Chisinau" });
+  void clean();
 }
 
 void main();

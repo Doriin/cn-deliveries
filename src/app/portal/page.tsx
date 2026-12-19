@@ -85,7 +85,7 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
           <li key={s.id}>
             <Link href={s.href} className="pt-item">
               <div>
-                <div className="truncate font-semibold text-slate-900">{s.recipientName}</div>
+                <div className="truncate font-semibold text-slate-900">{s.recipientName || <span className="font-normal text-slate-500">{ts("dataRemoved")}</span>}</div>
                 <div className="truncate text-[13px] text-slate-500">{s.address}</div>
                 <div className="mt-1.5"><StatusBadge status={s.status} /></div>
                 {s.statusReason && <div className="mt-1 text-xs text-slate-500">{tr(s.statusReason)}</div>}
@@ -117,7 +117,7 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
                 {s.shopNo && <div className="whitespace-nowrap text-xs text-slate-500">{t("shopOrder", { ref: s.shopNo })}</div>}
               </Td>
               <Td>
-                <div className="font-semibold text-slate-900">{s.recipientName}</div>
+                <div className="font-semibold text-slate-900">{s.recipientName || <span className="font-normal text-slate-500">{ts("dataRemoved")}</span>}</div>
                 <div className="whitespace-nowrap text-xs text-slate-600">{s.recipientPhone}</div>
                 <div className="max-w-[22rem] truncate text-xs text-slate-500" title={s.address}>{s.address}</div>
               </Td>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { AlertTriangle, CalendarDays, ExternalLink, FileSpreadsheet, MapPin, Pencil, PencilLine, Phone, Printer } from "lucide-react";
+import { AlertTriangle, CalendarDays, ExternalLink, FileSpreadsheet, MapPin, Pencil, PencilLine, Phone, Printer, ShieldCheck } from "lucide-react";
 import { db } from "@/lib/db";
 import { ActionForm } from "@/components/ActionForm";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -16,7 +16,7 @@ import { allowedNext, codDue, COD_NOT_DUE, MAIN_FLOW, STATUS_TONE, wasPickedUp }
 import { needsBankCheck } from "@/lib/accounts";
 import { chargedFees } from "@/lib/clientAccounts";
 import { mapsUrl } from "@/lib/courier";
-import { fmtDateTime, fmtDayShort } from "@/lib/dates";
+import { fmtDate, fmtDateTime, fmtDayShort } from "@/lib/dates";
 import { dateInput } from "@/lib/form";
 import { baniToInput, formatKg, formatMDL } from "@/lib/money";
 import { zoneName } from "@/lib/zones";
@@ -108,8 +108,12 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <LinkButton variant="ghost" href={trackPath(s)} target="_blank"><ExternalLink className="h-4 w-4" aria-hidden /> {t("publicPage")}</LinkButton>
-          <LinkButton variant="secondary" href={`/shipments/${s.id}/edit`}><Pencil className="h-4 w-4" aria-hidden /> {t("editOrder")}</LinkButton>
-          <LinkButton variant="secondary" href={`/labels?ids=${s.id}`} target="_blank"><Printer className="h-4 w-4" aria-hidden /> {t("printLabel")}</LinkButton>
+          {!s.personalDataRemovedAt && (
+            <>
+              <LinkButton variant="secondary" href={`/shipments/${s.id}/edit`}><Pencil className="h-4 w-4" aria-hidden /> {t("editOrder")}</LinkButton>
+              <LinkButton variant="secondary" href={`/labels?ids=${s.id}`} target="_blank"><Printer className="h-4 w-4" aria-hidden /> {t("printLabel")}</LinkButton>
+            </>
+          )}
         </div>
       </div>
 
@@ -155,6 +159,15 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
       <div className="grid items-start gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           <Card flush title={t("recipient")}>
+            {s.personalDataRemovedAt ? (
+              <div className="flex items-start gap-3 border-b border-slate-100 px-5 py-4 text-sm text-slate-600">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+                <div>
+                  {s.recipientLocality && <div className="font-semibold text-ink-950">{s.recipientLocality}</div>}
+                  {t("personalDataRemoved", { date: fmtDate(s.personalDataRemovedAt, locale) })}
+                </div>
+              </div>
+            ) : (
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
               <div className="min-w-0">
                 <div className="text-lg font-bold tracking-tight text-ink-950">{s.recipientName}</div>
@@ -174,6 +187,7 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
                 </a>
               </div>
             </div>
+            )}
             <dl className="divide-y divide-slate-100 py-1">
               <Row label={t("zone")}>{s.zone ? zoneName(s.zone, locale) : <span className="font-semibold text-red-600">{t("noZone")}</span>}</Row>
               <Row label={t("desiredDate")}>{s.desiredDate && fmtDayShort(s.desiredDate, locale)}</Row>

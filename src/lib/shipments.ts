@@ -130,6 +130,8 @@ export async function updateShipment(
     await lockShipment(tx, id);
     const current = await tx.shipment.findUniqueOrThrow({ where: { id }, include: { codPayments: { select: { amount: true } } } });
     if (version != null && current.updatedAt.getTime() !== version) throw new ActionError("changedMeanwhile");
+    // Cleared after 12 months (src/lib/retention.ts): an edit would have to type the removed details in again.
+    if (current.personalDataRemovedAt) throw new ActionError("personalDataRemoved");
     const input = typeof details === "function" ? details(current) : details;
     const built = await buildData(input, tx);
     const data = keepsFees(current, { ...built, feeOverride: input.feeOverride ?? null })

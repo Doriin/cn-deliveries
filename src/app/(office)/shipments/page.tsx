@@ -167,7 +167,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
                     <div className="mt-0.5 whitespace-nowrap text-xs text-slate-500">{fmtDate(s.createdAt, locale)}{s.source === "SHEET" ? " · Sheets" : s.source === "PORTAL" ? " · Portal" : s.source === "SHOP" ? ` · ${t("fromShop")}${s.externalNumber ? ` ${s.externalNumber}` : ""}` : ""}</div>
                   </Td>
                   <Td>
-                    <div className="font-semibold text-slate-900">{s.recipientName}</div>
+                    <div className="font-semibold text-slate-900">{s.recipientName || <span className="font-normal text-slate-500">{t("dataRemoved")}</span>}</div>
                     <div className="max-w-[12rem] truncate text-xs text-slate-700 lg:hidden">{s.client.name}</div>
                     <div className="whitespace-nowrap text-xs text-slate-600">{s.recipientPhone}</div>
                     <div className="max-w-[12rem] truncate text-xs text-slate-600 lg:max-w-[16rem]" title={address}>{address}</div>

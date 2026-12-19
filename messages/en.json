@@ -270,7 +270,7 @@
     "allGoodHint": "Failed, held and refused deliveries show up here."
   },
   "shipments": {
-    "personalDataRemoved": "Personal data (names, phones, addresses, notes, photos and signatures) was removed on {date}. It is kept for 12 months after the parcel closes.",
+    "personalDataRemoved": "Personal data (names, phones, addresses, notes, photos and signatures) was removed on {date}. It is kept for 12 months after the order closes.",
     "dataRemoved": "Data removed",
     "title": "Orders",
     "count": "{count, plural, one {# order} other {# orders}}",
@@ -1310,7 +1310,7 @@
     "compensationCancelled": "Compensation cancelled"
   },
   "portal": {
-    "personalDataRemoved": "The recipient's details were removed on {date}: we keep them for 12 months after the parcel closes.",
+    "personalDataRemoved": "The recipient's details were removed on {date}: we keep them for 12 months after the order closes.",
     "nav": {
       "orders": "Orders",
       "new": "New order",

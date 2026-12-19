@@ -270,7 +270,7 @@
     "allGoodHint": "Livrările eșuate, blocate sau refuzate apar aici."
   },
   "shipments": {
-    "personalDataRemoved": "Datele personale (nume, telefoane, adrese, note, poze și semnături) au fost șterse pe {date}. Se păstrează 12 luni după închiderea coletului.",
+    "personalDataRemoved": "Datele personale (nume, telefoane, adrese, note, poze și semnături) au fost șterse pe {date}. Se păstrează 12 luni după închiderea comenzii.",
     "dataRemoved": "Date șterse",
     "title": "Comenzi",
     "count": "{count, plural, one {# comandă} few {# comenzi} other {# de comenzi}}",
@@ -1310,7 +1310,7 @@
     "compensationCancelled": "Despăgubire anulată"
   },
   "portal": {
-    "personalDataRemoved": "Datele destinatarului au fost șterse pe {date}: le păstrăm 12 luni după închiderea coletului.",
+    "personalDataRemoved": "Datele destinatarului au fost șterse pe {date}: le păstrăm 12 luni după închiderea comenzii.",
     "nav": {
       "orders": "Comenzi",
       "new": "Comandă nouă",

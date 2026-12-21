@@ -223,7 +223,10 @@
     "alreadyCompensated": "This parcel already has a compensation.",
     "monthNotNext": "Months close in order. Reload the page.",
     "monthNotOver": "The month is not over yet.",
-    "receiptTooBig": "The amount is more than the client owes in the balance. If they paid an invoice, choose the invoice."
+    "receiptTooBig": "The amount is more than the client owes in the balance. If they paid an invoice, choose the invoice.",
+    "lateDecided": "Someone has already decided about this parcel.",
+    "lateNoFit": "The driver's step no longer fits the current status. Bring the parcel back to its status at the delivery, then pick again.",
+    "latePaid": "A payment is already written on the parcel, maybe the same money. Correct or delete it, then pick again."
   },
   "sheetErrors": {
     "missing_recipientName": "Recipient name is missing",
@@ -460,7 +463,25 @@
     "filters": "Filters",
     "anyStatus": "Any status",
     "lateBy": "{days, plural, one {# day late} other {# days late}}",
-    "lateRoad": "{days, plural, one {With the driver since yesterday} other {With the driver for # days}}"
+    "lateRoad": "{days, plural, one {With the driver since yesterday} other {With the driver for # days}}",
+    "lateTitle": "{name} worked without signal and the parcel changed meanwhile",
+    "lateHint": "Nothing is saved yet. Pick what stays.",
+    "lateDriver": "What {name} did",
+    "lateNow": "In the system now",
+    "lateCollected": "Collected",
+    "lateCourier": "Driver",
+    "lateTimes": "Done {made}, arrived {arrived}",
+    "lateKeepDriver": "Keep what the driver did",
+    "lateKeepDriverHint": "Saved with the driver's time. The office's steps since then are undone and stay crossed out in the history.",
+    "lateKeepDriverCod": "Saved with the driver's time, and the cash on delivery becomes {amount}. The office's steps since then are undone and stay crossed out in the history.",
+    "lateKeepDriverMoves": "The parcel goes back to {name}.",
+    "lateKeepOffice": "Keep what is in the system",
+    "lateKeepOfficeHint": "The parcel does not change. What the driver did stays in the history.",
+    "lateKeepOfficeCash": "The parcel does not change, but {name} has {amount} from the recipient that does not show in the cash. Settle the money with the driver.",
+    "lateNotTaken": "Done without signal, not taken over",
+    "lateDecidedBy": "Decided by {name}, {time}",
+    "lateArrived": "Done without signal, arrived {time}",
+    "undoneByLate": "what the driver did without signal was kept"
   },
   "clients": {
     "title": "Clients",
@@ -688,7 +709,8 @@
     "bankNone": "No payments found.",
     "bankDay": "Tick every payment of {day}",
     "bankMore": "{count, plural, one {# more day} other {# more days}}",
-    "bankClear": "Clear"
+    "bankClear": "Clear",
+    "heldUnchecked": "Another {amount} from deliveries to check"
   },
   "labels": {
     "print": "{count, plural, one {Print the label} other {Print # labels}}",
@@ -747,7 +769,7 @@
     "close": "Close",
     "back": "Back",
     "today": "Today",
-    "offline": "No connection. Nothing is saved until you are back online.",
+    "offline": "No signal. Keep delivering: it is sent by itself when the signal is back.",
     "addresses": "{count, plural, one {# address} other {# addresses}}",
     "toCollect": "{amount} to collect",
     "nothingToDeliver": "Nothing to deliver",
@@ -990,7 +1012,8 @@
       "nothingFound": "None of your parcels match.",
       "nothingSelected": "There are no parcels left here.",
       "undoTooLate": "It can no longer be undone. Call the office.",
-      "alreadySaved": "What you sent the first time was already saved. Look at the screen before you send anything else."
+      "alreadySaved": "What you sent the first time was already saved. Look at the screen before you send anything else.",
+      "sendFirst": "Some of these parcels have something not sent. Send that first, then try again."
     },
     "security": "Password and security",
     "othersParcel": "The recipient, address and amount appear once you take the parcel.",
@@ -999,7 +1022,33 @@
     "dayProgress": "{done} of {total} delivered",
     "callName": "Call {name}",
     "leaveUpTo": "Leave up to {amount}",
-    "owedTag": "We owe {amount}"
+    "owedTag": "We owe {amount}",
+    "noSignal": "No signal",
+    "unsent": "{count, plural, one {# not sent} other {# not sent}}",
+    "unsentTitle": "Not sent",
+    "unsentTag": "Not sent",
+    "sendNow": "Send now",
+    "signIn": "Sign in",
+    "notSentYet": "It could not be sent yet. It will be tried again by itself.",
+    "kept": "Not sent: {address}. It is sent by itself when the signal is back.",
+    "unsentHint": "The office does not have it yet. It is sent by itself when the signal is back, with the app open.",
+    "checkingTitle": "Being checked",
+    "checkingHint": "The office changed these parcels meanwhile and decides what stays.",
+    "checkingParcel": "Being checked: the office changed the parcel meanwhile and decides what stays.",
+    "checkingToast": "Being checked: {address}. The office changed the parcel meanwhile.",
+    "did": {
+      "DELIVERED": "Delivered at {time}",
+      "FAILED_ATTEMPT": "Not delivered, {time}",
+      "REFUSED": "Refused at {time}",
+      "POSTPONED": "Postponed at {time}",
+      "ON_HOLD": "Has a problem, {time}"
+    },
+    "cashUnsent": "{amount} is from deliveries not sent yet. Send them before you hand in the cash.",
+    "cashChecking": "{amount} is from deliveries being checked. Tell the office when you hand in the cash.",
+    "signOutUnsent": "{count, plural, one {You have # parcel not sent} other {You have # parcels not sent}}. Find signal and send, then you can sign out.",
+    "signOutNoSignal": "You cannot sign out without signal.",
+    "notKeptTitle": "This screen is not on the phone",
+    "notKeptHint": "It opens when you have signal. Today's deliveries work without it."
   },
   "scan": {
     "title": "Scan parcels",
@@ -1241,6 +1290,7 @@
     "stuckDays": "{count, plural, one {# day} other {# days}} in the depot",
     "returnToSender": "Return to sender",
     "group": {
+      "check": "To check",
       "all": "All",
       "problem": "Problems",
       "late": "Late",
@@ -1255,7 +1305,14 @@
     "reschedule": "Reschedule",
     "callDriver": "Call the driver",
     "lateRoad": "{days, plural, one {Out since yesterday} other {Out for # days}}",
-    "lateDate": "Was due {date}"
+    "lateDate": "Was due {date}",
+    "checkDid": "{name}, without signal: {step}, {time}",
+    "checkWhy": {
+      "notYourParcel": "The parcel is with another driver now",
+      "statusChanged": "The status changed meanwhile",
+      "codChanged": "The cash on delivery changed meanwhile",
+      "other": "It could not be saved by itself"
+    }
   },
   "account": {
     "title": "{name} account",

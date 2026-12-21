@@ -12,6 +12,7 @@ import { ReceiveCash } from "@/components/day/ReceiveCash";
 import { codDue } from "@/lib/status";
 import { summarize } from "@/lib/accounts";
 import { cashHeld } from "@/lib/cash";
+import { loadWaiting } from "@/lib/lateSteps";
 import { loadAccounts, loadBankChecks, nextMonthToClose } from "@/lib/clientAccounts";
 import { ActionForm } from "@/components/ActionForm";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -79,7 +80,12 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
   const bankTotal = bankChecks.reduce((a, p) => a + p.amount, 0);
 
   // Cash currently held by couriers (not yet handed over to the office), regardless of the date filter.
-  const held = [...(await cashHeld())].map(([courierId, h]) => ({ courierId, ...h })).sort((a, b) => b.amount - a.amount);
+  const cash = await cashHeld();
+  // Cash taken at deliveries the office still has to look at: with the driver, but not counted above.
+  const unchecked = new Map<string, number>();
+  for (const w of await loadWaiting()) if (w.cash > 0) unchecked.set(w.last.userId, (unchecked.get(w.last.userId) ?? 0) + w.cash);
+  for (const id of unchecked.keys()) if (!cash.has(id)) cash.set(id, { amount: 0, payments: 0, reimbursed: 0, short: 0 });
+  const held = [...cash].map(([courierId, h]) => ({ courierId, ...h })).sort((a, b) => b.amount - a.amount);
   const heldCouriers = await db.user.findMany({ where: { id: { in: held.map((h) => h.courierId) } }, select: { id: true, name: true } });
   // Parcels still in each van: on the way, not delivered yet (the end-of-day check).
   const inVan = new Map(
@@ -137,9 +143,10 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
                           ].filter(Boolean).join(" · ")}
                         </div>
                         {h.short > 0 && <div className="text-xs font-medium text-red-700">{t("heldShort", { amount: money(h.short) })}</div>}
+                        {unchecked.has(h.courierId) && <Link href="/" className="text-xs font-medium text-red-700 hover:underline">{t("heldUnchecked", { amount: money(unchecked.get(h.courierId)!) })}</Link>}
                       </div>
                       <div className="text-2xl font-bold tabular-nums tracking-tight text-ink-950">{money(h.amount)}</div>
-                      <ReceiveCash courier={{ id: h.courierId, name, cash: h.amount, short: h.short }} variant="success"><CheckCircle2 className="h-4 w-4" aria-hidden />{t("confirmReceived")}</ReceiveCash>
+                      {(h.amount !== 0 || h.payments > 0) && <ReceiveCash courier={{ id: h.courierId, name, cash: h.amount, short: h.short }} variant="success"><CheckCircle2 className="h-4 w-4" aria-hidden />{t("confirmReceived")}</ReceiveCash>}
                   </li>
                 );
               })}

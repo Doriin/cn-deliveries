@@ -42,6 +42,7 @@ export async function removeOldPersonalData(now = new Date()): Promise<{ parcels
         id: true,
         updatedAt: true,
         events: { select: { photoPath: true, signaturePath: true } },
+        lateSteps: { select: { photoPath: true, signaturePath: true } },
         changes: { where: { kind: { in: ["DETAILS", "SHEET"] } }, select: { id: true, data: true } },
       },
       orderBy: { createdAt: "asc" },
@@ -71,10 +72,11 @@ export async function removeOldPersonalData(now = new Date()): Promise<{ parcels
         }),
       ),
       db.statusEvent.updateMany({ where: { shipmentId: { in: ids } }, data: { receivedBy: null, note: null, photoPath: null, signaturePath: null } }),
+      db.lateStep.updateMany({ where: { shipmentId: { in: ids } }, data: { receivedBy: null, note: null, photoPath: null, signaturePath: null } }),
       ...batch.flatMap((s) => s.changes.map((c) => db.shipmentChange.update({ where: { id: c.id }, data: { data: withoutPersonalValues(c.data) as Prisma.InputJsonValue } }))),
     ]);
     // After the database: a file left behind by an error is still closed to everyone, since nothing refers to it.
-    const paths = batch.flatMap((s) => s.events.flatMap((e) => [e.photoPath, e.signaturePath])).filter((p): p is string => !!p);
+    const paths = [...new Set(batch.flatMap((s) => [...s.events, ...s.lateSteps].flatMap((e) => [e.photoPath, e.signaturePath])).filter((p): p is string => !!p))];
     try {
       await deleteFiles(paths);
     } catch (e) {

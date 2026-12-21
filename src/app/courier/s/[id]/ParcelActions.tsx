@@ -1,58 +1,78 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ArrowLeft, ChevronRight, Signature } from "lucide-react";
 import type { ShipmentStatus } from "@prisma/client";
-import { courierUpdate } from "@/app/actions/courier";
 import { courierUndo } from "@/app/actions/courierUndo";
-import type { FormState } from "@/components/ActionForm";
 import { PhotoInput } from "@/components/PhotoInput";
 import { SignaturePad } from "@/components/SignaturePad";
-import { guard, PARCEL_CHANGED, useErrorText } from "@/components/courier/guard";
+import { PARCEL_CHANGED, useErrorText } from "@/components/courier/guard";
 import { reloadUnderSheet } from "@/components/courier/history";
+import { outbox, sendNow } from "@/components/courier/outbox";
+import { toKept } from "@/components/courier/phoneDb";
 import { Sheet } from "@/components/courier/Sheet";
 import { useParcelDraft } from "@/components/courier/useParcelDraft";
 import { Spinner } from "@/components/ui";
-import { laterDays } from "@/lib/courier";
+import { CASH_METHODS, courierSection, laterDays } from "@/lib/courier";
 import { COURIER_UNDO } from "@/lib/corrections";
 import { calendarDate, todayMD } from "@/lib/dates";
 import { baniToInput, formatMDL, parseMDL } from "@/lib/money";
+import type { Outcome } from "@/lib/outbox";
 import type { ParcelFields } from "@/lib/parcelDraft";
-import { SEND_KEY } from "@/lib/sendKey";
 import { FAILURE_REASONS, HOLD_REASONS, REFUSAL_REASONS } from "@/lib/status";
+import { WITHOUT_SIGNAL, type UnsentStep } from "@/lib/unsent";
 import { vibrate } from "@/lib/vibrate";
 import { leaveFor } from "../../BackLink";
 
-type Fields = Record<string, string | File | null>;
+type Fields = { photo?: File | null } & Record<string, string | File | null | undefined>;
 /** The sheet on screen: delivering, why it cannot be delivered and its details, or the other steps of a parcel. */
 type View = "money" | "proof" | "cant" | "refuse" | "later" | "failed" | "others" | "hold";
 
 const METHODS = ["CASH_RECEIPT", "CASH_NO_RECEIPT", "CARD", "TRANSFER"] as const;
 /** The payment method the courier used last, kept on the phone. */
 const METHOD_KEY = "cr-method";
-const updateAction = guard(courierUpdate);
 
 type MoneyValue = ParcelFields["money"];
 type ProofValue = ParcelFields["proof"];
 type ExplainValue = { reason?: string | null; note: string; photo: File | null };
 
+export type ParcelProps = {
+  id: string;
+  /** The parcel's last step: what is filled in belongs to it. */
+  step: string;
+  /** The driver signed in. */
+  user: string;
+  /** The parcel's status on this screen. */
+  status: ShipmentStatus;
+  primary: ShipmentStatus;
+  others: ShipmentStatus[];
+  /** What there is to collect, bani. */
+  cod: number;
+  recipientName: string;
+  /** Names the parcel in the message that confirms a step. */
+  address: string;
+  /** The list the driver goes back to once a step is saved. */
+  home: string;
+};
+
 /**
- * The buttons at the bottom of a parcel and the sheets they open. `home` is the list the courier goes back to once a step
- * is saved; `address` names the parcel in the message that confirms it. What is filled in stays on the phone until it is
- * saved: `step` is the parcel's last step and `user` the driver it belongs to. Give it a `key` of step and `cod`.
+ * The buttons at the bottom of a parcel and the sheets they open. What is filled in stays on the phone until it is saved. A
+ * step that closes the visit works without signal: it waits on the phone and goes out by itself (`outbox.ts`). Give it a `key`
+ * of step and `cod`. `onBusy`: true from the tap until the step is refused or the driver has left.
  */
-export function ParcelActions({ id, step: lastStep, user, delivering, primary, others, cod, recipientName, address, home }: {
-  id: string; step: string; user: string; delivering: boolean; primary: ShipmentStatus; others: ShipmentStatus[]; cod: number; recipientName: string; address: string; home: string;
-}) {
+export function ParcelActions({ id, step: lastStep, user, status, primary, others, cod, recipientName, address, home, onBusy }: ParcelProps & { onBusy: (busy: boolean) => void }) {
   const t = useTranslations("courier");
   const errorText = useErrorText();
   const router = useRouter();
-  const [state, run, pending] = useActionState<FormState, FormData>(updateAction, {});
+  const delivering = courierSection(status) === "deliver";
+  const [pending, setPending] = useState(false);
   const [view, setView] = useState<View>("money");
   const [open, setOpen] = useState(false);
+  const openNow = useRef(open);
+  openNow.current = open;
   const [error, setError] = useState<string | null>(null);
   /** The row tapped in a list, which keeps its spinner while saving. */
   const [picked, setPicked] = useState<string | null>(null);
@@ -65,7 +85,6 @@ export function ParcelActions({ id, step: lastStep, user, delivering, primary, o
   const { money, proof, failed, hold } = draft.fields;
   /** From the tap until the answer: a save that works leaves this screen. */
   const saving = useRef(false);
-  const sent = useRef<ShipmentStatus>(primary);
 
   useEffect(() => {
     const method = localStorage.getItem(METHOD_KEY);
@@ -74,40 +93,63 @@ export function ParcelActions({ id, step: lastStep, user, delivering, primary, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (state.ok) {
-      draft.forget();
-      vibrate();
-      // A reason tapped by mistake can be taken back from the list for a few seconds.
-      const undo = COURIER_UNDO.includes(sent.current) && {
-        duration: 10_000,
-        action: {
-          label: t("undo"),
-          onClick: async () => {
-            const r = await courierUndo(id).catch(() => ({ error: "saveFailed" }));
-            if (r.error) toast.error(errorText(r.error));
-            else toast.success(t("undone"));
-            router.refresh();
+  /** `undo`: what takes the step back, for a reason tapped by mistake. */
+  const said = (undo: (() => Promise<{ error?: string }>) | false) =>
+    undo
+      ? {
+          duration: 10_000,
+          action: {
+            label: t("undo"),
+            onClick: async () => {
+              const r = await undo().catch(() => ({ error: "saveFailed" }));
+              if (r.error) toast.error(errorText(r.error));
+              else toast.success(t("undone"));
+            },
           },
-        },
-      };
-      toast.success(t(`done.${sent.current}`, { address }), undo || undefined);
-      leaveFor(router, home);
+        }
+      : undefined;
+
+  const done = (made: UnsentStep, r: Outcome) => {
+    const mistake = COURIER_UNDO.includes(made.to);
+    if (r.kind === "signedOut") return location.assign("/login");
+    if (r.kind === "refused") {
+      saving.current = false;
+      setPending(false);
+      setPicked(null);
+      onBusy(false);
+      if (r.error === "alreadySaved") draft.renewKey();
+      if (PARCEL_CHANGED.includes(r.error)) {
+        toast.error(errorText(r.error));
+        setOpen(false);
+        reloadUnderSheet(router);
+      } else if (openNow.current) setError(r.error);
+      else toast.error(errorText(r.error));
       return;
     }
-    if (!state.error) return;
-    saving.current = false;
-    setPicked(null);
-    if (state.error === "alreadySaved") draft.renewKey();
-    if (PARCEL_CHANGED.includes(state.error)) {
-      toast.error(errorText(state.error));
-      setOpen(false);
-      reloadUnderSheet(router);
-    } else if (open) setError(state.error);
-    else toast.error(errorText(state.error));
-    // A new state object arrives after every submit, so this runs once per save.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state]);
+    vibrate();
+    if (r.kind === "kept") {
+      const undo = async () => (outbox.cancel(made.key) ? {} : { error: "undoTooLate" });
+      toast(t("kept", { address }), said(mistake && outbox.cancellable(made.key) && undo));
+      // Its place is on a list the app still holds; opened straight from a link, the parcel itself says it.
+      if (!leaveFor(router, home, false)) {
+        setOpen(false);
+        onBusy(false);
+      }
+      return;
+    }
+    draft.forget();
+    if (r.kind === "held") toast.warning(t("checkingToast", { address }), { duration: 10_000 });
+    else {
+      const undo = async () => {
+        const u = await courierUndo(id);
+        if (!u.error) outbox.forget(id);
+        router.refresh();
+        return u;
+      };
+      toast.success(t(`done.${made.to}`, { address }), said(mistake && undo));
+    }
+    leaveFor(router, home);
+  };
 
   const go = (v: View) => {
     setView(v);
@@ -118,18 +160,27 @@ export function ParcelActions({ id, step: lastStep, user, delivering, primary, o
     go(v);
     setOpen(true);
   };
-  const send = (to: ShipmentStatus, fields: Fields = {}, row?: string) => {
-    if (pending || saving.current) return;
-    const fd = new FormData();
-    fd.set("id", id);
-    fd.set("to", to);
-    for (const [k, v] of Object.entries(fields)) if (v) fd.set(k, v);
-    fd.set(SEND_KEY, draft.sendKey());
+  const send = async (to: ShipmentStatus, { photo, ...fields }: Fields = {}, row?: string) => {
+    if (saving.current) return;
     saving.current = true;
-    sent.current = to;
+    onBusy(true);
+    setPending(true);
     setError(null);
     setPicked(row ?? null);
-    startTransition(() => run(fd));
+    const cash = to === "DELIVERED" && cod > 0 && (CASH_METHODS as readonly string[]).includes(money.method);
+    const made: UnsentStep = {
+      key: draft.sendKey(), user, parcel: id, to, seen: status, label: address, madeAt: Date.now(),
+      fields: Object.fromEntries(Object.entries(fields).filter((e): e is [string, string] => !!e[1])),
+      cash: cash ? parseMDL(money.amount) ?? 0 : 0, photo: null, tried: false, state: "unsent", answeredAt: null,
+    };
+    let r: Outcome;
+    try {
+      made.photo = await toKept(photo ?? null);
+      r = await (WITHOUT_SIGNAL.includes(to) ? outbox.submit(made) : sendNow(made));
+    } catch {
+      r = { kind: "refused", error: "saveFailed" };
+    }
+    done(made, r);
   };
   const step = (to: ShipmentStatus) => (to === "ON_HOLD" ? show("hold") : to === "POSTPONED" ? show("later") : send(to, {}, `action.${to}`));
   const deliver = () =>

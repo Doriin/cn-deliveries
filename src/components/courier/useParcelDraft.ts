@@ -1,46 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DRAFT_KEEP_MS, isFilled, readDraft, type KeptFile, type ParcelDraft, type ParcelFields } from "@/lib/parcelDraft";
+import { DRAFT_KEEP_MS, isFilled, readDraft, type ParcelDraft, type ParcelFields } from "@/lib/parcelDraft";
 import { newSendKey } from "@/lib/sendKey";
+import { onPhone, toFile, toKept } from "./phoneDb";
 
-const STORE = "drafts";
-
-/** One operation on the phone's own database. A phone that has none (private browsing) works without drafts. */
-async function store<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T | undefined> {
-  try {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const r = indexedDB.open("cn-courier", 1);
-      r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: "parcel" });
-      r.onsuccess = () => resolve(r.result);
-      r.onerror = () => reject(r.error);
-    });
-    try {
-      return await new Promise<T>((resolve, reject) => {
-        const tx = db.transaction(STORE, mode);
-        const r = run(tx.objectStore(STORE));
-        tx.oncomplete = () => resolve(r.result);
-        tx.onabort = tx.onerror = () => reject(tx.error);
-      });
-    } finally {
-      db.close();
-    }
-  } catch {
-    return undefined;
-  }
-}
-
-const drop = (parcel: string) => store("readwrite", (s) => s.delete(parcel));
+const drop = (parcel: string) => onPhone("drafts", "readwrite", (s) => s.delete(parcel));
 
 /** This parcel's draft; the old ones of any parcel are deleted on the way. */
 async function load(parcel: string): Promise<unknown> {
-  const all = ((await store("readonly", (s) => s.getAll())) ?? []) as ParcelDraft[];
+  const all = ((await onPhone("drafts", "readonly", (s) => s.getAll()))?.result ?? []) as ParcelDraft[];
   for (const d of all) if (Date.now() - d.at > DRAFT_KEEP_MS) await drop(d.parcel);
   return all.find((d) => d.parcel === parcel);
 }
 
-const toKept = async (f: File | null): Promise<KeptFile | null> => f && { data: await f.arrayBuffer(), name: f.name, type: f.type };
-const toFile = (k: KeptFile | null): File | null => k && new File([k.data], k.name, { type: k.type });
+/** Removes the draft that was sent with this key; one filled in since stays. */
+export async function dropDraft(parcel: string, key: string): Promise<void> {
+  const d = (await onPhone("drafts", "readonly", (s) => s.get(parcel)))?.result as ParcelDraft | undefined;
+  if (d?.key === key) await drop(parcel);
+}
 
 /**
  * The fields of a parcel's sheets, kept on the phone as they are filled in, together with the one-time key of the send.
@@ -91,7 +69,7 @@ export function useParcelDraft({ parcel, user, step, cod }: Pick<ParcelDraft, "p
         parcel, user, step, cod, key: (key.current ??= newSendKey()), at: Date.now(),
         fields: { money: f.money, proof: { ...f.proof, photo: proof }, failed: { ...f.failed, photo: failed }, hold: { ...f.hold, photo: hold } },
       };
-      await store("readwrite", (s) => s.put(draft));
+      await onPhone("drafts", "readwrite", (s) => s.put(draft));
     });
   }, [parcel, user, step, cod]);
 

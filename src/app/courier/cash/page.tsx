@@ -7,7 +7,7 @@ import { formatMDL } from "@/lib/money";
 import { calendarDate, fmtDayMonth, todayMD } from "@/lib/dates";
 import { getDay } from "../day";
 import { HomeRefresh } from "../HomeRefresh";
-import { TabTop } from "../CourierTop";
+import { CashTop } from "./CashTop";
 import { Group, None } from "../parts";
 
 type Move = { id: string; at: Date; title: string; detail: string; amount: number; /** Went straight to the bank: not part of the cash. */ bank?: boolean };
@@ -16,7 +16,7 @@ type Move = { id: string; at: Date; title: string; detail: string; amount: numbe
 export default async function CashPage() {
   const user = await requireUser(COURIER_APP_ROLES);
   const since = new Date(Date.now() - 14 * 864e5);
-  const [t, locale, { cashHeld }, payments, payouts, handovers] = await Promise.all([
+  const [t, locale, { cashHeld, checking, rendered }, payments, payouts, handovers] = await Promise.all([
     getTranslations("courier"),
     getLocale(),
     getDay(user.id),
@@ -49,7 +49,7 @@ export default async function CashPage() {
   return (
     <>
       <HomeRefresh />
-      <TabTop title={formatMDL(cashHeld)} sub={t("cashSub")} />
+      <CashTop cashHeld={cashHeld} checking={checking} rendered={rendered} />
       <div className="cr-pad"><Link href="/courier/cash/pay" className="cr-btn">{t("payClient")}</Link></div>
       {moves.length === 0 && <None title={t("cashEmpty")} hint={t("cashEmptyHint")} />}
       {[...days].map(([day, list]) => (

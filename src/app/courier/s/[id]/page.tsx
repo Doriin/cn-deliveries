@@ -5,6 +5,7 @@ import { requireUser, COURIER_APP_ROLES } from "@/lib/auth";
 import { codAtDoor, courierNextStatuses, courierPrimaryStatus, courierSection, courierTab, TAB_PATH } from "@/lib/courier";
 import { stopKey } from "@/lib/courierDay";
 import { FINAL_STATUSES } from "@/lib/status";
+import { loadChecking } from "@/lib/lateSteps";
 import { formatKg, formatMDL } from "@/lib/money";
 import { fmtDate, todayMD } from "@/lib/dates";
 import { ForgetDraft } from "@/components/courier/useParcelDraft";
@@ -12,14 +13,15 @@ import { SubTop } from "../../CourierTop";
 import { CallOffice } from "../../Office";
 import { address, Facts, Place } from "../../parts";
 import { Claim } from "./Claim";
-import { ParcelActions } from "./ParcelActions";
+import { ParcelStep } from "./ParcelStep";
 
 /** One parcel: where to, what to collect, and the one step that comes next. */
 export default async function ParcelPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser(COURIER_APP_ROLES);
   const { id } = await params;
-  const [t, ts, tr, locale, s] = await Promise.all([
-    getTranslations("courier"), getTranslations("status"), getTranslations("reason"), getLocale(),
+  const rendered = Date.now();
+  const [t, ts, tr, locale, checks, s] = await Promise.all([
+    getTranslations("courier"), getTranslations("status"), getTranslations("reason"), getLocale(), loadChecking(user.id),
     db.shipment.findUnique({
       where: { id },
       include: {
@@ -32,6 +34,7 @@ export default async function ParcelPage({ params }: { params: Promise<{ id: str
   ]);
   if (!s) notFound();
   const mine = s.courierId === user.id;
+  const checking = checks.find((c) => c.id === s.id) ?? null;
   const closed = FINAL_STATUSES.includes(s.status);
   const delivering = courierSection(s.status) === "deliver";
   const atSender = courierTab(s.status) === "pickups";
@@ -64,17 +67,19 @@ export default async function ParcelPage({ params }: { params: Promise<{ id: str
             { label: t("number"), value: s.trackingNo },
           ]}
         />
-        {closed ? (
-          <div className="cr-closed">
-            <p>{t("parcelClosed")}</p>
-            <CallOffice label={t("callOffice")} />
-          </div>
-        ) : (
-          <>
-            <Claim id={s.id} from={s.courierId} fromName={s.courier?.name ?? null} canPickUp={!s.courierId && (s.status === "NEW" || s.status === "CONFIRMED")} />
-            <p className="cr-hint" style={{ marginTop: 14 }}>{t("othersParcel")}</p>
-          </>
-        )}
+        <ParcelStep id={s.id} rendered={rendered} checking={checking} actions={null}>
+          {closed ? (
+            <div className="cr-closed">
+              <p>{t("parcelClosed")}</p>
+              <CallOffice label={t("callOffice")} />
+            </div>
+          ) : (
+            <>
+              <Claim id={s.id} from={s.courierId} fromName={s.courier?.name ?? null} canPickUp={!s.courierId && (s.status === "NEW" || s.status === "CONFIRMED")} />
+              <p className="cr-hint" style={{ marginTop: 14 }}>{t("othersParcel")}</p>
+            </>
+          )}
+        </ParcelStep>
       </>
     );
   }
@@ -101,27 +106,29 @@ export default async function ParcelPage({ params }: { params: Promise<{ id: str
           { label: t("number"), value: s.trackingNo },
         ]}
       />
-      {closed ? (
+      <ParcelStep
+        id={s.id}
+        rendered={rendered}
+        checking={checking}
+        actions={primary && {
+          id: s.id,
+          step,
+          user: user.id,
+          status: s.status,
+          primary,
+          others: courierNextStatuses(s.status).filter((x) => x !== primary),
+          cod,
+          recipientName: s.recipientName,
+          address: address(s.recipientAddress),
+          home: back,
+        }}
+      >
         <div className="cr-closed">
           <ForgetDraft parcel={s.id} />
           <p>{t("parcelClosed")}</p>
           <CallOffice label={t("callOffice")} />
         </div>
-      ) : primary ? (
-        <ParcelActions
-          key={`${step} ${cod}`}
-          id={s.id}
-          step={step}
-          user={user.id}
-          delivering={delivering}
-          primary={primary}
-          others={courierNextStatuses(s.status).filter((x) => x !== primary)}
-          cod={cod}
-          recipientName={s.recipientName}
-          address={address(s.recipientAddress)}
-          home={back}
-        />
-      ) : null}
+      </ParcelStep>
     </>
   );
 }

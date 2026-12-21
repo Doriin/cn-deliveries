@@ -1,10 +1,10 @@
-import { Prisma, type ChangeKind, type FeeMode, type PaymentMethod, type Shipment, type ShipmentSource, type ShipmentStatus, type ShipmentType } from "@prisma/client";
+import { Prisma, type ChangeKind, type FeeMode, type LateDecision, type LateStep, type PaymentMethod, type Shipment, type ShipmentSource, type ShipmentStatus, type ShipmentType } from "@prisma/client";
 import { db } from "./db";
 import { calculateFee, volumeFee } from "./pricing";
-import { checkCodPayment, FINAL_STATUSES, validateTransition, wasPickedUp } from "./status";
+import { checkCodPayment, FINAL_STATUSES, TRANSITIONS, validateTransition, wasPickedUp } from "./status";
 import { normalizeLocality } from "./text";
 import { nextTrackingNo } from "./tracking";
-import { checkDetailsChange, checkPaymentChange, DETAIL_FIELDS, deliveryPayments, diffDetails, keepsFees, undoTarget, type PaymentValues } from "./corrections";
+import { checkDetailsChange, checkPaymentChange, DETAIL_FIELDS, deliveryPayments, diffDetails, keepsFees, LATE_UNDO_REASON, undoTarget, type PaymentValues } from "./corrections";
 import { lockCourier, lockShipment } from "./locks";
 import type { Send } from "./formSend";
 
@@ -197,6 +197,10 @@ export type StatusChange = {
   onlyFrom?: ShipmentStatus[];
   /** Goes through this status first, in the same transaction: a failed delivery that works on the next try. */
   via?: ShipmentStatus;
+  /** When a driver without signal did it: the step, and money taken with it, keep that time. */
+  madeAt?: Date | null;
+  /** When such a step reached the office, if it is not recorded at once. */
+  arrivedAt?: Date;
 };
 
 /** Thrown inside a transaction to roll it back and report an error key (under `errors.`). */
@@ -216,20 +220,33 @@ export async function keepSend(tx: Tx, send: Send | null | undefined, ref: strin
   if (!count) throw new ActionError("alreadySaved");
 }
 
-/** `between` runs after the `via` step and before the last one (a COD payment taken once the parcel is out again). Returns the id of the last step. */
-async function changeStatusTx(tx: Tx, { via, ...c }: StatusChange, between?: () => Promise<void>): Promise<string> {
-  if (!via) {
-    await between?.();
-    return stepTx(tx, c);
-  }
-  // A millisecond apart, so the history keeps the two steps in order.
-  const at = Date.now();
-  await stepTx(tx, { shipmentId: c.shipmentId, to: via, userId: c.userId, onlyFrom: c.onlyFrom }, new Date(at - 1));
-  await between?.();
-  return stepTx(tx, { ...c, onlyFrom: undefined }, new Date(at));
+/** The time of a step made earlier: after the step it follows, even if the phone's clock says otherwise, and never in the future. */
+async function madeTime(tx: Tx, shipmentId: string, madeAt: Date): Promise<Date> {
+  await lockShipment(tx, shipmentId);
+  const last = await tx.statusEvent.findFirst({ where: { shipmentId, undoneAt: null }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  // Two milliseconds: room for a `via` step in between.
+  return new Date(Math.min(Date.now(), Math.max(madeAt.getTime(), (last?.createdAt.getTime() ?? 0) + 2)));
 }
 
-async function stepTx(tx: Tx, c: Omit<StatusChange, "via">, at?: Date): Promise<string> {
+/**
+ * `between` runs after the `via` step and before the last one (a COD payment taken once the parcel is out again), with the time
+ * of a step made earlier. Returns the id of the last step.
+ */
+async function changeStatusTx(tx: Tx, { via, madeAt, arrivedAt: reached, ...c }: StatusChange, between?: (at?: Date) => Promise<void>): Promise<string> {
+  const made = madeAt ? await madeTime(tx, c.shipmentId, madeAt) : undefined;
+  const arrivedAt = made && (reached ?? new Date());
+  if (!via) {
+    await between?.(made);
+    return stepTx(tx, c, made, arrivedAt);
+  }
+  // A millisecond apart, so the history keeps the two steps in order.
+  const at = made ?? new Date();
+  await stepTx(tx, { shipmentId: c.shipmentId, to: via, userId: c.userId, onlyFrom: c.onlyFrom }, new Date(at.getTime() - 1), arrivedAt);
+  await between?.(made);
+  return stepTx(tx, { ...c, onlyFrom: undefined }, at, arrivedAt);
+}
+
+async function stepTx(tx: Tx, c: Omit<StatusChange, "via" | "madeAt" | "arrivedAt">, at?: Date, arrivedAt?: Date): Promise<string> {
   await lockShipment(tx, c.shipmentId);
   const s = await tx.shipment.findUnique({ where: { id: c.shipmentId }, include: { codPayments: true, events: { select: { toStatus: true, undoneAt: true } } } });
   if (!s) throw new ActionError("notFound");
@@ -243,7 +260,7 @@ async function stepTx(tx: Tx, c: Omit<StatusChange, "via">, at?: Date): Promise<
       status: c.to,
       statusReason: c.reason || null,
       desiredDate: c.to === "POSTPONED" ? c.newDate : undefined,
-      deliveredAt: c.to === "DELIVERED" ? new Date() : undefined,
+      deliveredAt: c.to === "DELIVERED" ? (at ?? new Date()) : undefined,
       sheetNeedsSync: s.source === "SHEET" ? true : undefined,
       ...shopPush(s),
     },
@@ -260,6 +277,7 @@ async function stepTx(tx: Tx, c: Omit<StatusChange, "via">, at?: Date): Promise<
       photoPath: c.photoPath || null,
       signaturePath: c.signaturePath || null,
       createdAt: at,
+      arrivedAt,
     },
   });
   return event.id;
@@ -274,7 +292,7 @@ export type CodInput = {
   userId?: string | null;
 };
 
-async function recordCodTx(tx: Tx, p: CodInput): Promise<void> {
+async function recordCodTx(tx: Tx, p: CodInput, collectedAt?: Date): Promise<void> {
   if (p.amount <= 0) throw new ActionError("invalidAmount");
   if (p.method === "CASH_RECEIPT" && !p.receiptNo) throw new ActionError("receiptRequired");
   await lockShipment(tx, p.shipmentId);
@@ -290,6 +308,7 @@ async function recordCodTx(tx: Tx, p: CodInput): Promise<void> {
       receiptNo: p.receiptNo || null,
       courierId: p.courierId ?? s.courierId,
       recordedById: p.userId ?? null,
+      collectedAt,
     },
   });
 }
@@ -319,7 +338,7 @@ export function recordCod(p: CodInput): Promise<string | null> {
  * taken after that step, when the COD is due again. `send`: the form it came from, so that it is recorded once.
  */
 export function recordCodAndChangeStatus(cod: CodInput | null, c: StatusChange, send?: Send | null): Promise<string | null> {
-  return run(async (tx) => keepSend(tx, send, await changeStatusTx(tx, c, cod ? () => recordCodTx(tx, cod) : undefined)));
+  return run(async (tx) => keepSend(tx, send, await changeStatusTx(tx, c, cod ? (at) => recordCodTx(tx, cod, at) : undefined)));
 }
 
 /**
@@ -459,39 +478,94 @@ export async function resolveSheetIssue(id: string): Promise<void> {
  * `eventId` is the step the office saw; if another step came meanwhile nothing is undone. Undoing a delivery deletes the
  * payments taken with it, unless the office already received that cash; undoing a postponement clears its date.
  */
-export function undoLastStatus(u: { shipmentId: string; eventId: string | null; reason: string | null; userId?: string | null }): Promise<string | null> {
-  return run(async (tx) => {
-    const reason = u.reason?.trim();
-    if (!reason) throw new ActionError("undoReasonRequired");
-    await lockShipment(tx, u.shipmentId);
-    const s = await tx.shipment.findUnique({ where: { id: u.shipmentId }, include: { events: true } });
-    if (!s) throw new ActionError("notFound");
-    const target = undoTarget(s.events, s.status);
-    if (!target) throw new ActionError("nothingToUndo");
-    if (target.event.id !== u.eventId) throw new ActionError("stepChanged");
-    if (target.event.toStatus === "DELIVERED") {
-      const found = deliveryPayments(target.event, await tx.codPayment.findMany({ where: { shipmentId: s.id } }));
-      for (const courierId of [...new Set(found.map((p) => p.courierId).filter((c): c is string => !!c))].sort()) await lockCourier(tx, courierId);
-      // Read again under the couriers' locks: cash received meanwhile stays.
-      const payments = deliveryPayments(target.event, await tx.codPayment.findMany({ where: { id: { in: found.map((p) => p.id) } } }));
-      for (const p of payments) {
-        await tx.codPayment.delete({ where: { id: p.id } });
-        await tx.shipmentChange.create({
-          data: { shipmentId: s.id, kind: "PAYMENT_DELETED", data: { before: { amount: p.amount, method: p.method, receiptNo: p.receiptNo } }, userId: u.userId ?? null },
-        });
-      }
+export function undoLastStatus(u: UndoInput): Promise<string | null> {
+  return run((tx) => undoTx(tx, u));
+}
+
+type UndoInput = { shipmentId: string; eventId: string | null; reason: string | null; userId?: string | null };
+
+async function undoTx(tx: Tx, u: UndoInput): Promise<void> {
+  const reason = u.reason?.trim();
+  if (!reason) throw new ActionError("undoReasonRequired");
+  await lockShipment(tx, u.shipmentId);
+  const s = await tx.shipment.findUnique({ where: { id: u.shipmentId }, include: { events: true } });
+  if (!s) throw new ActionError("notFound");
+  const target = undoTarget(s.events, s.status);
+  if (!target) throw new ActionError("nothingToUndo");
+  if (target.event.id !== u.eventId) throw new ActionError("stepChanged");
+  if (target.event.toStatus === "DELIVERED") {
+    const found = deliveryPayments(target.event, await tx.codPayment.findMany({ where: { shipmentId: s.id } }));
+    for (const courierId of [...new Set(found.map((p) => p.courierId).filter((c): c is string => !!c))].sort()) await lockCourier(tx, courierId);
+    // Read again under the couriers' locks: cash received meanwhile stays.
+    const payments = deliveryPayments(target.event, await tx.codPayment.findMany({ where: { id: { in: found.map((p) => p.id) } } }));
+    for (const p of payments) {
+      await tx.codPayment.delete({ where: { id: p.id } });
+      await tx.shipmentChange.create({
+        data: { shipmentId: s.id, kind: "PAYMENT_DELETED", data: { before: { amount: p.amount, method: p.method, receiptNo: p.receiptNo } }, userId: u.userId ?? null },
+      });
     }
-    await tx.statusEvent.update({ where: { id: target.event.id }, data: { undoneAt: new Date(), undoneById: u.userId ?? null, undoReason: reason } });
-    await tx.shipment.update({
-      where: { id: s.id },
-      data: {
-        status: target.back,
-        statusReason: target.reason,
-        deliveredAt: target.event.toStatus === "DELIVERED" ? null : undefined,
-        desiredDate: target.event.toStatus === "POSTPONED" ? null : undefined,
-        sheetNeedsSync: s.source === "SHEET" ? true : undefined,
-        ...shopPush(s),
-      },
-    });
+  }
+  await tx.statusEvent.update({ where: { id: target.event.id }, data: { undoneAt: new Date(), undoneById: u.userId ?? null, undoReason: reason } });
+  await tx.shipment.update({
+    where: { id: s.id },
+    data: {
+      status: target.back,
+      statusReason: target.reason,
+      deliveredAt: target.event.toStatus === "DELIVERED" ? null : undefined,
+      desiredDate: target.event.toStatus === "POSTPONED" ? null : undefined,
+      sheetNeedsSync: s.source === "SHEET" ? true : undefined,
+      ...shopPush(s),
+    },
   });
+}
+
+/**
+ * The office decides about what a driver did to a parcel that had changed before it arrived (LateStep): the step `id` and the
+ * ones that driver made there before it. OFFICE: the parcel stays as it is. DRIVER: what was done to the parcel since is undone
+ * and the driver's steps are recorded as they made them, with their time, the money they took and the parcel on their name.
+ * Returns an error key or null.
+ */
+export function settleLateStep(d: { id: string; decision: LateDecision; userId: string }): Promise<string | null> {
+  return run(async (tx) => {
+    const step = await tx.lateStep.findUnique({ where: { id: d.id } });
+    if (!step) throw new ActionError("notFound");
+    await lockShipment(tx, step.shipmentId);
+    const steps = await tx.lateStep.findMany({ where: { shipmentId: step.shipmentId, userId: step.userId, decision: null, madeAt: { lte: step.madeAt } }, orderBy: { madeAt: "asc" } });
+    if (!steps.some((s) => s.id === d.id)) throw new ActionError("lateDecided");
+    await tx.lateStep.updateMany({ where: { id: { in: steps.map((s) => s.id) } }, data: { decision: d.decision, decidedAt: new Date(), decidedById: d.userId } });
+    if (d.decision === "DRIVER") for (const s of steps) await recordLateTx(tx, s, d.userId);
+  });
+}
+
+async function recordLateTx(tx: Tx, step: LateStep, officeId: string): Promise<void> {
+  const id = step.shipmentId;
+  const load = () => tx.shipment.findUniqueOrThrow({ where: { id }, include: { events: true, codPayments: { select: { amount: true } } } });
+  let s = await load();
+  // Back to what the driver had on the screen, if the parcel was ever there.
+  if (s.events.some((e) => !e.undoneAt && e.toStatus === step.seenStatus)) {
+    while (s.status !== step.seenStatus) {
+      const target = undoTarget(s.events, s.status);
+      if (!target) throw new ActionError("lateNoFit");
+      await undoTx(tx, { shipmentId: id, eventId: target.event.id, reason: LATE_UNDO_REASON, userId: officeId });
+      s = await load();
+    }
+  }
+  const via = TRANSITIONS[s.status].includes(step.toStatus) ? undefined : "OUT_FOR_DELIVERY";
+  if (via && !(TRANSITIONS[s.status].includes(via) && TRANSITIONS[via].includes(step.toStatus))) throw new ActionError("lateNoFit");
+  if (s.courierId !== step.userId) await moveTx(tx, id, step.userId, officeId);
+  let cod: CodInput | null = null;
+  if (step.toStatus === "DELIVERED") {
+    // What the driver collected is what there was to collect. A payment already on the parcel may be the same money: the
+    // office corrects that one first.
+    const paid = s.codPayments.reduce((a, p) => a + p.amount, 0);
+    const codAmount = step.codAmount ?? 0;
+    if (s.codAmount - paid !== codAmount) {
+      if (paid > 0) throw new ActionError("latePaid");
+      await tx.shipment.update({ where: { id }, data: { codAmount } });
+      await tx.shipmentChange.create({ data: { shipmentId: id, kind: "DETAILS", data: { codAmount: [s.codAmount, codAmount] }, userId: officeId } });
+    }
+    if (step.codAmount && step.codMethod) cod = { shipmentId: id, amount: step.codAmount, method: step.codMethod, receiptNo: step.receiptNo, courierId: step.userId, userId: step.userId };
+  }
+  const { reason, note, newDate, receivedBy, photoPath, signaturePath, madeAt } = step;
+  await changeStatusTx(tx, { shipmentId: id, to: step.toStatus, via, userId: step.userId, reason, note, newDate, receivedBy, photoPath, signaturePath, madeAt, arrivedAt: step.createdAt }, cod ? (at) => recordCodTx(tx, cod, at) : undefined);
 }

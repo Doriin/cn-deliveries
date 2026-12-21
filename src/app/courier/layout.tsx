@@ -2,17 +2,20 @@ import type { Metadata, Viewport } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { LogOut, ShieldCheck } from "lucide-react";
+import { SignOut } from "@/components/courier/SignOut";
 import { CourierToaster } from "@/components/courier/Toasters";
 import { PageSlot } from "@/components/PageSlot";
 import { requireUser, COURIER_APP_ROLES } from "@/lib/auth";
-import { logout, setLocale } from "@/app/actions/auth";
+import { setLocale } from "@/app/actions/auth";
 import { LOCALES } from "@/i18n/config";
+import { todayMD } from "@/lib/dates";
 import { CourierNav } from "./CourierNav";
 import { AccountSheet } from "./AccountSheet";
 import { CallOffice, OfficePhoneProvider } from "./Office";
-import { OfflineBanner } from "./OfflineBanner";
 import { TopActions } from "./TopActions";
-import { getDay } from "./day";
+import { UnsentBar } from "./UnsentBar";
+import { getDay, pagesToKeep } from "./day";
+import { KeepDay } from "./KeepDay";
 
 export const metadata: Metadata = {
   title: "CN Șofer",
@@ -34,7 +37,7 @@ export default async function CourierLayout({ children }: { children: React.Reac
   return (
     <OfficePhoneProvider phone={process.env.COMPANY_PHONE || null}>
       <div className="cr app-shell">
-        <OfflineBanner text={t("offline")} />
+        <UnsentBar user={user.id} />
         <TopActions scanLabel={t("scanTitle")}>
           <AccountSheet initials={initials(user.name)} name={user.name} title={t("account")} closeLabel={t("close")}>
             <div className="cr-form">
@@ -47,18 +50,18 @@ export default async function CourierLayout({ children }: { children: React.Reac
               </div>
               <CallOffice label={t("callOffice")} button />
               <Link href="/security" className="cr-btn"><ShieldCheck aria-hidden />{t("security")}</Link>
-              <form action={logout}>
-                <button className="cr-btn"><LogOut aria-hidden />{t("logout")}</button>
-              </form>
+              <SignOut user={user.id} className="cr-btn" errorClass="cr-error"><LogOut aria-hidden />{t("logout")}</SignOut>
             </div>
           </AccountSheet>
         </TopActions>
         <main className="cr-main"><PageSlot>{children}</PageSlot></main>
         <CourierNav
           labels={{ deliver: t("navDeliver"), pickups: t("navPickups"), depot: t("navDepot"), cash: t("navCash"), fuel: t("navFuel") }}
-          counts={{ deliver: day.deliver.reduce((a, g) => a + g.stops.length, day.retry.length), pickups: day.pickups.length, depot: day.load.length + day.unload.length }}
+          deliver={{ ids: [...day.deliver.flatMap((g) => g.stops), ...day.retry].map((s) => s.id), rendered: day.rendered }}
+          counts={{ pickups: day.pickups.length, depot: day.load.length + day.unload.length }}
         />
         <CourierToaster />
+        <KeepDay user={user.id} day={todayMD()} pages={pagesToKeep(day, locale)} />
       </div>
     </OfficePhoneProvider>
   );

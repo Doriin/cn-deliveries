@@ -20,7 +20,7 @@ Update this file whenever a step is started or finished. `[x]` done, `[~]` in pr
 - [x] Office: proof shown in shipment history; `/cod` "Cash held by couriers" + confirm handover (guarded against stale amounts)
 - [x] Installable (manifest + generated icons), RO/RU/EN
 - [x] Verified in browser (phone viewport): full delivery with COD + proof, validation errors, failed attempt, claim, QR decode from label photo, handover
-- [ ] Offline mode (service worker + queued updates) — not built; design proposed to the owner on 2026-12-21, waiting for the answer (see "Weak signal")
+- [x] Offline mode (service worker + queued updates), built 2026-12-21 (see "Without signal")
 - [ ] Live camera scanning on phones needs HTTPS → works after deploy (phase 4); until then use "Take a photo of the label"
 
 ## Design & usability pass (2026-11-17)
@@ -263,7 +263,7 @@ The owner chose the review's second wave. Decisions: one office design (Dispecer
 - [x] Hydration errors on slow connections (React bug, fixed only from Next 16): page content goes through `PageSlot.tsx` and `OfficeShell` is a client component. Do not put `{children}` of a layout directly inside an HTML tag.
 - Verified on a copy of the database: 340 tests, typecheck, production build; office, driver and portal screens in ro/ru/en.
 - Not verified: real phone, label printer.
-- Open, needs the owner: COD taken at the office is booked on the parcel's driver; prepaid COD on a parcel not delivered has no refund step; a bank confirmation cannot be undone; drivers are signed out exactly 14 days after login; no offline queue in the driver app.
+- Open, needs the owner: COD taken at the office is booked on the parcel's driver; prepaid COD on a parcel not delivered has no refund step; a bank confirmation cannot be undone; drivers are signed out exactly 14 days after login.
 
 ## Weak signal (2026-12-21)
 - [x] A form sent again because its answer got lost is recorded once: a driver's step on a parcel, cash left with a client, a refuel, a client's new order. Every try carries the same one-time key (`src/lib/sendKey.ts`, `useSendKey.ts`); `keepSend()` writes it to `FormSend` in the transaction that saves the form, and `answerOnce()` (`src/lib/formSend.ts`) gives a repeat the first answer. The same key with other content is refused and the screen shows what was saved. Keys are deleted after 90 days (`removeOldRecords()`). Migration `20261221212509_form_sends`.
@@ -272,7 +272,16 @@ The owner chose the review's second wave. Decisions: one office design (Dispecer
 - Database tests: `src/lib/formSend.db.test.ts` runs the real actions, only with `TEST_DATABASE_URL` set to a migrated copy of the database (never `cn_tms`); without it they are skipped.
 - Verified in the browser on a copy of the database, with answers lost on purpose: delivery with cash, photo and signature, failed attempt, cash left with a client, refuel, portal order; a reload in between. 368 tests, typecheck and production build pass.
 - Not verified: real phone (iPhone storage, camera reload).
-- Still open: a delivery finished with no signal at all can only be sent from the parcel's screen once the signal is back; loading and unloading several parcels, and the office's own forms, have no one-time key.
+- Still open: loading and unloading several parcels, and the office's own forms, have no one-time key.
+
+## Without signal (2026-12-21)
+Agreed with the owner: steps on a parcel already with the driver work without signal (delivered with money, photo and signature, failed, refused, other day, on hold); taking a parcel from another driver, cash left with a client and actions on several parcels need signal.
+- [x] Phone: unsent steps wait in IndexedDB (`src/lib/outbox.ts`, wiring in `src/components/courier/outbox.ts`) and are sent in the order they were made, by themselves while the app is open or with "Trimite acum" (`UnsentBar.tsx`). The lists, counts, day progress and cash show them at once (`src/lib/unsent.ts`). A step can be taken back until the first try to send it. No sign-out while something is unsent, nor without signal.
+- [x] Server: `POST /api/courier/step` → `takeStep()` (`src/lib/courierStep.ts`). A step sent late keeps the time it was made (`StatusEvent.createdAt`, with `arrivedAt` next to it). If the amount, driver or status changed meanwhile, nothing on the parcel changes and the step waits as a `LateStep`. Migration `20261221230000_late_steps`.
+- [x] Office: "De verificat" on Azi, both versions side by side on the parcel page (`LateCheck.tsx`), decision through `settleLateStep()` in `src/lib/shipments.ts`: the driver's version undoes the office's steps made meanwhile (they stay crossed out), or the parcel stays as it is and the step remains in its history. `/cod` says how much of a driver's cash is from such steps.
+- [x] The app opens without signal: `public/courier-sw.js` keeps the tabs and the day's parcel screens (addresses, phones, amounts) for one driver and one day; the list comes from `pagesToKeep()` in `src/app/courier/day.ts`. The server is always asked first, for 4 seconds. Deleted on sign-out, when the server asks to sign in, for another driver, and when the app is first opened the next day. Only in production builds.
+- Verified in the browser on a copy of the database with a production build, the server stopped or frozen: opening the app and a parcel, delivering, reopening with unsent steps, automatic sending, slow answer saved once, taking back, amount / status / driver changed meanwhile and both decisions, depot actions with unsent steps, sign-out; ro/ru/en. 426 tests, typecheck and production build pass.
+- Not verified: real phones (Android and iPhone, installed on the home screen).
 
 ## Phase 3 — Clients & recipients
 - [x] Public tracking page (built early, see design pass)

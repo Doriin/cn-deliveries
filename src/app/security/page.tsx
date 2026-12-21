@@ -7,11 +7,12 @@ import { logout } from "@/app/actions/auth";
 import { cancelTwoStep, changeOwnPassword, confirmTwoStep, signOutDevice, signOutOtherDevices, startTwoStep, stopTwoStep } from "@/app/actions/security";
 import { ActionForm } from "@/components/ActionForm";
 import { CopyButton } from "@/components/CopyButton";
+import { SignOut } from "@/components/courier/SignOut";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { Logo } from "@/components/Logo";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Alert, BackLink, Badge, Card, Field, Input, btnClass } from "@/components/ui";
-import { homeOf, twoStepRequired } from "@/lib/auth";
+import { COURIER_APP_ROLES, homeOf, twoStepRequired } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { deviceLabel } from "@/lib/device";
@@ -166,9 +167,15 @@ export default async function SecurityPage() {
           </Card>
         )}
 
-        <form action={logout} className="flex justify-center">
-          <button className={btnClass("ghost")}><LogOut className="h-4 w-4" aria-hidden />{t("logout")}</button>
-        </form>
+        {COURIER_APP_ROLES.includes(user.role) ? (
+          <div className="flex flex-col items-center gap-2">
+            <SignOut user={user.id} className={btnClass("ghost")} errorClass="text-center text-sm font-medium text-red-700"><LogOut className="h-4 w-4" aria-hidden />{t("logout")}</SignOut>
+          </div>
+        ) : (
+          <form action={logout} className="flex justify-center">
+            <button className={btnClass("ghost")}><LogOut className="h-4 w-4" aria-hidden />{t("logout")}</button>
+          </form>
+        )}
       </div>
     </main>
   );

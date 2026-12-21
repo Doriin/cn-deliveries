@@ -7,7 +7,7 @@ import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { date, int, str } from "@/lib/form";
 import { parseKg, parseMDL } from "@/lib/money";
-import { ActionError, assignCourier, changeStatus, createShipment, fixPayment, recordCod, resolveSheetIssue, scheduleShipment, undoLastStatus, updateShipment, type ShipmentInput } from "@/lib/shipments";
+import { ActionError, assignCourier, changeStatus, createShipment, fixPayment, recordCod, resolveSheetIssue, scheduleShipment, settleLateStep, undoLastStatus, updateShipment, type ShipmentInput } from "@/lib/shipments";
 import { bulkOutcome, byReason, pickedCourier } from "@/lib/bulk";
 import { looksLikePhone, MAX } from "@/lib/portal";
 import { STATUSES } from "@/lib/status";
@@ -214,6 +214,15 @@ export async function resolveSheetAction(_: FormState, form: FormData): Promise<
   revalidatePath(`/shipments/${id}`);
   revalidatePath("/");
   return { ok: true };
+}
+
+/** Which version of the parcel stays: what a driver did without signal, or what the office did meanwhile. */
+export async function settleLateStepAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser(OFFICE_ROLES);
+  const err = await settleLateStep({ id: str(form, "id") ?? "", decision: str(form, "decision") === "DRIVER" ? "DRIVER" : "OFFICE", userId: user.id });
+  // Settled meanwhile by a colleague, or not possible: the page shows how the parcel is now.
+  revalidatePath("/", "layout");
+  return err ? { error: err } : { ok: true };
 }
 
 export async function undoStatusAction(_: FormState, form: FormData): Promise<FormState> {

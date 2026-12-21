@@ -151,6 +151,8 @@ model User {
   refuels           Refuel[]
   routeOrders       RouteOrder[]
   formSends         FormSend[]
+  lateSteps         LateStep[]       @relation("LateStepDriver")
+  lateStepsDecided  LateStep[]       @relation("LateStepDecider")
 }
 
 /// A signed-in device. The cookie names it; removing the row signs that device out.
@@ -376,6 +378,7 @@ model Shipment {
   codPayments CodPayment[]
   changes     ShipmentChange[]
   entries     ClientEntry[]
+  lateSteps   LateStep[]
 
   @@unique([clientId, sheetRowKey])
   @@unique([connectionId, externalRef])
@@ -408,7 +411,56 @@ model StatusEvent {
   photoPath     String?
   signaturePath String?
 
+  /// When it reached the server, for a step the driver made earlier, without signal. `createdAt` is when they made it.
+  arrivedAt DateTime?
+
   @@index([shipmentId])
+}
+
+/// Whose version stands: the driver's late step, or the parcel as the office had it.
+enum LateDecision {
+  DRIVER
+  OFFICE
+}
+
+/// A step a driver made without signal on a parcel that the office changed before the step arrived. Nothing is recorded on the
+/// parcel until the office decides (`settleLateStep()` in `src/lib/shipments.ts`).
+model LateStep {
+  id         String   @id @default(cuid())
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation("LateStepDriver", fields: [userId], references: [id])
+  /// Why it was not recorded: an error key.
+  problem    String
+
+  /// The status the driver had on the screen, and what they did.
+  seenStatus    ShipmentStatus
+  toStatus      ShipmentStatus
+  reason        String?
+  note          String?
+  newDate       DateTime?      @db.Date
+  receivedBy    String?
+  photoPath     String?
+  signaturePath String?
+
+  /// bani: what there was to collect on the driver's screen, and what they took.
+  codSeen   Int?
+  codAmount Int?
+  codMethod PaymentMethod?
+  receiptNo String?
+
+  madeAt    DateTime
+  /// When it reached the server.
+  createdAt DateTime @default(now())
+
+  decision    LateDecision?
+  decidedAt   DateTime?
+  decidedById String?
+  decidedBy   User?         @relation("LateStepDecider", fields: [decidedById], references: [id])
+
+  @@index([shipmentId])
+  @@index([decision, userId])
 }
 
 model CodPayment {

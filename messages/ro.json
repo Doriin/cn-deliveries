@@ -223,7 +223,10 @@
     "alreadyCompensated": "Coletul are deja o despăgubire.",
     "monthNotNext": "Lunile se închid în ordine. Reîncărcați pagina.",
     "monthNotOver": "Luna nu s-a terminat încă.",
-    "receiptTooBig": "Suma este mai mare decât datoria clientului din sold. Dacă a plătit o factură, alegeți factura."
+    "receiptTooBig": "Suma este mai mare decât datoria clientului din sold. Dacă a plătit o factură, alegeți factura.",
+    "lateDecided": "Altcineva a hotărât deja pentru acest colet.",
+    "lateNoFit": "Pasul șoferului nu se mai potrivește cu statusul de acum. Aduceți coletul la statusul de la livrare, apoi alegeți din nou.",
+    "latePaid": "Pe colet e scrisă deja o încasare, poate chiar aceiași bani. Corectați sau ștergeți încasarea, apoi alegeți din nou."
   },
   "sheetErrors": {
     "missing_recipientName": "Lipsește numele destinatarului",
@@ -460,7 +463,25 @@
     "filters": "Filtre",
     "anyStatus": "Orice status",
     "lateBy": "{days, plural, one {Întârziată # zi} few {Întârziată # zile} other {Întârziată # de zile}}",
-    "lateRoad": "{days, plural, one {La șofer de ieri} few {La șofer de # zile} other {La șofer de # de zile}}"
+    "lateRoad": "{days, plural, one {La șofer de ieri} few {La șofer de # zile} other {La șofer de # de zile}}",
+    "lateTitle": "{name} a lucrat fără semnal, iar coletul s-a schimbat între timp",
+    "lateHint": "Nimic nu s-a salvat încă. Alegeți ce rămâne.",
+    "lateDriver": "Ce a făcut {name}",
+    "lateNow": "Acum în sistem",
+    "lateCollected": "A încasat",
+    "lateCourier": "Șofer",
+    "lateTimes": "Făcut {made}, ajuns {arrived}",
+    "lateKeepDriver": "Rămâne ce a făcut șoferul",
+    "lateKeepDriverHint": "Se scrie cu ora șoferului. Pașii oficiului de între timp se anulează și rămân tăiați în istoric.",
+    "lateKeepDriverCod": "Se scrie cu ora șoferului, iar rambursul devine {amount}. Pașii oficiului de între timp se anulează și rămân tăiați în istoric.",
+    "lateKeepDriverMoves": "Coletul revine la {name}.",
+    "lateKeepOffice": "Rămâne ce e în sistem",
+    "lateKeepOfficeHint": "Coletul nu se schimbă. Ce a făcut șoferul rămâne scris în istoric.",
+    "lateKeepOfficeCash": "Coletul nu se schimbă, dar {name} are la el {amount} de la destinatar, care nu apar la numerar. Lămuriți banii cu șoferul.",
+    "lateNotTaken": "Făcut fără semnal, nepreluat",
+    "lateDecidedBy": "A hotărât {name}, {time}",
+    "lateArrived": "Făcut fără semnal, ajuns {time}",
+    "undoneByLate": "a rămas ce a făcut șoferul fără semnal"
   },
   "clients": {
     "title": "Clienți",
@@ -688,7 +709,8 @@
     "bankNone": "Nicio plată găsită.",
     "bankDay": "Bifează toate plățile din {day}",
     "bankMore": "Încă {count, plural, one {# zi} few {# zile} other {# de zile}}",
-    "bankClear": "Renunță"
+    "bankClear": "Renunță",
+    "heldUnchecked": "Încă {amount} din livrări de verificat"
   },
   "labels": {
     "print": "{count, plural, one {Tipărește eticheta} few {Tipărește # etichete} other {Tipărește # de etichete}}",
@@ -747,7 +769,7 @@
     "close": "Închide",
     "back": "Înapoi",
     "today": "Azi",
-    "offline": "Fără conexiune. Nimic nu se salvează până revine internetul.",
+    "offline": "Fără semnal. Livrează mai departe: se trimite singur când revine.",
     "addresses": "{count, plural, one {O adresă} few {# adrese} other {# de adrese}}",
     "toCollect": "{amount} de încasat",
     "nothingToDeliver": "Nimic de livrat",
@@ -990,7 +1012,8 @@
       "nothingFound": "Nu am găsit niciun colet de-al tău.",
       "nothingSelected": "Aici nu mai e niciun colet.",
       "undoTooLate": "Nu se mai poate anula. Sunați la oficiu.",
-      "alreadySaved": "Ce ai trimis prima dată s-a salvat deja. Uită-te pe ecran înainte să trimiți altceva."
+      "alreadySaved": "Ce ai trimis prima dată s-a salvat deja. Uită-te pe ecran înainte să trimiți altceva.",
+      "sendFirst": "La unele colete ai ceva netrimis. Trimite întâi, apoi încearcă din nou."
     },
     "security": "Parolă și securitate",
     "othersParcel": "Destinatarul, adresa și suma apar după ce iei coletul.",
@@ -999,7 +1022,33 @@
     "dayProgress": "{done} din {total} livrate",
     "callName": "Sună: {name}",
     "leaveUpTo": "Lasă până la {amount}",
-    "owedTag": "Are de primit {amount}"
+    "owedTag": "Are de primit {amount}",
+    "noSignal": "Fără semnal",
+    "unsent": "{count, plural, one {# netrimis} few {# netrimise} other {# netrimise}}",
+    "unsentTitle": "Netrimise",
+    "unsentTag": "Netrimis",
+    "sendNow": "Trimite acum",
+    "signIn": "Intră în cont",
+    "notSentYet": "Încă nu s-a putut trimite. Se încearcă singur din nou.",
+    "kept": "Netrimis: {address}. Se trimite singur când revine semnalul.",
+    "unsentHint": "Încă nu a ajuns la oficiu. Se trimite singur când revine semnalul, cu aplicația deschisă.",
+    "checkingTitle": "La verificare",
+    "checkingHint": "Oficiul a schimbat aceste colete între timp și hotărăște ce rămâne.",
+    "checkingParcel": "La verificare: oficiul a schimbat coletul între timp și hotărăște ce rămâne.",
+    "checkingToast": "La verificare: {address}. Oficiul a schimbat coletul între timp.",
+    "did": {
+      "DELIVERED": "Livrat la {time}",
+      "FAILED_ATTEMPT": "Nu s-a livrat, {time}",
+      "REFUSED": "Refuzat la {time}",
+      "POSTPONED": "Amânat la {time}",
+      "ON_HOLD": "Are o problemă, {time}"
+    },
+    "cashUnsent": "{amount} sunt din livrări netrimise. Trimite-le înainte să predai banii.",
+    "cashChecking": "{amount} sunt din livrări la verificare. Spune-i oficiului când predai banii.",
+    "signOutUnsent": "{count, plural, one {Ai un colet netrimis} few {Ai # colete netrimise} other {Ai # de colete netrimise}}. Găsește semnal și trimite, apoi poți ieși.",
+    "signOutNoSignal": "Fără semnal nu se poate ieși din cont.",
+    "notKeptTitle": "Ecranul acesta nu e pe telefon",
+    "notKeptHint": "Se deschide când ai semnal. Livrările de azi merg și fără."
   },
   "scan": {
     "title": "Scanare colete",
@@ -1241,6 +1290,7 @@
     "stuckDays": "{count, plural, one {# zi} few {# zile} other {# de zile}} în depozit",
     "returnToSender": "Returnează la expeditor",
     "group": {
+      "check": "De verificat",
       "all": "Toate",
       "problem": "Probleme",
       "late": "Întârziate",
@@ -1255,7 +1305,14 @@
     "reschedule": "Reprogramează",
     "callDriver": "Sună șoferul",
     "lateRoad": "{days, plural, one {În livrare de ieri} few {În livrare de # zile} other {În livrare de # de zile}}",
-    "lateDate": "Trebuia livrată {date}"
+    "lateDate": "Trebuia livrată {date}",
+    "checkDid": "{name}, fără semnal: {step}, {time}",
+    "checkWhy": {
+      "notYourParcel": "Coletul e acum la alt șofer",
+      "statusChanged": "Statusul s-a schimbat între timp",
+      "codChanged": "Rambursul s-a schimbat între timp",
+      "other": "Nu s-a putut salva singur"
+    }
   },
   "account": {
     "title": "Cont {name}",

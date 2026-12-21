@@ -4,6 +4,7 @@ import createNextIntlPlugin from "next-intl/plugin";
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const dev = process.env.NODE_ENV !== "production";
+process.env.BUILD_STAMP ??= Date.now().toString(36);
 
 /**
  * Browser protections for every page and API answer. Everything the app loads is its own (fonts and icons are bundled),
@@ -43,6 +44,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // A second local dev server (e.g. a preview on another port) needs its own build folder.
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  // Names the build: the driver app keeps its screens on the phone and loads them again after an update.
+  env: { BUILD_STAMP: process.env.BUILD_STAMP },
   serverExternalPackages: ["bwip-js", "googleapis"],
   // Delivery photos, signatures and scanned documents (up to 20 MB) are sent through server actions.
   // The middleware passes the body on, so it needs the same limit or the upload arrives cut short.

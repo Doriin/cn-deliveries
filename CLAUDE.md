@@ -13,7 +13,7 @@ Next.js 15 (App Router, TypeScript) · PostgreSQL · Prisma 6 · next-intl (ro/r
 - `prisma/schema.prisma`, `prisma/seed.ts`
 - `src/lib/`: domain logic (`status.ts`, `pricing.ts`, `shipments.ts`, `tracking.ts`, `money.ts`, `dates.ts`, `labels.ts`, `auth.ts`, `db.ts`)
 - `src/app/(office)/`: office UI (dashboard, shipments, clients, settings)
-- `src/app/courier/`: courier mobile app (deliveries, `pickups`, `depot`, `cash`, `fuel`, parcel `s/[id]`, `scan`); rules in `src/lib/courier.ts`, stop order in `src/lib/routeOrder.ts`; uploads in `src/lib/uploads.ts`
+- `src/app/courier/`: courier mobile app (deliveries, `pickups`, `depot`, `cash`, `fuel`, parcel `s/[id]`, `scan`); rules in `src/lib/courier.ts`, stop order in `src/lib/routeOrder.ts`; without signal: queue `src/lib/outbox.ts`, server `src/lib/courierStep.ts`, kept screens `public/courier-sw.js`; uploads in `src/lib/uploads.ts`
 - `src/app/track/`: public tracking page (no login; never show personal data)
 - `src/app/(office)/planning`: planning board (week per driver, the day's board, "Împarte automat"); rules in `src/lib/planning.ts`, saving via `planCouriers()` in `src/lib/shipments.ts`
 - `src/app/(office)/scan`: warehouse scan mode; `src/lib/shipmentFilters.ts`: list tabs/filters shared with CSV export (`src/app/api/export/shipments`)
@@ -22,7 +22,7 @@ Next.js 15 (App Router, TypeScript) · PostgreSQL · Prisma 6 · next-intl (ro/r
 - `messages/{ro,ru,en}.json`: all UI strings, keep the 3 files in sync
 
 ## Rules
-- Status changes go only through `changeStatus()` / `recordCodAndChangeStatus()` in `src/lib/shipments.ts` (validate the transition, write `StatusEvent`, queue the Sheets write-back). The one exception is the office correction `undoLastStatus()` (same file), which marks the last step undone instead of adding one; queries that count steps filter `undoneAt: null`.
+- Status changes go only through `changeStatus()` / `recordCodAndChangeStatus()` in `src/lib/shipments.ts` (validate the transition, write `StatusEvent`, queue the Sheets write-back). The one exception is the office correction `undoLastStatus()` (same file), which marks the last step undone instead of adding one, and `settleLateStep()`, which does the same before recording what a driver did without signal; queries that count steps filter `undoneAt: null`.
 - Prices come only from `calculateFee()` in `src/lib/pricing.ts`.
 - Money is stored as integer **bani** (1 MDL = 100 bani) and shown as MDL.
 - Every new UI string goes into all 3 message files.

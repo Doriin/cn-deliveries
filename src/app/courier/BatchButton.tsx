@@ -6,12 +6,21 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { courierBatch, type BatchState } from "@/app/actions/courier";
 import { guard, useErrorText } from "@/components/courier/guard";
+import { outbox } from "@/components/courier/outbox";
 import { Spinner } from "@/components/ui";
 import type { Batch } from "@/lib/courier";
 import { vibrate } from "@/lib/vibrate";
 import { leaveFor } from "./BackLink";
 
-const batchAction = guard(courierBatch);
+const save = guard(courierBatch);
+
+/** Something the driver already did with one of these parcels goes to the office first; the list is then not the same any more. */
+const batchAction: typeof save = async (state, form) => {
+  const ids = form.getAll("ids");
+  if (!outbox.state().steps.some((s) => s.state === "unsent" && ids.includes(s.parcel))) return save(state, form);
+  await outbox.flush();
+  return outbox.state().steps.some((s) => s.state === "unsent" && ids.includes(s.parcel)) ? { error: "sendFirst" } : { ok: true, changed: true };
+};
 
 /**
  * One tap for several parcels. `ids` are the ones on the screen, so a parcel added meanwhile is not touched.

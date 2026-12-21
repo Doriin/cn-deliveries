@@ -7,7 +7,7 @@ import { requireUser, COURIER_APP_ROLES, OFFICE_ROLES } from "@/lib/auth";
 import { cancelEntry, cancelPayout, closeMonth, confirmBankPayments, recordEntry, recordPayout, setStatementPaid } from "@/lib/clientAccounts";
 import { getTranslations } from "next-intl/server";
 import { int, str } from "@/lib/form";
-import { answerOnce, readSend } from "@/lib/formSend";
+import { answerOnce, readSend, savedBefore } from "@/lib/formSend";
 import { parseMDL } from "@/lib/money";
 import type { FormState } from "@/components/ActionForm";
 
@@ -34,10 +34,10 @@ export async function payClient(_: FormState, form: FormData): Promise<FormState
     if (!theirs) return { error: "notFound" };
   }
   const send = readSend(form, user.id, ["clientId", "amount", "note"]);
-  const answer = await answerOnce(send, async () => {
+  const answer = await answerOnce<FormState>(send, async () => {
     const err = await recordPayout({ ...input, method: "CASH", courierId: user.id, userId: user.id, send });
     return err ? { error: err } : { ok: true };
-  });
+  }, savedBefore);
   revalidatePath("/courier", "layout");
   return answer;
 }

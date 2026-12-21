@@ -19,13 +19,13 @@ export function readSend(form: FormData, userId: string, fields: readonly string
 }
 
 /** The answer to a send that was saved before. Under the same key but with something else in it, the person has to look first. */
-const savedBefore = (_ref: string, same: boolean): FormState => (same ? { ok: true } : { error: "alreadySaved" });
+export const savedBefore = (_ref: string, same: boolean): FormState => (same ? { ok: true } : { error: "alreadySaved" });
 
 /**
  * Runs `save`, unless this send was saved before: then `answer` tells what its first try did, from the id of what it recorded
  * and whether the content is the same. `save` must hand `send` on to the transaction that does the recording.
  */
-export async function answerOnce(send: Send | null, save: () => Promise<FormState>, answer: (ref: string, same: boolean) => FormState | Promise<FormState> = savedBefore): Promise<FormState> {
+export async function answerOnce<A extends { error?: string }>(send: Send | null, save: () => Promise<A>, answer: (ref: string, same: boolean) => A | Promise<A>): Promise<A> {
   const before = async () => {
     const first = send && (await db.formSend.findUnique({ where: { userId_key: { userId: send.userId, key: send.key } } }));
     return first ? answer(first.ref, first.hash === send!.hash) : null;

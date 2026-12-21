@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fuel, Store, Truck, Wallet, Warehouse, type LucideIcon } from "lucide-react";
+import { useOutbox } from "@/components/courier/outbox";
+import { dayNow } from "@/lib/unsent";
 import { useTrail } from "./BackLink";
 import { isSubScreen } from "./paths";
 
@@ -15,9 +17,12 @@ const TABS: [Tab, string, LucideIcon][] = [
   ["fuel", "/courier/fuel", Fuel],
 ];
 
-export function CourierNav({ labels, counts }: { labels: Record<Tab, string>; counts: Partial<Record<Tab, number>> }) {
+/** `deliver`: the parcels to deliver as the server knew them at `rendered`; what the driver has done since is taken off. */
+export function CourierNav({ labels, counts: known, deliver }: { labels: Record<Tab, string>; counts: Partial<Record<Tab, number>>; deliver: { ids: string[]; rendered: number } }) {
   const path = usePathname();
   const router = useRouter();
+  const { steps } = useOutbox();
+  const counts = { ...known, deliver: dayNow({ deliver: [], retry: deliver.ids.map((id) => ({ id, address: "", cod: 0 })), delivered: [], checking: [] }, steps, deliver.rendered).left };
   useTrail();
   if (isSubScreen(path)) return null;
   return (

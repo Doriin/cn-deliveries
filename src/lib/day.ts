@@ -7,6 +7,7 @@ import { cashHeld } from "./cash";
 import { BANK_METHODS } from "./accounts";
 import { lateness, type Late } from "./late";
 import { stuckReason } from "./stuck";
+import { loadWaiting, type Waiting } from "./lateSteps";
 import { arrangeStops, loadRouteOrders } from "./routeOrder";
 
 /**
@@ -100,6 +101,8 @@ export type DayCourier = {
 };
 
 export type DayTask =
+  /** A driver worked without signal on a parcel that changed meanwhile. */
+  | { kind: "check"; waiting: Waiting }
   | { kind: "problem"; parcel: DayParcel }
   | { kind: "stuck"; parcel: DayParcel }
   | { kind: "sheet"; parcel: DayParcel }
@@ -140,7 +143,7 @@ export async function loadDay(): Promise<Day> {
     codPayments: { select: { amount: true, collectedAt: true } },
     events: { where: { toStatus: { in: ["FAILED_ATTEMPT", "AT_WAREHOUSE", "OUT_FOR_DELIVERY"] }, undoneAt: null }, select: { toStatus: true, createdAt: true }, orderBy: { createdAt: "desc" } },
   } satisfies Prisma.ShipmentInclude;
-  const [rows, unpriced, allCouriers, held, syncErrors, createdToday, orders, bank] = await Promise.all([
+  const [rows, unpriced, allCouriers, held, syncErrors, createdToday, orders, bank, waiting] = await Promise.all([
     db.shipment.findMany({ where: { OR: [{ status: { notIn: FINAL_STATUSES } }, { deliveredAt: { gte: start, lt: end } }] }, include }),
     db.shipment.findMany({
       where: { status: "DELIVERED", deliveredAt: { gte: new Date(start.getTime() - NO_ZONE_DAYS * 86_400_000), lt: start }, zoneId: null, feeOverridden: false },
@@ -152,6 +155,7 @@ export async function loadDay(): Promise<Day> {
     db.shipment.count({ where: { createdAt: { gte: start, lt: end } } }),
     loadRouteOrders(date),
     db.codPayment.aggregate({ where: { confirmedAt: null, method: { in: BANK_METHODS } }, _count: true, _sum: { amount: true } }),
+    loadWaiting(),
   ]);
 
   const toParcel = (s: (typeof rows)[number], group: DayGroup): DayParcel => {
@@ -240,6 +244,7 @@ export async function loadDay(): Promise<Day> {
   // One row per parcel: a late one that also waits for a confirmation or a courier is listed as late, with that button.
   const late = active.filter((p) => p.late && !p.stuck).sort((a, b) => b.late!.days - a.late!.days);
   const tasks: DayTask[] = [
+    ...waiting.map((w) => ({ kind: "check" as const, waiting: w })),
     ...active.filter((p) => p.group === "bad" && !p.stuck).map((parcel) => ({ kind: "problem" as const, parcel })),
     ...active.filter((p) => p.stuck).map((parcel) => ({ kind: "stuck" as const, parcel })),
     ...active.filter((p) => p.sheetIssue === "CHANGED" || p.sheetIssue === "REMOVED").map((parcel) => ({ kind: "sheet" as const, parcel })),

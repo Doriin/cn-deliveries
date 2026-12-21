@@ -3,6 +3,8 @@ import { Navigation, Phone } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { mapsUrl } from "@/lib/courier";
 
+export { Group, None } from "./list";
+
 /** "ap. 68" never breaks over two lines. */
 export const address = (a: string) => a.replace(/(^|[\s,])(ap|et|sc|bl|of|кв|оф)\. /giu, "$1$2. ");
 
@@ -14,27 +16,6 @@ export const morePieces = (parcels: { pieces: number }[]) => {
   const pieces = parcels.reduce((a, p) => a + p.pieces, 0);
   return pieces > parcels.length ? pieces : 0;
 };
-
-/** A list under its own heading, which stays at the top while the list scrolls. */
-export function Group({ title, count, hint, children }: { title: ReactNode; count?: ReactNode; hint?: ReactNode; children: ReactNode }) {
-  return (
-    <section>
-      <h2 className="cr-gh">{title}{count !== undefined && <span>{count}</span>}</h2>
-      {hint && <p className="cr-gnote">{hint}</p>}
-      <ul className="cr-list">{children}</ul>
-    </section>
-  );
-}
-
-export function None({ title, hint, children }: { title: ReactNode; hint?: ReactNode; children?: ReactNode }) {
-  return (
-    <div className="cr-none">
-      <b>{title}</b>
-      {hint}
-      {children}
-    </div>
-  );
-}
 
 /** Where the courier is going and whom they meet, with Call and Map. */
 export async function Place({ title, lines, phone, map }: { title: string; lines: (string | null | undefined)[]; phone: string | null; map: (string | null | undefined)[] | null }) {

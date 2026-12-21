@@ -40,7 +40,11 @@ export async function fileOwner(path: string, user: Viewer): Promise<FileOwner |
     },
     select: { toStatus: true, undoneAt: true, userId: true, shipment: { select: { clientId: true, courierId: true, client: { select: { active: true } } } } },
   });
-  if (!proof) return null;
+  if (!proof) {
+    // Proof of a step that waits for the office to decide, or that it did not take over: not the client's to see.
+    const late = await db.lateStep.findFirst({ where: { OR: [{ photoPath: path }, { signaturePath: path }] }, select: { userId: true, shipment: { select: { clientId: true } } } });
+    return late && { kind: "proof", clientId: late.shipment.clientId, shown: false, couriers: [late.userId] };
+  }
   return {
     kind: "proof",
     clientId: proof.shipment.clientId,

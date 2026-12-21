@@ -1,12 +1,13 @@
 import type { ComponentType, ReactNode } from "react";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { AlertTriangle, ArrowLeftRight, Undo2, Banknote, CalendarClock, ChevronRight, Clock, FileSpreadsheet, Landmark, MapPinOff, PackagePlus, Phone, RefreshCw, Truck, UserPlus } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Undo2, Banknote, CalendarClock, ChevronRight, Clock, CloudOff, FileSpreadsheet, Landmark, MapPinOff, PackagePlus, Phone, RefreshCw, Truck, UserPlus } from "lucide-react";
 import type { PaymentMethod } from "@prisma/client";
 import type { Day, DayCourier, DayParcel, DayTask } from "@/lib/day";
 import type { TakenParcel } from "@/lib/claims";
 import type { Reminder } from "@/lib/companyData";
-import { addDays, fmtDayLong, fmtDayShort } from "@/lib/dates";
+import type { Waiting } from "@/lib/lateSteps";
+import { addDays, fmtDateTime, fmtDayLong, fmtDayShort } from "@/lib/dates";
 import { assignCourierAction, bulkAction, changeStatusAction } from "@/app/actions/shipments";
 import { ActionForm } from "@/components/ActionForm";
 import { DayButton } from "@/components/DayButton";
@@ -160,6 +161,9 @@ const Tel = ({ phone, label }: { phone: string; label: string }) => (
   <a className={btnClass("secondary", "sm")} href={`tel:${phone.replace(/[^\d+]/g, "")}`} title={label} aria-label={`${label}: ${phone}`}><Phone size={14} aria-hidden />{phone}</a>
 );
 
+/** What changed on a parcel while its driver had no signal (`LateStep.problem`). */
+const WHY = ["notYourParcel", "statusChanged", "codChanged"];
+
 /** Everything the office has to settle, by kind; a kind with nothing in it is left out. */
 function taskGroups({ day, reminders, taken, t, tr, ts, f, locale }: { day: Day; reminders: Reminder[]; taken: TakenParcel[]; t: T; tr: Tr; ts: Ts; f: F; locale: string }): TaskGroup[] {
   const tomorrow = addDays(day.date, 1);
@@ -217,9 +221,17 @@ function taskGroups({ day, reminders, taken, t, tr, ts, f, locale }: { day: Day;
     </Task>
   );
 
+  const check = ({ last: s }: Waiting) => (
+    <Task key={s.id} tone="bad" icon={CloudOff} href={`/shipments/${s.shipmentId}`} title={[s.shipment.recipientName, s.shipment.recipientLocality].filter(Boolean).join(", ") || s.shipment.trackingNo}
+      sub={[<em key="r">{t("checkDid", { name: s.user.name, step: ts(s.toStatus), time: fmtDateTime(s.madeAt, locale) })}</em>, t(`checkWhy.${WHY.includes(s.problem) ? s.problem : "other"}`), s.shipment.client.name]}>
+      <LinkButton href={`/shipments/${s.shipmentId}`} variant="secondary" size="sm">{t("check")}</LinkButton>
+    </Task>
+  );
+
   const of = <K extends DayTask["kind"]>(kind: K) => day.tasks.filter((k): k is Extract<DayTask, { kind: K }> => k.kind === kind);
   const confirm = of("confirm");
   const groups: TaskGroup[] = [
+    { key: "check", label: t("group.check"), bad: true, rows: of("check").map((k) => check(k.waiting)) },
     { key: "problem", label: t("group.problem"), bad: true, rows: [...of("problem").map((k) => problem(k.parcel)), ...of("stuck").map((k) => stuck(k.parcel)), ...of("sheet").map((k) => sheet(k.parcel))] },
     { key: "late", label: t("group.late"), bad: true, rows: of("late").map((k) => late(k.parcel)) },
     {

@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 
 /** Whether the server answers right now. */
-async function reachable(): Promise<boolean> {
+export async function reachable(): Promise<boolean> {
   if (!navigator.onLine) return false;
   try {
     return (await fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout(5000) })).ok;

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { AlertTriangle, CalendarDays, ExternalLink, FileSpreadsheet, MapPin, Pencil, PencilLine, Phone, Printer, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CalendarDays, CloudOff, ExternalLink, FileSpreadsheet, MapPin, Pencil, PencilLine, Phone, Printer, ShieldCheck } from "lucide-react";
 import { db } from "@/lib/db";
 import { ActionForm } from "@/components/ActionForm";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -23,7 +23,9 @@ import { baniToInput, formatKg, formatMDL } from "@/lib/money";
 import { zoneName } from "@/lib/zones";
 import { StatusChanger } from "./StatusChanger";
 import { ChangeLines, DetailLines, PaymentFix, UndoStep } from "./Corrections";
-import { COURIER_UNDO_REASON, undoTarget } from "@/lib/corrections";
+import { LateCheck, LateStepLines } from "./LateCheck";
+import { COURIER_UNDO_REASON, LATE_UNDO_REASON, undoTarget } from "@/lib/corrections";
+import { loadWaiting } from "@/lib/lateSteps";
 import { trackPath } from "@/lib/trackLink";
 import { DeliveryAssignmentForm } from "./DeliveryAssignmentForm";
 import { LIST_COOKIE, savedQuery } from "../listMemory";
@@ -56,14 +58,16 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
       events: { orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } }, undoneBy: { select: { name: true } } } },
       changes: { orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } } } },
       codPayments: { orderBy: { collectedAt: "desc" }, include: { courier: { select: { name: true } } } },
+      lateSteps: { where: { decision: "OFFICE" }, include: { user: { select: { name: true } }, decidedBy: { select: { name: true } } } },
       entries: { where: { kind: "COMPENSATION", reversalOfId: null, reversedBy: null }, include: { recordedBy: { select: { name: true } } } },
     },
   });
   if (!s) notFound();
-  const [couriers, zones, fees] = await Promise.all([
+  const [couriers, zones, fees, waiting] = await Promise.all([
     db.user.findMany({ where: { role: "COURIER", active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.zone.findMany(),
     chargedFees([s]),
+    loadWaiting({ shipmentId: s.id }),
   ]);
   const fee = fees.get(s.id)!;
   // Back to the list as it was left: same tab, filters and page.
@@ -132,6 +136,19 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
           </div>
         )}
       </section>
+
+      {waiting.map((w) => (
+        <LateCheck
+          key={w.last.id} waiting={w} codAmount={s.codAmount} moves={s.courierId !== w.last.userId} t={t} ts={ts} tr={tr} tc={tc} locale={locale}
+          now={[
+            ts(s.status) + (s.statusReason ? ` · ${tr(s.statusReason)}` : ""),
+            active[0] && [fmt(active[0].createdAt), active[0].user?.name].filter(Boolean).join(" · "),
+            `${t("lateCourier")}: ${s.courier?.name ?? "—"}`,
+            // Not what is left to collect: that is nothing while the parcel is on hold.
+            `${t("codAmount")}: ${fixed(s.codAmount)}${codPaid ? ` · ${t("codPaid")}: ${fixed(codPaid)}` : ""}`,
+          ]}
+        />
+      ))}
 
       {(s.sheetIssue === "CHANGED" || s.sheetIssue === "REMOVED") && (
         <div className="ui-alert ui-alert-error mb-5">
@@ -214,9 +231,22 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
 
           <Card title={t("history")}>
             <ol className="relative space-y-5 before:absolute before:bottom-2 before:left-[7px] before:top-2 before:w-0.5 before:rounded-full before:bg-slate-100">
-              {[...s.events.map((e) => ({ at: e.createdAt, e, c: null })), ...s.changes.map((c) => ({ at: c.createdAt, e: null, c }))]
+              {[...s.events.map((e) => ({ at: e.createdAt, e, c: null, l: null })), ...s.changes.map((c) => ({ at: c.createdAt, e: null, c, l: null })), ...s.lateSteps.map((l) => ({ at: l.madeAt, e: null, c: null, l }))]
                 .sort((x, y) => y.at.getTime() - x.at.getTime())
-                .map(({ e, c }) => {
+                .map(({ e, c, l }) => {
+                  if (l) {
+                    return (
+                      <li key={l.id} className="relative flex gap-3.5 text-sm">
+                        <span className="relative z-10 mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-slate-100 ring-4 ring-white" aria-hidden><CloudOff className="h-2.5 w-2.5 text-slate-500" /></span>
+                        <div className="min-w-0">
+                          <div className="font-medium text-slate-700">{t("lateNotTaken")}</div>
+                          <LateStepLines step={l} t={t} ts={ts} tr={tr} tc={tc} locale={locale} />
+                          <div className="mt-0.5 text-xs text-slate-400">{fmt(l.madeAt)} · {l.user.name}</div>
+                          {l.decidedAt && <div className="text-xs text-slate-400">{t("lateDecidedBy", { name: l.decidedBy?.name ?? "—", time: fmt(l.decidedAt) })}</div>}
+                        </div>
+                      </li>
+                    );
+                  }
                   if (c) {
                     const { title, lines } = ChangeLines({ change: c, t, tc, zoneLabel: (code) => { const z = zones.find((x) => x.code === code); return z ? zoneName(z, locale) : code; }, dayLabel: (iso) => fmtDayShort(new Date(`${iso}T00:00:00Z`), locale) });
                     return (
@@ -241,7 +271,7 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
                         </div>
                         {ev.undoneAt && (
                           <div className="mt-0.5 text-[13px] text-red-700">
-                            {t("undoneBy", { name: ev.undoneBy?.name ?? "—", time: fmt(ev.undoneAt) })}{ev.undoReason && `: ${ev.undoReason === COURIER_UNDO_REASON ? t("undoneByCourier") : ev.undoReason}`}
+                            {t("undoneBy", { name: ev.undoneBy?.name ?? "—", time: fmt(ev.undoneAt) })}{ev.undoReason && `: ${ev.undoReason === COURIER_UNDO_REASON ? t("undoneByCourier") : ev.undoReason === LATE_UNDO_REASON ? t("undoneByLate") : ev.undoReason}`}
                           </div>
                         )}
                         {ev.note && <div className="mt-0.5 whitespace-pre-line text-slate-600">{ev.note}</div>}
@@ -263,6 +293,7 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
                           </div>
                         )}
                         <div className="mt-0.5 text-xs text-slate-400">{fmt(ev.createdAt)}{ev.user && ` · ${ev.user.name}`}</div>
+                        {ev.arrivedAt && <div className="text-xs text-slate-400">{t("lateArrived", { time: fmt(ev.arrivedAt) })}</div>}
                       </div>
                     </li>
                   );

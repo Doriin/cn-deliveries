@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { requireUser, COURIER_APP_ROLES } from "@/lib/auth";
 import { parseLiters } from "@/lib/company";
 import { str } from "@/lib/form";
-import { answerOnce, readSend, type Send } from "@/lib/formSend";
+import { answerOnce, readSend, savedBefore, type Send } from "@/lib/formSend";
 import { parseMDL } from "@/lib/money";
 import { keepSend, run } from "@/lib/shipments";
 import { deleteFiles, saveImageFile } from "@/lib/uploads";
@@ -15,7 +15,7 @@ import type { FormState } from "@/components/ActionForm";
 export async function addRefuel(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser(COURIER_APP_ROLES);
   const send = readSend(form, user.id, ["vehicleId", "liters", "amount"]);
-  const answer = await answerOnce(send, () => saveRefuel(user.id, form, send));
+  const answer = await answerOnce(send, () => saveRefuel(user.id, form, send), savedBefore);
   revalidatePath("/courier/fuel");
   revalidatePath("/company", "layout");
   return answer;

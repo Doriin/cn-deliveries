@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { anonymousBodyRefused } from "@/lib/requestLimits";
 
-const PUBLIC = ["/login", "/track", "/api/health", "/api/v1", "/api/shopify", "/manifest.webmanifest", "/icons", "/brand"];
+const PUBLIC = ["/login", "/track", "/api/health", "/api/v1", "/api/shopify", "/manifest.webmanifest", "/courier-sw.js", "/icons", "/brand"];
 /** All a client can open. Guarded here as well as in the pages: a page can be fetched without the layout that checks its user. */
 const CLIENT_PAGES = ["/portal", "/security", "/api/files", "/api/recipient", "/forbidden"];
 

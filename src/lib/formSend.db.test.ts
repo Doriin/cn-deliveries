@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { newSendKey } from "./sendKey";
 
 /**
- * The same form sent twice (the answer to the first send was lost) through the real actions and a real database.
+ * The same form sent twice (the answer to the first send was lost) through the code that saves it and a real database.
  * Runs only with TEST_DATABASE_URL, a separate copy of the database with the migrations applied; never the working one.
  */
 const url = vi.hoisted(() => {
@@ -35,7 +35,8 @@ describe.skipIf(!url)("a form sent twice", async () => {
   const { db } = await import("./db");
   const { createShipment, changeStatus } = await import("./shipments");
   const { loadAccounts } = await import("./clientAccounts");
-  const { courierUpdate } = await import("@/app/actions/courier");
+  const { takeStep } = await import("./courierStep");
+  const step = (fields: Record<string, string | File>) => takeStep(courier.id, form(fields)).then((r) => ("ok" in r ? { ok: r.ok } : r));
   const { payClient } = await import("@/app/actions/accounts");
   const { addRefuel } = await import("@/app/actions/fuel");
   const { saveOrder } = await import("@/app/actions/portal");
@@ -81,38 +82,38 @@ describe.skipIf(!url)("a form sent twice", async () => {
   it("records one failed attempt and gives the first answer again", async () => {
     const s = await parcel();
     const send = { id: s.id, to: "FAILED_ATTEMPT", reason: "NO_ANSWER", sendKey: newSendKey() };
-    expect(await courierUpdate({}, form(send))).toEqual({ ok: true });
-    expect(await courierUpdate({}, form(send))).toEqual({ ok: true });
+    expect(await step(send)).toEqual({ ok: true });
+    expect(await step(send)).toEqual({ ok: true });
     expect(await steps(s.id, "FAILED_ATTEMPT")).toBe(1);
   });
 
   it("records one step when both sends arrive together", async () => {
     const s = await parcel();
     const send = { id: s.id, to: "FAILED_ATTEMPT", reason: "NO_ANSWER", sendKey: newSendKey() };
-    expect(await Promise.all([courierUpdate({}, form(send)), courierUpdate({}, form(send)), courierUpdate({}, form(send))])).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
+    expect(await Promise.all([step(send), step(send), step(send)])).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
     expect(await steps(s.id, "FAILED_ATTEMPT")).toBe(1);
   });
 
   it("says so when the second send holds something else, and records nothing more", async () => {
     const s = await parcel();
     const sendKey = newSendKey();
-    await courierUpdate({}, form({ id: s.id, to: "FAILED_ATTEMPT", reason: "NO_ANSWER", sendKey }));
-    expect(await courierUpdate({}, form({ id: s.id, to: "FAILED_ATTEMPT", reason: "ABSENT", sendKey }))).toEqual({ error: "alreadySaved" });
+    await step({ id: s.id, to: "FAILED_ATTEMPT", reason: "NO_ANSWER", sendKey });
+    expect(await step({ id: s.id, to: "FAILED_ATTEMPT", reason: "ABSENT", sendKey })).toEqual({ error: "alreadySaved" });
     expect(await steps(s.id, "FAILED_ATTEMPT")).toBe(1);
   });
 
   it("still records a second attempt made on purpose", async () => {
     const s = await parcel();
-    for (let i = 0; i < 2; i++) expect(await courierUpdate({}, form({ id: s.id, to: "FAILED_ATTEMPT", reason: "NO_ANSWER", sendKey: newSendKey() }))).toEqual({ ok: true });
+    for (let i = 0; i < 2; i++) expect(await step({ id: s.id, to: "FAILED_ATTEMPT", reason: "NO_ANSWER", sendKey: newSendKey() })).toEqual({ ok: true });
     expect(await steps(s.id, "FAILED_ATTEMPT")).toBe(2);
   });
 
   it("delivers once, with one payment and one photo", async () => {
     const s = await parcel(25_000);
     const send = { id: s.id, to: "DELIVERED", receivedBy: "Ana", photo: jpeg, codSeen: "25000", codAmount: "250", codMethod: "CASH_NO_RECEIPT", sendKey: newSendKey() };
-    expect(await courierUpdate({}, form(send))).toEqual({ ok: true });
+    expect(await step(send)).toEqual({ ok: true });
     const kept = files();
-    expect(await courierUpdate({}, form(send))).toEqual({ ok: true });
+    expect(await step(send)).toEqual({ ok: true });
     expect(await steps(s.id, "DELIVERED")).toBe(1);
     expect(await db.codPayment.count({ where: { shipmentId: s.id } })).toBe(1);
     expect(files()).toBe(kept);
@@ -122,7 +123,7 @@ describe.skipIf(!url)("a form sent twice", async () => {
     const s = await parcel();
     const before = files();
     const send = { id: s.id, to: "DELIVERED", receivedBy: "Ana", photo: jpeg, codSeen: "0", sendKey: newSendKey() };
-    expect(await Promise.all([courierUpdate({}, form(send)), courierUpdate({}, form(send))])).toEqual([{ ok: true }, { ok: true }]);
+    expect(await Promise.all([step(send), step(send)])).toEqual([{ ok: true }, { ok: true }]);
     expect(await steps(s.id, "DELIVERED")).toBe(1);
     expect(files()).toBe(before + 1);
   });
@@ -130,13 +131,13 @@ describe.skipIf(!url)("a form sent twice", async () => {
   it("does not use the key up when the send was refused", async () => {
     const s = await parcel();
     const sendKey = newSendKey();
-    expect(await courierUpdate({}, form({ id: s.id, to: "DELIVERED", receivedBy: "", photo: jpeg, codSeen: "0", sendKey }))).toEqual({ error: "receivedByRequired" });
-    expect(await courierUpdate({}, form({ id: s.id, to: "DELIVERED", receivedBy: "Ana", photo: jpeg, codSeen: "0", sendKey }))).toEqual({ ok: true });
+    expect(await step({ id: s.id, to: "DELIVERED", receivedBy: "", photo: jpeg, codSeen: "0", sendKey })).toEqual({ error: "receivedByRequired" });
+    expect(await step({ id: s.id, to: "DELIVERED", receivedBy: "Ana", photo: jpeg, codSeen: "0", sendKey })).toEqual({ ok: true });
   });
 
   it("pays a client part of their money once", async () => {
     const s = await parcel(50_000);
-    await courierUpdate({}, form({ id: s.id, to: "DELIVERED", receivedBy: "Ana", photo: jpeg, codSeen: "50000", codAmount: "500", codMethod: "CASH_NO_RECEIPT" }));
+    await step({ id: s.id, to: "DELIVERED", receivedBy: "Ana", photo: jpeg, codSeen: "50000", codAmount: "500", codMethod: "CASH_NO_RECEIPT" });
     const payable = async () => String((await loadAccounts({ id: client.id }))[0]!.payable);
     const paid = () => db.clientPayout.count({ where: { clientId: client.id } });
     const sendKey = newSendKey();

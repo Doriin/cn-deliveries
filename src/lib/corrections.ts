@@ -108,6 +108,8 @@ export const COURIER_UNDO: ShipmentStatus[] = ["FAILED_ATTEMPT", "REFUSED"];
 export const COURIER_UNDO_MS = 2 * 60_000;
 /** Kept as the undo reason when the driver took their own step back; the office reads it in its own language. */
 export const COURIER_UNDO_REASON = "@courier";
+/** The undo reason of steps that gave way to what a driver had done without signal. */
+export const LATE_UNDO_REASON = "@late";
 
 /** The driver may take back their own failed or refused delivery within two minutes. */
 export function courierCanUndo(e: { toStatus: ShipmentStatus; userId: string | null; createdAt: Date }, courierId: string, now: Date): boolean {

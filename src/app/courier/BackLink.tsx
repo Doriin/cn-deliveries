@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { leaving } from "@/components/courier/history";
+import { opensWithoutSignal } from "@/components/courier/keptPages";
 
 type Router = ReturnType<typeof useRouter>;
 
@@ -54,15 +55,18 @@ const backTo = (fallback: string | null) => {
 
 /**
  * After a save: back to the list the courier came from the way the phone goes back (past an open sheet's own history
- * step), so it keeps its place and is reloaded there; otherwise straight to `to`.
+ * step), so it keeps its place and is reloaded there; otherwise straight to `to`. With `reload` false (no signal) the list
+ * must be one the app still holds or the phone keeps: without one the courier stays where they are, and the answer is false.
  */
-export function leaveFor(router: Router, to: string) {
-  leaving.now = true;
+export function leaveFor(router: Router, to: string, reload = true): boolean {
   const prev = backTo(to);
+  if (!prev && !reload && !opensWithoutSignal(to)) return false;
+  leaving.now = true;
   if (prev) {
-    reloadOn = prev;
+    if (reload) reloadOn = prev;
     history.go(history.state?.crSheet ? -2 : -1);
   } else router.replace(to);
+  return true;
 }
 
 /** The arrow on a screen opened from a list; the whole top row is the link. Coming from a list it goes back like the phone does, so the list stays where it was scrolled. */

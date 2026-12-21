@@ -13,7 +13,7 @@ import { db } from "@/lib/db";
 import { formatMDL } from "@/lib/money";
 import { shipmentWhere, statusWhere } from "@/lib/shipmentFilters";
 import { PROBLEM_STATUSES } from "@/lib/status";
-import { StatusTabs } from "./StatusTabs";
+import { StatusTabs } from "@/components/StatusTabs";
 
 const TABS = ["ACTIVE", "PROBLEMS", "DELIVERED", "RETURNED", "ALL"] as const;
 const PAGE = 50;

@@ -53,27 +53,26 @@
   .hm-grid { display: grid; gap: 14px; }
   .hm-grid > * { min-width: 0; }
   @media (min-width: 720px) {
-    .hm-grid-live { grid-template-columns: 1fr 1fr; }
-    .hm-grid-live .hm-hero { grid-column: 1 / -1; }
     .hm-grid-2, .hm-grid-3, .hm-grid-route { grid-template-columns: 1fr 1fr; }
     /* The two route lists differ in length: each keeps its own height. */
     .hm-grid-route { align-items: start; }
   }
   @media (min-width: 1100px) {
-    .hm-grid-live { grid-template-columns: 1.2fr 1.4fr 1fr; }
-    .hm-grid-live .hm-hero { grid-column: auto; }
-    .hm-grid-ops { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
+    .hm-grid-ops { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; }
     .hm-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
+  .hm-side { position: relative; display: grid; gap: 14px; }
+  @media (min-width: 720px) and (max-width: 1099px) { .hm-side { grid-template-columns: 1fr 1fr; } .hm-side .hm-couriers { grid-column: 1 / -1; } }
 
-  /* today: hero */
-  .hm-hero { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
-  .hm-hero-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; }
+  /* today: how far the day is, on one line */
+  .hm-day { position: relative; display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 12px 28px; }
+  .hm-day .hm-legend { margin-top: 10px; }
+  @media (max-width: 899px) { .hm-day { grid-template-columns: auto minmax(0, 1fr); } .hm-day .hm-segbar { grid-column: 1 / -1; } .hm-day .hm-day-sub { text-align: right; } }
   .hm-big { display: flex; align-items: baseline; gap: 6px; }
   .hm-big b { font-family: var(--d-display); font-size: 3.25rem; line-height: 0.95; font-weight: 750; letter-spacing: -0.03em; }
   .hm-big span { font-size: 1.25rem; font-weight: 500; color: var(--d-ink-3); }
-  .hm-hero-sub { font-size: 0.8125rem; font-weight: 600; color: var(--d-ink-2); text-align: right; }
-  .hm-hero-sub span { display: block; font-weight: 400; color: var(--d-ink-3); }
+  .hm-day-sub { font-size: 0.875rem; font-weight: 600; color: var(--d-ink-2); }
+  .hm-day-sub span { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--d-ink-3); }
 
   /* today: money */
   .hm-kv > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--d-line); font-size: 0.8125rem; }
@@ -86,33 +85,39 @@
   .hm-money .hm-legend { margin: 8px 0 10px; }
 
   /* today: things to do */
+  .hm-todo > .hm-h { margin-bottom: 4px; font-size: 1rem; }
+  .hm-todo .ui-tabs { margin: 0 -18px; padding: 0 10px; }
+  .hm-group h3 { display: flex; align-items: center; justify-content: space-between; min-height: 30px; margin-top: 14px; font-size: 0.8125rem; font-weight: 600; color: var(--d-ink-2); }
+  .hm-group h3 .ui-btn { margin-left: auto; color: var(--d-link); }
   .hm-todo ul { display: flex; flex-direction: column; }
-  .hm-todo li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 9px 0; border-top: 1px solid var(--d-line); }
-  .hm-todo ul:first-of-type > li:first-child { border-top: 0; padding-top: 2px; }
+  .hm-todo li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 9px 0; border-top: 1px solid var(--d-line); }
+  .hm-todo .ui-tabs + .hm-group > ul:first-child > li:first-child { border-top: 0; }
   .hm-todo li > svg { flex: none; color: var(--d-ink-3); }
   .hm-todo li[data-tone="bad"] > svg, .hm-todo li[data-tone="zone"] > svg { color: var(--d-stop); }
   .hm-todo li[data-tone="new"] > svg { color: var(--d-accent); }
   .hm-todo li[data-tone="assign"] > svg { color: var(--d-now); }
   .hm-todo li[data-tone="cash"] > svg { color: var(--d-ok); }
-  .hm-todo .txt { flex: 1 1 14rem; min-width: 0; display: flex; flex-direction: column; }
-  .hm-todo .txt b, .hm-todo .txt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hm-todo .txt b { font-size: 0.8125rem; font-weight: 600; }
-  .hm-todo .txt span { font-size: 0.75rem; color: var(--d-ink-3); }
-  .hm-todo .acts { flex: none; display: flex; align-items: center; gap: 6px; margin-left: auto; }
-  .hm-todo summary { padding: 8px 0 2px; font-size: 0.8125rem; font-weight: 500; color: var(--d-link); cursor: pointer; list-style: none; }
-  .hm-todo summary::-webkit-details-marker { display: none; }
-  .hm-todo details[open] summary { display: none; }
-  .hm-todo details li:first-child { border-top: 1px solid var(--d-line); }
+  .hm-todo .txt { flex: 1 1 15rem; min-width: 0; display: flex; flex-direction: column; }
+  .hm-todo .txt b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; font-weight: 600; }
+  .hm-todo .txt a:hover b { color: var(--d-link); }
+  .hm-todo .txt > span { font-size: 0.8125rem; color: var(--d-ink-3); overflow-wrap: anywhere; }
+  /* Each part stays whole when the line breaks. */
+  .hm-todo .bits > span { display: inline-block; max-width: 100%; }
+  .hm-todo .bits > span:not(:last-child)::after { content: "·"; margin: 0 0.35em; font-weight: 400; color: var(--d-ink-3); }
+  .hm-todo .txt em { font-style: normal; font-weight: 500; color: var(--d-ink-2); }
+  .hm-todo .acts { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+  .hm-todo .acts select { width: 11rem; height: var(--d-ctl-h-sm); padding-block: 0; font-size: 0.8125rem; }
+  .hm-more { width: 100%; padding: 9px 0 3px; border-top: 1px solid var(--d-line); font-size: 0.8125rem; font-weight: 500; text-align: left; color: var(--d-link); }
+  .hm-more:hover { text-decoration: underline; text-underline-offset: 3px; }
 
   /* today: couriers */
-  .hm-couriers > ul { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .hm-couriers li + li { border-top: 1px solid var(--d-line); }
+  .hm-couriers > .hm-h { margin-bottom: 4px; }
   .hm-courier {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ava who num" "bar bar bar" "meta meta go";
-    align-items: center; gap: 8px 10px; padding: 12px 14px; border-radius: var(--d-r-box); background: var(--d-surface); box-shadow: var(--d-card-shadow);
-    transition: transform 200ms var(--d-ease), box-shadow 200ms var(--d-ease);
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "ava who num go" "bar bar bar bar" "meta meta meta meta";
+    align-items: center; gap: 8px 10px; margin: 0 -10px; padding: 11px 10px; border-radius: var(--d-r-ctl); transition: background-color 120ms;
   }
-  @media (hover: hover) { .hm-courier:hover { transform: translateY(-2px); box-shadow: var(--d-pop-shadow); } .hm-courier:hover .go { color: var(--d-link); translate: 2px 0; } }
-  .hm-courier:active { transform: scale(var(--d-press)); }
+  @media (hover: hover) { .hm-courier:hover { background: var(--hm-wash); } .hm-courier:hover .go { color: var(--d-link); translate: 2px 0; } }
   .hm-courier .ava, .hm-person .ava { grid-area: ava; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--d-pick); color: var(--d-link); font-size: 0.75rem; font-weight: 700; }
   .hm-courier .who { grid-area: who; min-width: 0; display: flex; flex-direction: column; }
   .hm-courier .who b { font-size: 0.875rem; font-weight: 600; }
@@ -127,11 +132,6 @@
   .hm-courier .go { grid-area: go; color: var(--d-ink-4); transition: translate 200ms var(--d-ease), color 150ms; }
 
   /* performance */
-  .hm-period { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--d-r-ctl); background: var(--hm-wash); }
-  .hm-period a { padding: 4px 12px; border-radius: var(--d-r-ctl); font-size: 0.8125rem; font-weight: 500; color: var(--d-ink-2); transition: background 150ms, color 150ms; }
-  .hm-period a:hover { color: var(--d-ink); }
-  .hm-period a[aria-current] { background: var(--d-surface); color: var(--d-ink); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--d-line); }
-
   /* Seven tiles: four and three on a desk, never one left alone on the last row. */
   .hm-kpis { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   @media (max-width: 1100px) { .hm-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

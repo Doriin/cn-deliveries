@@ -9,6 +9,7 @@ import { Logo } from "@/components/Logo";
 import { NavLinks, type NavItem } from "@/components/NavLinks";
 import { UserMenu } from "@/components/shell/UserMenu";
 import { LinkButton } from "@/components/ui";
+import { PageSlot } from "@/components/PageSlot";
 import { telHref } from "./tel";
 import { PortalTabs } from "./PortalTabs";
 
@@ -46,7 +47,7 @@ export default async function PortalLayout({ children }: { children: React.React
           </UserMenu>
         </div>
       </header>
-      <main className="sh-main pt-main">{children}</main>
+      <main className="sh-main pt-main"><PageSlot>{children}</PageSlot></main>
       <PortalTabs items={[{ key: "orders", href: orders.href, label: orders.label }, { key: "new", href: add.href, label: add.label }, { key: "account", href: account.href, label: account.label }, { key: "shop", href: shop.href, label: t("shops.tab") }]} />
     </div>
   );

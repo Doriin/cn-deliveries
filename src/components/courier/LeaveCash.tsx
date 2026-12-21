@@ -13,7 +13,11 @@ export function LeaveCash({ client, cash }: { client: Payee; cash: number }) {
     <>
       {client.balance > 0 && (
         <>
-          <dl className="cr-dl"><div data-sum><dt>{t("leaveCash")}</dt><dd>{formatMDL(client.balance)}</dd></div></dl>
+          {/* What the courier can leave from the cash in hand; the whole debt under it when it is more than that. */}
+          <dl className="cr-dl">
+            {cash > 0 && <div data-sum><dt>{t("leaveCash")}</dt><dd>{formatMDL(Math.min(cash, client.balance))}</dd></div>}
+            {cash < client.balance && <div><dt>{t("payOwed")}</dt><dd>{formatMDL(client.balance)}</dd></div>}
+          </dl>
           <div className="cr-pad"><button type="button" className="cr-btn" onClick={() => setOpen(true)}>{t("leaveButton")}</button></div>
         </>
       )}

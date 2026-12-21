@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Button, Field, Input } from "@/components/ui";
+import { Button, Field } from "@/components/ui";
+import { DateInput } from "@/components/DateInput";
 import { addDays, todayMD } from "@/lib/dates";
 
 const SHORTCUTS = [["today", 0], ["tomorrow", 1]] as const;
@@ -15,7 +16,7 @@ export function DeliveryDateField({ defaultValue = "", min }: { defaultValue?: s
   return (
     <div className="min-w-0">
       <Field label={t("desiredDate")}>
-        <Input name="desiredDate" type="date" min={min} value={value} onChange={(e) => setValue(e.target.value)} />
+        <DateInput name="desiredDate" quick={false} min={min} value={value} onChange={setValue} />
       </Field>
       <div className="mt-2 flex flex-wrap gap-2">
         {SHORTCUTS.map(([label, offset]) => {

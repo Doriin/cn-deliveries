@@ -4,6 +4,7 @@ import { saveEmployee } from "@/app/actions/company";
 import { ActionForm } from "@/components/ActionForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Card, Field, Input, Select, Textarea } from "@/components/ui";
+import { DateInput } from "@/components/DateInput";
 import { db } from "@/lib/db";
 import { dateInput } from "@/lib/form";
 
@@ -31,8 +32,8 @@ export async function EmployeeForm({ employee, from }: { employee?: Employee; fr
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({tn(`role.${a.role}`)})</option>)}
           </Select>
         </Field>
-        <Field label={t("hiredAt")}><Input type="date" name="hiredAt" defaultValue={dateInput(employee?.hiredAt)} /></Field>
-        {employee && <Field label={t("leftAt")} hint={t("leftAtHint")}><Input type="date" name="leftAt" defaultValue={dateInput(employee.leftAt)} /></Field>}
+        <Field label={t("hiredAt")}><DateInput name="hiredAt" defaultValue={dateInput(employee?.hiredAt)} /></Field>
+        {employee && <Field label={t("leftAt")} hint={t("leftAtHint")}><DateInput name="leftAt" defaultValue={dateInput(employee.leftAt)} /></Field>}
         <Field label={t("leaveAllowance")}><Input name="leaveDays" inputMode="numeric" required autoComplete="off" defaultValue={employee?.leaveDays ?? 28} /></Field>
         <Field label={tc("notes")} className="md:col-span-2"><Textarea name="notes" rows={2} defaultValue={employee?.notes ?? ""} /></Field>
         <div className="flex justify-end md:col-span-2"><SubmitButton>{tc("save")}</SubmitButton></div>

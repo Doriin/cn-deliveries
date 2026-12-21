@@ -33,6 +33,8 @@
   .cr-top { position: sticky; z-index: 5; top: 0; height: var(--top); padding: calc(14px + var(--safe) + var(--off)) 108px 14px 16px; background: var(--shell); color: #fff; }
   .cr-top h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.625rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .cr-top p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 2px -92px 0 0; font-size: 0.9375rem; color: #d6e2f4; font-variant-numeric: tabular-nums; }
+  /* the part of the day already delivered, along the bottom of the blue */
+  .cr-done { position: absolute; left: 0; bottom: 0; height: 4px; border-radius: 0 2px 2px 0; background: #7fd6a4; transition: width 500ms var(--ease); }
   .cr:has(.cr-top[data-sub]) { --top: calc(60px + var(--safe) + var(--off)); }
   .cr-top[data-sub] { display: flex; align-items: center; gap: 2px; padding: calc(var(--safe) + var(--off)) 16px 0 6px; transition: background-color 100ms; }
   /* the whole top row goes back */
@@ -68,6 +70,13 @@
   .cr-list > li + li::before { content: ""; display: block; height: 1px; margin: 0 0 -1px 16px; background: var(--line); }
   .cr-list > li.cr-row + li.cr-row::before { position: absolute; left: 16px; right: 0; top: 0; margin: 0; }
   :is(a, button).cr-row:active { background: var(--band); }
+  /* a row with a call button of its own at the end */
+  .cr-duo { position: relative; display: flex; align-items: center; }
+  .cr-list > li.cr-duo + li.cr-duo::before { position: absolute; left: 16px; right: 0; top: 0; margin: 0; }
+  .cr-duo > .cr-row { flex: 1; min-width: 0; padding-right: 8px; }
+  .cr-dial { flex: none; display: grid; place-items: center; width: 48px; height: 48px; margin-right: 8px; border-radius: 50%; color: var(--blue); transition: background-color 100ms, transform 120ms ease-out; }
+  .cr-dial svg { width: 21px; height: 21px; }
+  .cr-dial:active { background: var(--pick); transform: scale(0.94); }
   .cr-row:disabled { opacity: 0.5; }
   .cr-row[data-picked] { opacity: 1; }
   .cr-row .cr-more { width: 20px; height: 20px; color: var(--ink-3); }

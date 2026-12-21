@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ActionForm } from "@/components/ActionForm";
+import { Combobox } from "@/components/Combobox";
+import { fillFields, KnownRecipient } from "@/components/KnownRecipient";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Card, Field, Input, Select, Textarea, btnClass, cx } from "@/components/ui";
 import { saveShipment } from "@/app/actions/shipments";
@@ -50,7 +52,11 @@ export function ShipmentForm({ clients, zones, localities, couriers, initial: gi
   // The zone follows a known locality; it stays as chosen by hand otherwise.
   const [zoneAuto, setZoneAuto] = useState(() => !!initial.zoneId && findLocality(initial.recipientLocality ?? "")?.zoneId === initial.zoneId);
   const [zoneAsk, setZoneAsk] = useState(false);
+  const [phone, setPhone] = useState(initial.recipientPhone ?? "");
+  const [locality, setLocality] = useState(initial.recipientLocality ?? "");
   const recipient = useRef<HTMLInputElement>(null);
+  const clientOptions = useMemo(() => clients.map((c) => ({ value: c.id, label: c.name })), [clients]);
+  const places = useMemo(() => localities.map((l) => ({ value: l.key, label: l.name, hint: zones.find((z) => z.id === l.zoneId)?.name })), [localities, zones]);
   useEffect(() => {
     if (initial.created) recipient.current?.focus();
   }, [initial.created]);
@@ -68,6 +74,7 @@ export function ShipmentForm({ clients, zones, localities, couriers, initial: gi
   const codBani = parseMDL(cod) ?? 0;
 
   function onLocality(v: string) {
+    setLocality(v);
     const hit = findLocality(v);
     if (hit) {
       setZoneId(hit.zoneId);
@@ -89,10 +96,7 @@ export function ShipmentForm({ clients, zones, localities, couriers, initial: gi
         <Card title={t("senderSection")}>
           <div className="grid gap-4 md:grid-cols-3">
             <Field label={t("client") + " *"} className="md:col-span-2">
-              <Select name="clientId" required value={clientId} onChange={(e) => setClientId(e.target.value)}>
-                <option value="">—</option>
-                {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </Select>
+              <Combobox name="clientId" required options={clientOptions} value={clientId} onChange={setClientId} autoFocus={!initial.id && !initial.clientId} />
             </Field>
             <Field label={t("feeMode")}>
               <Select name="feeMode" defaultValue={initial.feeMode ?? ""} key={clientId}>
@@ -109,11 +113,22 @@ export function ShipmentForm({ clients, zones, localities, couriers, initial: gi
 
         <Card title={t("recipient")}>
           <div className="grid gap-4 md:grid-cols-2">
-            <Field label={t("recipientName") + " *"}><Input ref={recipient} name="recipientName" required autoComplete="off" defaultValue={initial.recipientName} /></Field>
-            <Field label={t("recipientPhone") + " *"}><Input name="recipientPhone" type="tel" inputMode="tel" required autoComplete="off" defaultValue={initial.recipientPhone} placeholder="+373 69 123 456" /></Field>
+            {/* The phone comes first: a known one fills in the rest. */}
+            <Field label={t("recipientPhone") + " *"}><Input ref={recipient} name="recipientPhone" type="tel" inputMode="tel" required autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+373 69 123 456" /></Field>
+            <Field label={t("recipientName") + " *"}><Input name="recipientName" required autoComplete="off" defaultValue={initial.recipientName} /></Field>
+            {!initial.id && (
+              <KnownRecipient
+                phone={phone}
+                base="/shipments"
+                onFill={(r) => {
+                  const form = recipient.current?.form;
+                  fillFields(form, { recipientName: r.name, recipientLocality: r.locality, recipientAddress: r.address, backupPhone: r.backupPhone });
+                  form?.querySelector<HTMLInputElement>("[name=weightKg]")?.focus();
+                }}
+              />
+            )}
             <Field label={t("locality")}>
-              <Input name="recipientLocality" list="localities" autoComplete="off" defaultValue={initial.recipientLocality} onChange={(e) => onLocality(e.target.value)} />
-              <datalist id="localities">{localities.map((l) => <option key={l.key} value={l.name} />)}</datalist>
+              <Combobox name="recipientLocality" free options={places} value={locality} onChange={onLocality} />
             </Field>
             <Field label={t("zone")} hint={zoneAsk ? <span className="font-medium text-amber-800">{t("zonePick")}</span> : zoneAuto ? t("zoneAuto") : t("zoneHint")}>
               <Select name="zoneId" value={zoneId} onChange={(e) => { setZoneId(e.target.value); setZoneAuto(false); setZoneAsk(false); }}>

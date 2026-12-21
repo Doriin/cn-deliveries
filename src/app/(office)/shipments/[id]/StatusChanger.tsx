@@ -6,12 +6,13 @@ import type { ShipmentStatus } from "@prisma/client";
 import { ActionForm } from "@/components/ActionForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Field, Input, Select, cx } from "@/components/ui";
+import { DateInput } from "@/components/DateInput";
 import { changeStatusAction } from "@/app/actions/shipments";
 import { statusFill } from "@/components/StatusBadge";
 import { reasonsFor } from "@/lib/status";
 
 /** The first allowed status is the natural next step, so it is preselected: one click moves the parcel on. */
-export function StatusChanger({ id, next }: { id: string; next: ShipmentStatus[] }) {
+export function StatusChanger({ id, next, today }: { id: string; next: ShipmentStatus[]; today: string }) {
   const t = useTranslations("shipments");
   const ts = useTranslations("status");
   const tr = useTranslations("reason");
@@ -48,7 +49,7 @@ export function StatusChanger({ id, next }: { id: string; next: ShipmentStatus[]
           </Select>
         </Field>
       )}
-      {to === "POSTPONED" && <Field label={t("newDate") + " *"}><Input type="date" name="newDate" required /></Field>}
+      {to === "POSTPONED" && <Field label={t("newDate") + " *"}><DateInput name="newDate" min={today} required /></Field>}
       {to === "LOST" && <p className="text-[13px] text-slate-600">{t("lostHint")}</p>}
       <Field label={to === "LOST" ? t("lostNote") + " *" : t("statusNote")}><Input name="note" autoComplete="off" required={to === "LOST"} key={to === "LOST" ? "lost" : "note"} /></Field>
       <SubmitButton disabled={!to} className="w-full">{to ? t("changeTo", { status: ts(to) }) : t("setStatus")}</SubmitButton>

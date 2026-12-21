@@ -60,6 +60,8 @@
   .ui-th:first-child { border-top-left-radius: var(--d-r-box); } .ui-th:last-child { border-top-right-radius: var(--d-r-box); }
   .ui-td { padding: 0.6rem 0.75rem; vertical-align: middle; border-bottom: 1px solid var(--d-line); }
   .ui-table-wrap tbody tr:last-child .ui-td { border-bottom: 0; }
+  /* A sum never breaks from its currency. */
+  .ui-td.tabular-nums { white-space: nowrap; }
   /* Long lists keep their column names in view below the menu bar (from 1024px, where the table fits without sideways scrolling). */
   @media (min-width: 1024px) {
     .ui-table-sticky { overflow: visible; }
@@ -79,6 +81,7 @@
   .ui-stat { min-width: 0; padding: 0.75rem 0 0.25rem; border-top: 2px solid var(--d-ink); }
   .ui-stat-label { font-size: 0.8125rem; font-weight: 500; color: var(--d-ink-3); }
   .ui-stat-value { margin-top: 0.25rem; font-family: var(--d-display); font-size: 1.5rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--d-ink); }
+  @media (max-width: 639px) { .ui-stat-value { font-size: 1.125rem; } }
   .ui-stat-hint { margin-top: 0.15rem; font-size: 0.75rem; color: var(--d-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ui-tracking { font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
@@ -125,9 +128,11 @@
   .sh-search { position: relative; flex: 0 1 17rem; min-width: 0; }
   .sh-search svg { position: absolute; left: 0.65rem; top: 50%; width: 1rem; height: 1rem; transform: translateY(-50%); color: var(--sh-search-ink, var(--d-ink-3)); pointer-events: none; }
   .sh-search input { width: 100%; height: var(--d-ctl-h); padding: 0 2rem 0 2.1rem; border: 1px solid var(--sh-search-line, var(--d-line)); border-radius: var(--d-r-ctl); background: var(--sh-search-bg, var(--d-dock)); color: var(--sh-search-text, var(--d-ink)); font-size: 0.8125rem; transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease; }
+  .sh-search input:placeholder-shown { text-overflow: ellipsis; }
   .sh-search input::placeholder { color: var(--sh-search-ink, var(--d-ink-3)); }
   .sh-search input:focus { outline: none; background: var(--d-surface); color: var(--d-ink); border-color: var(--d-link); box-shadow: 0 0 0 3px color-mix(in srgb, var(--d-link) 20%, transparent); }
   .sh-search input:focus::placeholder { color: var(--d-ink-4); }
+  .sh-search:focus-within > svg { color: var(--d-ink-3); }
   .sh-search input::-webkit-search-cancel-button { display: none; }
   .sh-search kbd { position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%); padding: 0 0.3rem; border: 1px solid var(--sh-search-line, var(--d-line-2)); border-radius: 3px; font: 500 0.6875rem var(--font-mono); color: var(--sh-search-ink, var(--d-ink-3)); pointer-events: none; }
   .sh-search:focus-within kbd { display: none; }

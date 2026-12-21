@@ -2,7 +2,8 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { Banknote, CalendarClock, ClipboardCheck, LockKeyhole, PackageCheck, PackageX, PauseCircle, Phone, PhoneMissed, Truck, Undo2, Warehouse, XCircle, type LucideIcon } from "lucide-react";
 import type { ShipmentStatus } from "@prisma/client";
 import { db } from "@/lib/db";
-import { fmtDateTime, fmtDayShort, todayMD } from "@/lib/dates";
+import { calendarDate, fmtDateTime, fmtDayShort, todayMD } from "@/lib/dates";
+import { lateness } from "@/lib/late";
 import { formatMDL } from "@/lib/money";
 import { FINAL_STATUSES, STATUS_DOT } from "@/lib/status";
 import { PUBLIC_STEPS, publicStep } from "@/lib/tracking-public";
@@ -87,8 +88,9 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
     color: delivered ? "bg-emerald-500" : i === step ? STATUS_DOT[s.status] : "bg-brand-500",
   }));
   const updated = s.events[0]?.createdAt ?? s.createdAt;
-  // "On the way to you today" only on the day the courier set out with it.
-  const late = s.status === "OUT_FOR_DELIVERY" && todayMD(s.events.find((e) => e.toStatus === s.status)?.createdAt ?? updated) !== todayMD();
+  // "On the way to you today" only on the day the courier set out with it, and never a delivery day that has passed.
+  const today = todayMD();
+  const late = !!lateness({ status: s.status, desiredDate: s.desiredDate, since: s.events.find((e) => e.toStatus === s.status)?.createdAt ?? updated }, today);
   // What the recipient still pays on delivery, also after a failed attempt. The page opens only with the parcel's key or the phone's last digits.
   const goingBack = FINAL_STATUSES.includes(s.status) || s.status === "REFUSED" || s.status === "RETURNING";
   const pay = goingBack || s.personalDataRemovedAt ? 0 : Math.max(0, s.codAmount - s.codPayments.reduce((a, p) => a + p.amount, 0));
@@ -134,7 +136,7 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
             <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">{t("deliveredAt")}</dt><dd className="text-right font-semibold text-slate-900">{fmtDateTime(s.deliveredAt, locale)}</dd></div>
           ) : s.status === "OUT_FOR_DELIVERY" && !late ? (
             <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">{t("planned")}</dt><dd className="text-right font-semibold text-slate-900">{t("today")}</dd></div>
-          ) : s.desiredDate ? (
+          ) : s.desiredDate && s.desiredDate >= calendarDate(today) ? (
             <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">{t("planned")}</dt><dd className="text-right font-semibold text-slate-900">{fmtDayShort(s.desiredDate, locale)}</dd></div>
           ) : null}
           {pay > 0 && <div className="flex items-center gap-2.5 py-3 font-semibold text-slate-900"><Banknote className="h-[18px] w-[18px] shrink-0 text-slate-500" aria-hidden /><dd>{t("payOnDelivery", { amount: formatMDL(pay) })}</dd></div>}

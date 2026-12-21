@@ -39,3 +39,8 @@ export function normalizeIban(input: string): string | null {
   }
   return rest === 1 ? iban : null;
 }
+
+/** For searching while typing: lowercase, without diacritics, single spaces. "Ștefan  Vodă" → "stefan voda". */
+export function foldText(input: string): string {
+  return input.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+}

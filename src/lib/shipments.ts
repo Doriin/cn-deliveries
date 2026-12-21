@@ -379,11 +379,15 @@ export async function scanStep(p: { shipmentId: string; to: ShipmentStatus | nul
   return error ? { error, moved: false, movedFrom: null } : { error: null, moved: moved.moved, movedFrom: moved.from };
 }
 
-/** Saves the delivery date and courier together and records the changes in the order history. */
-export function scheduleShipment(id: string, data: { desiredDate: Date | null; courierId: string | null }, userId: string): Promise<string | null> {
+/**
+ * Saves the delivery date and courier together and records the changes in the order history. `seen`: what the form showed
+ * when it was opened; if someone else moved the order meanwhile, nothing is saved over their change.
+ */
+export function scheduleShipment(id: string, data: { desiredDate: Date | null; courierId: string | null }, userId: string, seen?: { desiredDate: Date | null; courierId: string | null }): Promise<string | null> {
   return run(async (tx) => {
     const current = await tx.shipment.findUnique({ where: { id }, select: { desiredDate: true, courierId: true } });
     if (!current) throw new ActionError("notFound");
+    if (seen && (seen.courierId !== current.courierId || seen.desiredDate?.getTime() !== current.desiredDate?.getTime())) throw new ActionError("scheduleChanged");
     const changed = diffDetails(current, data, ["desiredDate", "courierId"]);
     if (!Object.keys(changed).length) return;
     if (data.courierId !== current.courierId) await checkCourier(tx, data.courierId);

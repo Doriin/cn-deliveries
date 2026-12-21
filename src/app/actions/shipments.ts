@@ -1,13 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getTranslations } from "next-intl/server";
 import type { FeeMode, PaymentMethod, ShipmentStatus, ShipmentType } from "@prisma/client";
 import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { date, int, str } from "@/lib/form";
 import { parseKg, parseMDL } from "@/lib/money";
 import { ActionError, assignCourier, changeStatus, createShipment, fixPayment, recordCod, resolveSheetIssue, scheduleShipment, undoLastStatus, updateShipment, type ShipmentInput } from "@/lib/shipments";
-import { bulkOutcome, pickedCourier } from "@/lib/bulk";
+import { bulkOutcome, byReason, pickedCourier } from "@/lib/bulk";
 import { looksLikePhone, MAX } from "@/lib/portal";
 import { STATUSES } from "@/lib/status";
 import { normalizePhone } from "@/lib/text";
@@ -127,8 +128,12 @@ export async function assignCourierAction(_: FormState, form: FormData): Promise
   if (form.has("desiredDate")) {
     const desiredDate = date(form, "desiredDate");
     if (!desiredDate && str(form, "desiredDate")) return { error: "invalidDate" };
-    const error = await scheduleShipment(id, { courierId, desiredDate }, user.id);
-    return error ? { error } : { ok: true };
+    const seen = form.has("seenDate") ? { courierId: str(form, "seenCourier"), desiredDate: date(form, "seenDate") } : undefined;
+    const error = await scheduleShipment(id, { courierId, desiredDate }, user.id, seen);
+    if (error) return { error };
+    revalidatePath(`/shipments/${id}`);
+    revalidatePath("/");
+    return { ok: true };
   }
   const r = await assignCourier([id], courierId, user.id);
   if (r.error) return { error: r.error };
@@ -136,6 +141,12 @@ export async function assignCourierAction(_: FormState, form: FormData): Promise
   revalidatePath(`/shipments/${id}`);
   revalidatePath("/");
   return { ok: true };
+}
+
+/** A line per reason, so the office knows what to do about each: "Record the COD payment first. CN-1, CN-2". */
+async function reasons(failures: { no: string; why: string }[]): Promise<string[]> {
+  const te = await getTranslations("errors");
+  return byReason(failures).map(([why, list]) => `${te(why)} ${list.join(", ")}`);
 }
 
 /** Courier (`courierId`: a courier, "none" to take them off their courier) or status for the parcels ticked in the list. */
@@ -151,22 +162,22 @@ export async function bulkAction(_: FormState, form: FormData): Promise<BulkStat
     if (r.error) return { error: r.error };
     revalidatePath("/shipments");
     revalidatePath("/");
-    return bulkOutcome(r.skipped, ids.length);
+    return bulkOutcome(await reasons(r.skipped.map((no) => ({ no, why: "parcelClosed" }))), r.skipped.length, ids.length);
   }
   if (op === "status") {
     const to = str(form, "to") as ShipmentStatus;
-    if (!STATUSES.includes(to)) return { error: "invalidTransition" };
+    // Losing a parcel closes it for good and asks for a note: only on the order's own page.
+    if (!STATUSES.includes(to) || to === "LOST") return { error: "invalidTransition" };
     const rows = await db.shipment.findMany({ where: { id: { in: ids } }, select: { id: true, trackingNo: true, status: true }, orderBy: { trackingNo: "asc" } });
-    const failed: string[] = [];
+    const failed: { no: string; why: string }[] = [];
     for (const s of rows) {
       if (s.status === to) continue; // already there: nothing to do, not a failure
       const err = await changeStatus({ shipmentId: s.id, to, reason: str(form, "reason"), newDate: date(form, "newDate"), userId: user.id });
-      if (err === "sameStatus") continue;
-      if (err) failed.push(s.trackingNo);
+      if (err && err !== "sameStatus") failed.push({ no: s.trackingNo, why: err });
     }
     revalidatePath("/shipments");
     revalidatePath("/");
-    return bulkOutcome(failed, ids.length);
+    return bulkOutcome(await reasons(failed), failed.length, ids.length);
   }
   return { error: "invalidTransition" };
 }

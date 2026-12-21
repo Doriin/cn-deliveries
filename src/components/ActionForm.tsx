@@ -64,7 +64,8 @@ export function ActionForm({
       return;
     }
     if (state.ok) {
-      toast.success(state.message ?? tc("saved"), { position: "bottom-right" });
+      // Sent before the page's scripts were ready: the answer came with the page itself.
+      if (state === served) toast.success(state.message ?? tc("saved"), { position: "bottom-right" });
       onSuccess?.();
     }
     if (state.error) alert.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -114,17 +115,19 @@ export function ActionForm({
             startSaving(() => router.push(path));
             return;
           }
+          // Said here, not once the form shows the answer: a saved row often leaves the list, and its form with it.
+          if (next.ok) toast.success(next.message ?? tc("saved"), { position: "bottom-right" });
           startSaving(() => setState(next));
         });
       }}
     >
       <fieldset disabled={saving} className="contents">
         {state.error && (
-          <div ref={alert} className="col-span-full basis-full scroll-mt-20">
+          <div ref={alert} className="col-span-full mb-3 basis-full scroll-mt-20">
             <Alert>
               {te(state.error)}
               {!!state.details?.length && (
-                <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[13px]">
+                <ul className="mt-1 grid gap-0.5 text-[13px] font-normal">
                   {state.details.map((d) => <li key={d}>{d}</li>)}
                 </ul>
               )}

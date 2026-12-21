@@ -5,6 +5,7 @@ import { changeDocument } from "@/app/actions/company";
 import { ConfirmSubmit } from "@/app/(office)/shipments/[id]/ConfirmSubmit";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Field, Input } from "@/components/ui";
+import { DateInput } from "@/components/DateInput";
 import { currentDocuments } from "@/lib/company";
 import { dateInput } from "@/lib/form";
 import { AddForm, AddSection, EditRow } from "./AddSection";
@@ -32,7 +33,7 @@ export async function Documents({ owner, docs, kinds, admin }: { owner: { employ
                     <AddForm action={changeDocument} className="grid gap-4 sm:grid-cols-2">
                       <input type="hidden" name="id" value={d.id} />
                       {d.kind === "OTHER" && <Field label={t("docTitle")}><Input name="title" required autoComplete="off" defaultValue={d.title ?? ""} /></Field>}
-                      {d.kind !== "INSPECTION" && <Field label={t("docExpires")}><Input type="date" name="expiresAt" defaultValue={dateInput(d.expiresAt)} /></Field>}
+                      {d.kind !== "INSPECTION" && <Field label={t("docExpires")}><DateInput name="expiresAt" defaultValue={dateInput(d.expiresAt)} /></Field>}
                       {admin && d.employeeId && (
                         <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700 sm:col-span-2"><input type="checkbox" name="adminOnly" defaultChecked={d.adminOnly} />{t("docAdminOnly")}</label>
                       )}

@@ -5,6 +5,7 @@ import { codDue, FINAL_STATUSES } from "./status";
 import { dayGroup, type DayGroup } from "./dayGroups";
 import { cashHeld } from "./cash";
 import { BANK_METHODS } from "./accounts";
+import { lateness, type Late } from "./late";
 import { stuckReason } from "./stuck";
 import { arrangeStops, loadRouteOrders } from "./routeOrder";
 
@@ -49,6 +50,8 @@ export type DayParcel = {
   attempts: number;
   /** Why it should probably go back to its sender (see `src/lib/stuck.ts`). */
   stuck: "attempts" | "days" | null;
+  /** Behind its delivery day, or with the courier since an earlier day (see `src/lib/late.ts`). */
+  late: Late | null;
   /** Whole days since it reached its current status. */
   daysWaiting: number;
   who: string;
@@ -100,6 +103,7 @@ export type DayTask =
   | { kind: "problem"; parcel: DayParcel }
   | { kind: "stuck"; parcel: DayParcel }
   | { kind: "sheet"; parcel: DayParcel }
+  | { kind: "late"; parcel: DayParcel }
   | { kind: "confirm"; parcel: DayParcel }
   | { kind: "assign"; parcel: DayParcel }
   | { kind: "zone"; parcel: DayParcel }
@@ -134,7 +138,7 @@ export async function loadDay(): Promise<Day> {
     client: { select: { name: true, address: true } },
     courier: { select: { name: true } },
     codPayments: { select: { amount: true, collectedAt: true } },
-    events: { where: { toStatus: { in: ["FAILED_ATTEMPT", "AT_WAREHOUSE"] }, undoneAt: null }, select: { toStatus: true, createdAt: true }, orderBy: { createdAt: "desc" } },
+    events: { where: { toStatus: { in: ["FAILED_ATTEMPT", "AT_WAREHOUSE", "OUT_FOR_DELIVERY"] }, undoneAt: null }, select: { toStatus: true, createdAt: true }, orderBy: { createdAt: "desc" } },
   } satisfies Prisma.ShipmentInclude;
   const [rows, unpriced, allCouriers, held, syncErrors, createdToday, orders, bank] = await Promise.all([
     db.shipment.findMany({ where: { OR: [{ status: { notIn: FINAL_STATUSES } }, { deliveredAt: { gte: start, lt: end } }] }, include }),
@@ -165,6 +169,7 @@ export async function loadDay(): Promise<Day> {
       reason: s.statusReason,
       attempts,
       stuck: stuckReason({ status: s.status, attempts, since }, nowDate),
+      late: lateness({ status: s.status, desiredDate: s.desiredDate, since }, date),
       daysWaiting: Math.floor((nowDate.getTime() - since.getTime()) / 86_400_000),
       who: s.recipientName,
       phone: s.recipientPhone,
@@ -232,12 +237,15 @@ export async function loadDay(): Promise<Day> {
   const road = todayParcels.filter((p) => p.group !== "done" && p.group !== "depot" && p.group !== "pickup").reduce((a, p) => a + p.codLeft, 0);
   const depot = todayParcels.filter((p) => p.group === "depot").reduce((a, p) => a + p.codLeft, 0);
 
+  // One row per parcel: a late one that also waits for a confirmation or a courier is listed as late, with that button.
+  const late = active.filter((p) => p.late && !p.stuck).sort((a, b) => b.late!.days - a.late!.days);
   const tasks: DayTask[] = [
     ...active.filter((p) => p.group === "bad" && !p.stuck).map((parcel) => ({ kind: "problem" as const, parcel })),
     ...active.filter((p) => p.stuck).map((parcel) => ({ kind: "stuck" as const, parcel })),
     ...active.filter((p) => p.sheetIssue === "CHANGED" || p.sheetIssue === "REMOVED").map((parcel) => ({ kind: "sheet" as const, parcel })),
-    ...active.filter((p) => p.status === "NEW").map((parcel) => ({ kind: "confirm" as const, parcel })),
-    ...unassigned.filter((p) => p.status !== "NEW" && p.group !== "bad").map((parcel) => ({ kind: "assign" as const, parcel })),
+    ...late.map((parcel) => ({ kind: "late" as const, parcel })),
+    ...active.filter((p) => p.status === "NEW" && !late.includes(p)).map((parcel) => ({ kind: "confirm" as const, parcel })),
+    ...unassigned.filter((p) => p.status !== "NEW" && p.group !== "bad" && !late.includes(p)).map((parcel) => ({ kind: "assign" as const, parcel })),
     ...[...parcels, ...unpriced.map((s) => toParcel(s, "done"))].filter((p) => p.noZone).map((parcel) => ({ kind: "zone" as const, parcel })),
     ...dayCouriers.filter((c) => c.cash > 0).map((courier) => ({ kind: "cash" as const, courier })),
     ...(syncErrors > 0 ? [{ kind: "sync" as const, count: syncErrors }] : []),

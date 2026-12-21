@@ -6,6 +6,7 @@ import type { ServiceKind } from "@prisma/client";
 import { addService } from "@/app/actions/company";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Field, Input, Select } from "@/components/ui";
+import { DateInput } from "@/components/DateInput";
 import { AddForm } from "./AddSection";
 
 /** One year later, the usual validity of a technical inspection; the office corrects it when the report says otherwise. */
@@ -27,8 +28,8 @@ export function ServiceForm({ vehicleId, today }: { vehicleId: string; today: st
           <option value="OIL_CHANGE">{t("service.OIL_CHANGE")}</option>
         </Select>
       </Field>
-      <Field label={t("serviceDone") + " *"}><Input type="date" name="doneAt" required max={today} value={done} onChange={(e) => setDone(e.target.value)} /></Field>
-      {kind === "INSPECTION" && <Field label={t("serviceUntil") + " *"}><Input type="date" name="validUntil" required min={done || undefined} value={typed ?? yearLater(done)} onChange={(e) => setTyped(e.target.value)} /></Field>}
+      <Field label={t("serviceDone") + " *"}><DateInput name="doneAt" required max={today} value={done} onChange={setDone} /></Field>
+      {kind === "INSPECTION" && <Field label={t("serviceUntil") + " *"}><DateInput name="validUntil" required min={done || undefined} value={typed ?? yearLater(done)} onChange={setTyped} /></Field>}
       <Field label={t("serviceKm")}><Input name="odometerKm" inputMode="numeric" autoComplete="off" /></Field>
       <Field label={tc("notes")} className={kind === "INSPECTION" ? "sm:col-span-2" : "sm:col-span-3"}><Input name="note" autoComplete="off" /></Field>
       <div className="flex justify-end sm:col-span-3"><SubmitButton>{tc("save")}</SubmitButton></div>

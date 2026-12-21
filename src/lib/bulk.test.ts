@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bulkOutcome, pickedCourier } from "./bulk";
+import { bulkOutcome, byReason, pickedCourier } from "./bulk";
 
 describe("bulk changes", () => {
   it("needs a courier to be picked; 'none' takes the parcels off their courier", () => {
@@ -8,9 +8,13 @@ describe("bulk changes", () => {
     expect(pickedCourier("none")).toBeNull();
     expect(pickedCourier("u1")).toBe("u1");
   });
-  it("lists the parcels that could not be changed", () => {
-    expect(bulkOutcome([], 3)).toEqual({ ok: true });
-    expect(bulkOutcome(["CN-261211-0002"], 3)).toEqual({ error: "bulkSomeFailed", details: ["CN-261211-0002"] });
-    expect(bulkOutcome(["CN-261211-0001", "CN-261211-0002"], 2)).toEqual({ error: "bulkAllFailed", details: ["CN-261211-0001", "CN-261211-0002"] });
+  it("tells whether some or all of the parcels could not be changed", () => {
+    expect(bulkOutcome([], 0, 3)).toEqual({ ok: true });
+    expect(bulkOutcome(["why"], 1, 3)).toEqual({ error: "bulkSomeFailed", details: ["why"] });
+    expect(bulkOutcome(["why"], 2, 2)).toEqual({ error: "bulkAllFailed", details: ["why"] });
+  });
+  it("tells each reason once, with the parcels it stopped", () => {
+    const f = [{ no: "CN-1", why: "codNotCollected" }, { no: "CN-2", why: "invalidTransition" }, { no: "CN-3", why: "codNotCollected" }];
+    expect(byReason(f)).toEqual([["codNotCollected", ["CN-1", "CN-3"]], ["invalidTransition", ["CN-2"]]]);
   });
 });

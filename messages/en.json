@@ -154,8 +154,8 @@
     "passwordTooShort": "Password must have at least 10 characters.",
     "emailTaken": "This email is already used.",
     "nothingSelected": "Select at least one order.",
-    "bulkAllFailed": "None of the selected orders could be changed (status not allowed).",
-    "bulkSomeFailed": "Some orders were not changed because the status change is not allowed for them.",
+    "bulkAllFailed": "None of the selected orders were changed.",
+    "bulkSomeFailed": "Some orders were not changed:",
     "sheetsNotConfigured": "Google Sheets is not configured yet.",
     "notYourParcel": "This parcel is not assigned to you.",
     "receivedByRequired": "Enter who received the parcel.",
@@ -353,7 +353,8 @@
       "OUT_FOR_DELIVERY": "Out for delivery",
       "PROBLEMS": "Problems",
       "DONE_TODAY": "Delivered today",
-      "ALL": "All"
+      "ALL": "All",
+      "LATE": "Late"
     },
     "selected": "{count} selected",
     "clearSelection": "Clear selection",
@@ -433,7 +434,7 @@
     "courierDay": "Driver's day",
     "codDue": "To collect",
     "createdFrom": "Created from",
-    "createdTo": "to",
+    "createdTo": "Created until",
     "piecesShort": "Pcs",
     "bankWaiting": "Waiting for the bank",
     "bankConfirmedOn": "Confirmed in the bank {date}",
@@ -453,7 +454,11 @@
     "compensationButton": "Record the compensation",
     "compensationInAccount": "Client account",
     "lostHint": "The order closes with no fee. Write the compensation afterwards, here.",
-    "lostNote": "What happened"
+    "lostNote": "What happened",
+    "filters": "Filters",
+    "anyStatus": "Any status",
+    "lateBy": "{days, plural, one {# day late} other {# days late}}",
+    "lateRoad": "{days, plural, one {With the driver since yesterday} other {With the driver for # days}}"
   },
   "clients": {
     "title": "Clients",
@@ -627,7 +632,6 @@
     "confirmReceived": "Confirm received",
     "nothingHeld": "No driver is holding cash.",
     "handoverLine": "{time} · {driver} handed over {amount} (received by {by})",
-    "statCollected": "Collected in period",
     "statPaymentsHint": "{count, plural, one {# payment} other {# payments}}",
     "statHeldHint": "Not yet handed to the office",
     "statToPay": "To pay out to clients",
@@ -655,12 +659,9 @@
     "note": "Note (optional)",
     "bankTitle": "Card and transfer payments to check in the bank",
     "bankHint": "Tick the payments that reached the company account. Until then they are not paid out to the client.",
-    "bankAll": "Tick all",
     "bankConfirm": "Confirm ticked payments",
     "bankChecked": "{count, plural, one {# payment ticked} other {# payments ticked}} · {amount}",
     "bankDone": "{count, plural, =0 {No new payment to confirm} one {# payment confirmed} other {# payments confirmed}}",
-    "statToPayPendingHint": "Not counting {amount} waiting for the bank",
-    "bankAt": "Collected",
     "expectedCash": "By the records: {amount}",
     "shortIncluded": "Includes {amount} missing from an earlier handover.",
     "counted": "Amount counted (MDL)",
@@ -676,7 +677,16 @@
     "closeButton": "Close {month}",
     "closeConfirm": "Once closed, the month's amounts no longer change and every client with activity gets a numbered statement. A later change shows as a correction in the open month.",
     "closeYes": "Yes, close {month}",
-    "unpaidStatements": "{count, plural, one {# statement with an unpaid invoice} other {# statements with an unpaid invoice}}: {amount}"
+    "unpaidStatements": "{count, plural, one {# statement with an unpaid invoice} other {# statements with an unpaid invoice}}: {amount}",
+    "statBank": "To find in the bank",
+    "periodTitle": "Over a period",
+    "exact": "Exact amount",
+    "bankFind": "Find an amount, client or number",
+    "bankBoth": "All",
+    "bankNone": "No payments found.",
+    "bankDay": "Tick every payment of {day}",
+    "bankMore": "{count, plural, one {# more day} other {# more days}}",
+    "bankClear": "Clear"
   },
   "labels": {
     "print": "{count, plural, one {Print the label} other {Print # labels}}",
@@ -981,7 +991,11 @@
     "security": "Password and security",
     "othersParcel": "The recipient, address and amount appear once you take the parcel.",
     "undo": "Undo",
-    "undone": "Undone. The parcel is as it was before"
+    "undone": "Undone. The parcel is as it was before",
+    "dayProgress": "{done} of {total} delivered",
+    "callName": "Call {name}",
+    "leaveUpTo": "Leave up to {amount}",
+    "owedTag": "We owe {amount}"
   },
   "scan": {
     "title": "Scan parcels",
@@ -1093,7 +1107,6 @@
   "home": {
     "today": "Today",
     "live": "Updates by itself · {time}",
-    "newShipment": "New order",
     "deliveredToday": "{pct} delivered",
     "createdToday": "{count, plural, =0 {no new orders today} one {# new order today} other {# new orders today}}",
     "perHour": "Deliveries per hour",
@@ -1106,16 +1119,12 @@
     "atDepot": "COD at the warehouse",
     "cashWithCouriers": "Cash with drivers",
     "couriers": "Drivers",
-    "couriersHint": "click a driver to open their day",
     "noCouriers": "No active drivers.",
     "attempt": "attempt {n}",
     "call": "Call",
     "open": "Open",
-    "toConfirm": "New order to confirm",
     "confirm": "Confirm",
-    "noCourier": "{city} is waiting for a driver",
     "assign": "Pick a driver",
-    "noZone": "{name}: address has no zone",
     "fix": "Fix",
     "cashTask": "{name} holds {amount} in cash",
     "payments": "{count, plural, one {# payment not handed in} other {# payments not handed in}}",
@@ -1123,7 +1132,6 @@
     "syncErrors": "{count, plural, one {# error} other {# errors}} in the Google Sheets sync",
     "todo": "To sort out",
     "todoEmpty": "Nothing to sort out right now. The day is going well.",
-    "showMore": "Show {count} more",
     "courierFree": "No parcels today",
     "courierDone": "Run finished",
     "courierAt": "Now: {place}",
@@ -1227,7 +1235,23 @@
     "reportsSub": "How the last days went, against the period before.",
     "stuckAttempts": "{count, plural, one {# failed attempt} other {# failed attempts}}",
     "stuckDays": "{count, plural, one {# day} other {# days}} in the depot",
-    "returnToSender": "Return to sender"
+    "returnToSender": "Return to sender",
+    "group": {
+      "all": "All",
+      "problem": "Problems",
+      "late": "Late",
+      "confirm": "To confirm",
+      "assign": "No driver",
+      "zone": "No zone",
+      "money": "Money",
+      "other": "Other"
+    },
+    "showAll": "Show all ({count})",
+    "confirmAll": "Confirm all ({count})",
+    "reschedule": "Reschedule",
+    "callDriver": "Call the driver",
+    "lateRoad": "{days, plural, one {Out since yesterday} other {Out for # days}}",
+    "lateDate": "Was due {date}"
   },
   "account": {
     "title": "{name} account",
@@ -1717,5 +1741,37 @@
     "receipt": "Payment from you",
     "compensation": "Compensation",
     "footer": "The statement shows the amounts the month closed with. A later change shows as a correction on the next month's statement."
+  },
+  "dateField": {
+    "placeholder": "dd.mm.yyyy",
+    "open": "Pick a date",
+    "clear": "Clear the date",
+    "bad": "Write the date like 24.12.2026.",
+    "tooEarly": "The earliest date is {date}.",
+    "tooLate": "The latest date is {date}.",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "prevYear": "Previous year",
+    "nextYear": "Next year",
+    "yesterday": "Yesterday",
+    "today": "Today",
+    "tomorrow": "Tomorrow"
+  },
+  "combo": {
+    "placeholder": "Type to search…",
+    "none": "Nothing for “{text}”"
+  },
+  "find": {
+    "orders": "{count, plural, one {# order} other {# orders}}",
+    "clients": "Clients",
+    "all": "See all {count}",
+    "none": "No orders for “{text}”. Try the number, phone or name."
+  },
+  "known": {
+    "delivered": "{count, plural, =0 {No deliveries yet} one {# delivery} other {# deliveries}}",
+    "refused": "{count, plural, one {# refusal} other {# refusals}}",
+    "fill": "Fill in",
+    "openFor": "There is already an open order from {client}:",
+    "open": "You already have an open order for this recipient:"
   }
 }

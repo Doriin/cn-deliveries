@@ -1,12 +1,13 @@
 import { Prisma, type ShipmentStatus } from "@prisma/client";
 import { db } from "./db";
+import { lateWhere } from "./late";
 import { FINAL_STATUSES, PROBLEM_STATUSES, STATUSES } from "./status";
 import { dayBounds, isDay, todayMD } from "./dates";
 
 export type ShipmentFilters = { q?: string; status?: string; client?: string; courier?: string; from?: string; to?: string; page?: string };
 
 /** Quick tabs on the shipments list. `status` param values. */
-export const TABS = ["ACTIVE", "NEW", "AT_WAREHOUSE", "OUT_FOR_DELIVERY", "PROBLEMS", "DONE_TODAY", "ALL"] as const;
+export const TABS = ["ACTIVE", "NEW", "AT_WAREHOUSE", "OUT_FOR_DELIVERY", "LATE", "PROBLEMS", "DONE_TODAY", "ALL"] as const;
 
 export function statusWhere(status: string | undefined): Prisma.ShipmentWhereInput {
   switch (status) {
@@ -18,6 +19,8 @@ export function statusWhere(status: string | undefined): Prisma.ShipmentWhereInp
       return {};
     case "NEW":
       return { status: { in: ["NEW", "CONFIRMED"] } };
+    case "LATE":
+      return lateWhere(todayMD());
     case "PROBLEMS":
       return { status: { in: PROBLEM_STATUSES } };
     case "DONE_TODAY": {

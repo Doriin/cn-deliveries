@@ -93,7 +93,6 @@ The owner asked for everything to use the logo and colours of cn-deliveries.com.
 - [x] Font: `@fontsource-variable/dm-sans`, imported in `src/app/layout.tsx`; `--font-sans` / `--d-display` point to it in every design.
 - [x] Logo: `public/brand/cn-deliveries-logo.webp` is the website's file (trimmed). `src/components/Logo.tsx`: `LogoMark` = the two boxes, fitted to that file (95% pixel overlap), simplified and heavier below 48px; `Logo` = boxes + "CN DELIVERIES" in serif capitals; `BrandLogo` = the full logo image. Colour comes from `--logo-mark` (logo blue `#0c77eb`, white on blue bars).
 - [x] Full logo on login, tracking search, portal, forbidden; boxes in menus, favicon (`src/app/icon.svg`), home-screen icons (`/icons/[size]`, blue on white), print label (black); manifest and status-bar colours follow the brand.
-- `public/brand/cnx-*` and `public/brand/v2/` belong to the separate CNX rename/logo exploration, not to this brand.
 - Not verified: real phone; printed label on the thermal printer.
 
 ## Correcting orders entered wrong (2026-11-22)
@@ -253,6 +252,19 @@ The owner chose the review's second wave. Decisions: one office design (Dispecer
 - Verified in the browser: Rapoarte, month close (balances unchanged, statement page, paid mark), lost order and compensation with its cancellation, a short cash count carried to the driver, "Returnează la expeditor"; test data restored after. 329 tests and typecheck pass.
 - Not verified: the client portal's statement list and the driver app after the word changes (not opened); printing to PDF.
 
+## UX review and controls (2026-12-21)
+- [x] Own controls instead of the browser's: dates (`src/components/DateInput.tsx`, `Calendar.tsx`, `DayButton.tsx`, typed or picked, always dd.mm.yyyy), searchable lists (`Combobox.tsx`), both on `usePopover.ts`; styles in `src/app/designs/controls.css`. One tab style (`StatusTabs.tsx`) and one switch style (`.ui-seg`).
+- [x] Header search shows orders and clients while typing (`/api/search`). New order: the phone number finds an earlier recipient and warns about an order still open to them (`/api/recipient`; a client gets only their own orders).
+- [x] "Azi": tasks by category with their action in the row (`src/components/home/TaskBoard.tsx`). Overdue rule in `src/lib/late.ts`: delivery day passed, or with the driver since an earlier day; also a tab and a mark in the orders list.
+- [x] Orders list on phones: rows read like cards, filters behind a button. Bulk changes tell the reason for each parcel; "Pierdut" only from the order's page.
+- [x] `/cod`: what is due now first, bank checks grouped by day with search, the period report below. The counted cash starts empty.
+- [x] Driver: day progress, a call button in each row, "Lasă până la" never above the cash held, no refresh without a connection (`useLiveRefresh.ts`).
+- [x] A delivery date or driver changed meanwhile by a colleague is no longer overwritten (`scheduleChanged`). Labels: one per piece, numbered 1 / 3. Tracking no longer shows a delivery day that has passed.
+- [x] Hydration errors on slow connections (React bug, fixed only from Next 16): page content goes through `PageSlot.tsx` and `OfficeShell` is a client component. Do not put `{children}` of a layout directly inside an HTML tag.
+- Verified on a copy of the database: 340 tests, typecheck, production build; office, driver and portal screens in ro/ru/en.
+- Not verified: real phone, label printer.
+- Open, needs the owner: a monthly invoice entered as "Plată primită de la client" becomes money we owe them; COD taken at the office is booked on the parcel's driver; prepaid COD on a parcel not delivered has no refund step; a bank confirmation cannot be undone; drivers are signed out exactly 14 days after login; no offline queue in the driver app.
+
 ## Phase 3 — Clients & recipients
 - [x] Public tracking page (built early, see design pass)
 - [x] COD payouts & monthly statements (office side, see Client accounts)
@@ -283,8 +295,3 @@ The owner chose the review's second wave. Decisions: one office design (Dispecer
 - 2026-11-17: Design/usability pass (see section above). Fixed: signature pad could drop a stroke when pointer capture failed; label QR pointed at a page that didn't exist.
 - 2026-11-17: Redesign pass (see section above). Decisions: brand follows cn-deliveries.com blue with a new parcel mark; statuses keep distinct colours but one badge style; office toasts bottom-right, courier toasts top; sidebar becomes a drawer below 1280px so the shipments table always fits; added `sonner`, `vaul`, `@fontsource-variable/onest`, `@fontsource-variable/jetbrains-mono`.
 - 2026-11-24 — Installed the user-level `$swarm` skill for parallel subagent work and verified local discovery.
-- 2026-11-24 — Added a curved white underline beneath the C in the CNX Drop logo (`public/brand/v4/27-drop/`). Matched the standalone mark and animation, thickened the line for the app icon, and used a cutout in the all-white logo. Checked the app icon at 96, 48, 29 and 16 px.
-- 2026-11-24 — Drew red and blue Drop versions with the white underline and five new CNX logo concepts in `public/brand/drop-variations/`. Reviewed the five marks in one color and at sizes from 16 to 128 px.
-- 2026-11-24 — Applied red `#D62828` to the C-shaped pin and blue `#186ADC` to the parcel and NX in the Drop concept. Used a white app icon background to improve contrast at small sizes.
-- 2026-11-24 — Changed the Drop parcel and NX to charcoal `#222228` after comparing black and charcoal at logo and icon sizes.
-- 2026-11-25 — Refined the CNX Drop logo with a shorter pin, wider parcel seams, and redrawn NX lettering. Saved the full logo and standalone mark in `public/brand/drop-variations/` and reviewed the 16–96 px and one-color proofs.

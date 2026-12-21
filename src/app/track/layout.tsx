@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Phone } from "lucide-react";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { Logo } from "@/components/Logo";
+import { PageSlot } from "@/components/PageSlot";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("track");
@@ -18,7 +19,7 @@ export default async function TrackLayout({ children }: { children: React.ReactN
         <a href="https://cn-deliveries.com" className="rounded-lg"><Logo tag={null} /></a>
         <LocaleSwitcher />
       </header>
-      <main className="mx-auto w-full max-w-xl flex-1 px-4 py-4">{children}</main>
+      <main className="mx-auto w-full max-w-xl flex-1 px-4 py-4"><PageSlot>{children}</PageSlot></main>
       <footer className="mx-auto w-full max-w-xl px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-6 text-center text-sm text-slate-500">
         <div>
           {t("questions")}{" "}

@@ -17,7 +17,7 @@ import { allowedNext, codDue, COD_NOT_DUE, MAIN_FLOW, STATUS_TONE, wasPickedUp }
 import { needsBankCheck } from "@/lib/accounts";
 import { chargedFees } from "@/lib/clientAccounts";
 import { mapsUrl } from "@/lib/courier";
-import { fmtDate, fmtDateTime, fmtDayShort } from "@/lib/dates";
+import { fmtDate, fmtDateTime, fmtDayShort, todayMD } from "@/lib/dates";
 import { dateInput } from "@/lib/form";
 import { baniToInput, formatKg, formatMDL } from "@/lib/money";
 import { zoneName } from "@/lib/zones";
@@ -273,7 +273,7 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
 
         <div className="space-y-5 lg:sticky lg:top-20">
           <Card title={next.length ? t("nextStep") : t("currentStatus")}>
-            <StatusChanger key={s.status} id={s.id} next={next} />
+            <StatusChanger key={s.status} id={s.id} next={next} today={todayMD()} />
             {/* Keyed by the step, so after an undo the form starts closed and empty for the step before. */}
             {undo && <UndoStep key={undo.event.id} shipmentId={s.id} eventId={undo.event.id} step={ts(undo.event.toStatus)} back={ts(undo.back)} t={t} />}
           </Card>

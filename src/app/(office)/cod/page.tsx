@@ -1,10 +1,11 @@
 import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { Banknote, CalendarCheck, CheckCircle2, HandCoins, Landmark, Truck, Wallet } from "lucide-react";
+import { Banknote, CalendarCheck, CheckCircle2, Landmark } from "lucide-react";
 import { db } from "@/lib/db";
-import { dayBounds, fmtDateTime, fmtMonth, isDay, todayMD } from "@/lib/dates";
-import { Card, EmptyState, Input, PageHeader, Table, Td, Th, Tracking, colMDL, cx } from "@/components/ui";
+import { dayBounds, fmtDateTime, fmtDayShort, fmtMonth, isDay, todayMD } from "@/lib/dates";
+import { Card, EmptyState, PageHeader, Table, Td, Th, Tracking, colMDL, cx } from "@/components/ui";
+import { DateInput } from "@/components/DateInput";
 import { AutoForm } from "@/components/office/AutoForm";
 import { SectionTitle, Stat } from "@/components/office/Stat";
 import { ReceiveCash } from "@/components/day/ReceiveCash";
@@ -18,9 +19,12 @@ import { closeMonthAction } from "@/app/actions/accounts";
 import { BankChecks } from "@/components/office/BankChecks";
 import { formatMDL } from "@/lib/money";
 
+/** A longer list of payments starts closed. */
+const PAYMENTS_OPEN = 15;
 const METHODS = ["CASH_RECEIPT", "CASH_NO_RECEIPT", "CARD", "TRANSFER"] as const;
 
 const shiftDay = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const clock = new Intl.DateTimeFormat("ro-MD", { timeZone: "Europe/Chisinau", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 const FOOT = "border-t border-slate-200 bg-slate-50/70 font-semibold";
 const money = (bani: number) => formatMDL(bani, { fixed: true });
@@ -72,10 +76,10 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
 
   // Card and transfer money still to find in the bank, whatever the dates: it is not paid out until then.
   const bankChecks = await loadBankChecks();
-  const pendingTotal = sumOf((c) => c.pending);
+  const bankTotal = bankChecks.reduce((a, p) => a + p.amount, 0);
 
   // Cash currently held by couriers (not yet handed over to the office), regardless of the date filter.
-  const held = [...(await cashHeld())].map(([courierId, h]) => ({ courierId, ...h }));
+  const held = [...(await cashHeld())].map(([courierId, h]) => ({ courierId, ...h })).sort((a, b) => b.amount - a.amount);
   const heldCouriers = await db.user.findMany({ where: { id: { in: held.map((h) => h.courierId) } }, select: { id: true, name: true } });
   // Parcels still in each van: on the way, not delivered yet (the end-of-day check).
   const inVan = new Map(
@@ -104,40 +108,55 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
     <>
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
 
-      <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3">
-        <nav className="inline-flex rounded-[10px] bg-slate-900/5 p-0.5" aria-label={t("period")}>
-          {presets.map((p) => {
-            const active = p.from === from && p.to === to;
-            return (
-              <Link
-                key={p.key}
-                href={`/cod?from=${p.from}&to=${p.to}`}
-                aria-current={active ? "true" : undefined}
-                className={cx(
-                  "flex h-9 items-center rounded-lg px-3 text-[13px] font-semibold transition-colors duration-150",
-                  active ? "bg-white text-ink-950 shadow-sm" : "text-slate-600 hover:text-slate-900",
-                )}
-              >
-                {t(`preset.${p.key}`)}
-              </Link>
-            );
-          })}
-        </nav>
-        <AutoForm key={`${from}_${to}`} className="flex flex-wrap items-center gap-2">
-          <Input type="date" name="from" defaultValue={from} max={today} aria-label={tc("from")} title={tc("from")} className="w-40" />
-          <span className="text-slate-400" aria-hidden>–</span>
-          <Input type="date" name="to" defaultValue={to} max={today} aria-label={tc("to")} title={tc("to")} className="w-40" />
-        </AutoForm>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat icon={Banknote} tone="bg-emerald-50 text-emerald-600" label={t("statCollected")} value={colMDL(collected)} hint={t("statPaymentsHint", { count: payments.length })} />
-        <Stat icon={Wallet} tone="bg-accent-100 text-accent-600" label={t("held")} value={colMDL(heldTotal)} hint={t("statHeldHint")} />
-        <Stat icon={HandCoins} tone="bg-brand-50 text-brand-600" label={t("statToPay")} value={colMDL(sumOf((c) => c.payable))} hint={pendingTotal > 0 ? t("statToPayPendingHint", { amount: money(pendingTotal) }) : t("statToPayHint")} />
-        <Stat icon={Truck} label={t("statOnRoad")} value={colMDL(outstanding.sum)} hint={t("statOnRoadHint", { count: outstanding.count })} />
+      {/* As things stand now, whatever the dates below. */}
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Stat label={t("held")} value={colMDL(heldTotal)} hint={t("statHeldHint")} />
+        <Stat label={t("statToPay")} value={colMDL(sumOf((c) => c.payable))} hint={t("statToPayHint")} />
+        <Stat label={t("statBank")} value={colMDL(bankTotal)} hint={t("statPaymentsHint", { count: bankChecks.length })} />
+        <Stat label={t("statOnRoad")} value={colMDL(outstanding.sum)} hint={t("statOnRoadHint", { count: outstanding.count })} />
       </div>
 
       <div className="mt-6 space-y-8">
+        <Card title={t("held")} actions={held.length > 0 && <span className="hidden text-xs text-slate-500 md:inline">{t("heldHint")}</span>} flush>
+          {held.length === 0 ? (
+            <EmptyState icon={CheckCircle2} title={t("nothingHeld")} hint={t("nothingHeldHint")} className="py-10" />
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {held.map((h) => {
+                const name = heldCouriers.find((c) => c.id === h.courierId)?.name ?? "—";
+                return (
+                  <li key={h.courierId} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
+                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-100 text-xs font-bold text-amber-900" aria-hidden>{initials(name)}</div>
+                      <div className="min-w-0 flex-1 basis-40">
+                        <div className="truncate font-semibold text-slate-900">{name}</div>
+                        <div className="text-xs text-slate-600">
+                          {[
+                            h.payments > 0 && t("heldPayments", { count: h.payments }),
+                            h.reimbursed !== 0 && t("heldReimbursed", { amount: money(h.reimbursed) }),
+                            (inVan.get(h.courierId) ?? 0) > 0 && t("inVan", { count: inVan.get(h.courierId)! }),
+                          ].filter(Boolean).join(" · ")}
+                        </div>
+                        {h.short > 0 && <div className="text-xs font-medium text-red-700">{t("heldShort", { amount: money(h.short) })}</div>}
+                      </div>
+                      <div className="text-2xl font-bold tabular-nums tracking-tight text-ink-950">{money(h.amount)}</div>
+                      <ReceiveCash courier={{ id: h.courierId, name, cash: h.amount, short: h.short }} variant="success"><CheckCircle2 className="h-4 w-4" aria-hidden />{t("confirmReceived")}</ReceiveCash>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+
+        {bankChecks.length > 0 && (
+          <Card title={<span className="inline-flex items-center gap-2"><Landmark className="h-4 w-4 text-slate-500" aria-hidden />{t("bankTitle")}</span>} actions={<span className="hidden text-xs text-slate-500 md:inline">{t("bankHint")}</span>} flush>
+            <BankChecks
+              rows={bankChecks.map((p) => ({
+                id: p.id, day: todayMD(p.collectedAt), dayLabel: fmtDayShort(p.collectedAt, locale), time: clock.format(p.collectedAt), amount: p.amount, method: p.method as "CARD" | "TRANSFER",
+                trackingNo: p.shipment.trackingNo, shipmentId: p.shipment.id, client: p.shipment.client.name, courier: p.courier?.name ?? null,
+              }))}
+            />
+          </Card>
+        )}
         {(toClose?.ready || unpaid._count > 0) && (
           <Card title={<span className="inline-flex items-center gap-2"><CalendarCheck className="h-4 w-4 text-slate-500" aria-hidden />{t("closeTitle")}</span>}>
             {toClose?.ready && (
@@ -156,69 +175,23 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
             {unpaid._count > 0 && <p className={cx("text-sm text-slate-700", toClose?.ready && "mt-3 border-t border-slate-100 pt-3")}>{t("unpaidStatements", { count: unpaid._count, amount: money(unpaid._sum.invoice ?? 0) })}</p>}
           </Card>
         )}
-        {bankChecks.length > 0 && (
-          <Card title={<span className="inline-flex items-center gap-2"><Landmark className="h-4 w-4 text-slate-500" aria-hidden />{t("bankTitle")}</span>} actions={<span className="hidden text-xs text-slate-500 md:inline">{t("bankHint")}</span>}>
-            <BankChecks
-              rows={bankChecks.map((p) => ({
-                id: p.id, at: fmtDateTime(p.collectedAt, locale), amount: p.amount, method: p.method as "CARD" | "TRANSFER",
-                trackingNo: p.shipment.trackingNo, shipmentId: p.shipment.id, client: p.shipment.client.name, courier: p.courier?.name ?? null,
-              }))}
-            />
-          </Card>
-        )}
-        <Card title={t("held")} actions={held.length > 0 && <span className="hidden text-xs text-slate-500 md:inline">{t("heldHint")}</span>} flush>
-          {held.length === 0 ? (
-            <EmptyState icon={CheckCircle2} title={t("nothingHeld")} hint={t("nothingHeldHint")} className="py-10" />
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {held.map((h) => {
-                const name = heldCouriers.find((c) => c.id === h.courierId)?.name ?? "—";
-                return (
-                  <li key={h.courierId} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
-                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-100 text-xs font-bold text-amber-900" aria-hidden>{initials(name)}</div>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate font-semibold text-slate-900">{name}</div>
-                        <div className="text-xs text-slate-600">
-                          {[
-                            h.payments > 0 && t("heldPayments", { count: h.payments }),
-                            h.reimbursed !== 0 && t("heldReimbursed", { amount: money(h.reimbursed) }),
-                            (inVan.get(h.courierId) ?? 0) > 0 && t("inVan", { count: inVan.get(h.courierId)! }),
-                          ].filter(Boolean).join(" · ")}
-                        </div>
-                        {h.short > 0 && <div className="text-xs font-medium text-red-700">{t("heldShort", { amount: money(h.short) })}</div>}
-                      </div>
-                      <div className="text-2xl font-bold tabular-nums tracking-tight text-ink-950">{money(h.amount)}</div>
-                      <ReceiveCash courier={{ id: h.courierId, name, cash: h.amount, short: h.short }} variant="success"><CheckCircle2 className="h-4 w-4" aria-hidden />{t("confirmReceived")}</ReceiveCash>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {handovers.length > 0 && (
-            <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-4">
-              <div className="mb-2 text-xs font-semibold text-slate-500">{t("recentHandovers")}</div>
-              <ul className="space-y-1.5 text-sm">
-                {handovers.map((h) => (
-                  <li key={h.id} className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 truncate text-slate-700">
-                      <span className="font-medium text-slate-900">{h.courier.name}</span>
-                      <span className="text-slate-500"> · {fmtDateTime(h.createdAt, locale)} · {t("receivedBy", { by: h.receivedBy.name })}</span>
-                    </span>
-                    <span className="shrink-0 text-right">
-                      <span className="font-semibold tabular-nums text-slate-900">{money(h.amount)}</span>
-                      {h.amount !== h.expected && (
-                        <span className={cx("ml-2 text-xs font-medium tabular-nums", h.amount < h.expected ? "text-red-700" : "text-amber-800")} title={h.note ?? undefined}>
-                          {h.amount < h.expected ? t("handoverShort", { amount: money(h.expected - h.amount) }) : t("handoverOver", { amount: money(h.amount - h.expected) })}
-                        </span>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </Card>
+      </div>
 
+      <section className="mt-10" aria-labelledby="cod-period">
+        <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 border-t-2 border-slate-900 pt-4">
+          <h2 id="cod-period" className="mr-auto text-lg font-semibold tracking-tight text-slate-900">{t("periodTitle")}</h2>
+          <nav className="ui-seg max-w-full overflow-x-auto" aria-label={t("period")}>
+            {presets.map((p) => (
+              <Link key={p.key} href={`/cod?from=${p.from}&to=${p.to}`} scroll={false} aria-current={p.from === from && p.to === to ? "true" : undefined}>{t(`preset.${p.key}`)}</Link>
+            ))}
+          </nav>
+          <AutoForm key={`${from}_${to}`} className="flex items-center gap-2">
+            <DateInput name="from" required defaultValue={from} max={today} aria-label={tc("from")} title={tc("from")} className="w-36" />
+            <span className="text-slate-400" aria-hidden>–</span>
+            <DateInput name="to" required defaultValue={to} max={today} aria-label={tc("to")} title={tc("to")} className="w-36" />
+          </AutoForm>
+        </div>
+        <div className="space-y-8">
         {accounts.length > 0 && (
           <section>
             <SectionTitle>{t("byClient")}</SectionTitle>
@@ -250,6 +223,29 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
           </section>
         )}
 
+        {handovers.length > 0 && (
+              <Card title={t("recentHandovers")}>
+              <ul className="space-y-1.5 text-sm">
+                {handovers.map((h) => (
+                  <li key={h.id} className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 truncate text-slate-700">
+                      <span className="font-medium text-slate-900">{h.courier.name}</span>
+                      <span className="text-slate-500"> · {fmtDateTime(h.createdAt, locale)} · {t("receivedBy", { by: h.receivedBy.name })}</span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="font-semibold tabular-nums text-slate-900">{money(h.amount)}</span>
+                      {h.amount !== h.expected && (
+                        <span className={cx("ml-2 text-xs font-medium tabular-nums", h.amount < h.expected ? "text-red-700" : "text-amber-800")} title={h.note ?? undefined}>
+                          {h.amount < h.expected ? t("handoverShort", { amount: money(h.expected - h.amount) }) : t("handoverOver", { amount: money(h.amount - h.expected) })}
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              </Card>
+        )}
+
         {payments.length === 0 ? (
           <Card><EmptyState icon={Banknote} title={t("noPayments")} hint={t("noPaymentsHint")} /></Card>
         ) : (
@@ -278,8 +274,8 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
               <p className="mt-2 px-1 text-xs text-slate-500">{t("cashHint")}</p>
             </section>
 
-            <section>
-              <SectionTitle aside={t("statPaymentsHint", { count: payments.length })}>{t("payments")}</SectionTitle>
+            <details className="fold" open={payments.length <= PAYMENTS_OPEN}>
+              <summary><h2>{t("payments")}</h2><span>{t("statPaymentsHint", { count: payments.length })} · {money(collected)}</span></summary>
               <Table>
                 <thead><tr><Th>{t("time")}</Th><Th>{t("shipment")}</Th><Th>{t("client")}</Th><Th>{t("courier")}</Th><Th>{t("method")}</Th><Th>{t("receipt")}</Th><Th className="text-right">{t("amount")}</Th></tr></thead>
                 <tbody>
@@ -302,10 +298,11 @@ export default async function CodPage({ searchParams }: { searchParams: Promise<
                   </tr>
                 </tfoot>
               </Table>
-            </section>
+            </details>
           </>
         )}
-      </div>
+        </div>
+      </section>
     </>
   );
 }

@@ -6,6 +6,7 @@ import type { DocumentKind } from "@prisma/client";
 import { addDocument } from "@/app/actions/company";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Field, Input, Select } from "@/components/ui";
+import { DateInput } from "@/components/DateInput";
 import { AddForm } from "./AddSection";
 import { FileInput } from "./FileInput";
 
@@ -22,7 +23,7 @@ export function DocumentForm({ owner, kinds, admin }: { owner: { employeeId: str
           {kinds.map((k) => <option key={k} value={k}>{t(`doc.${k}`)}</option>)}
         </Select>
       </Field>
-      {kind !== "INSPECTION" && <Field label={t("docExpires")}><Input type="date" name="expiresAt" /></Field>}
+      {kind !== "INSPECTION" && <Field label={t("docExpires")}><DateInput name="expiresAt" /></Field>}
       {kind === "OTHER" && <Field label={t("docTitle") + " *"} className="sm:col-span-2"><Input name="title" required autoComplete="off" /></Field>}
       <div className="sm:col-span-2">
         <span className="ui-label">{t("docFiles")}</span>

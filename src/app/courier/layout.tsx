@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { LogOut, ShieldCheck } from "lucide-react";
 import { CourierToaster } from "@/components/courier/Toasters";
+import { PageSlot } from "@/components/PageSlot";
 import { requireUser, COURIER_APP_ROLES } from "@/lib/auth";
 import { logout, setLocale } from "@/app/actions/auth";
 import { LOCALES } from "@/i18n/config";
@@ -52,7 +53,7 @@ export default async function CourierLayout({ children }: { children: React.Reac
             </div>
           </AccountSheet>
         </TopActions>
-        <main className="cr-main">{children}</main>
+        <main className="cr-main"><PageSlot>{children}</PageSlot></main>
         <CourierNav
           labels={{ deliver: t("navDeliver"), pickups: t("navPickups"), depot: t("navDepot"), cash: t("navCash"), fuel: t("navFuel") }}
           counts={{ deliver: day.deliver.reduce((a, g) => a + g.stops.length, day.retry.length), pickups: day.pickups.length, depot: day.load.length + day.unload.length }}

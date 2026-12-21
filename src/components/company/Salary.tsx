@@ -6,6 +6,7 @@ import { ConfirmSubmit } from "@/app/(office)/shipments/[id]/ConfirmSubmit";
 import { ActionForm } from "@/components/ActionForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Card, Field, Input, Select, cx } from "@/components/ui";
+import { DateInput } from "@/components/DateInput";
 import { SALARY_KINDS, salaryFor, salaryMonths } from "@/lib/company";
 import { fmtDayShort, fmtMonth, shiftMonth, todayMD } from "@/lib/dates";
 import { baniToInput, formatMDL } from "@/lib/money";
@@ -59,7 +60,7 @@ export async function Salary({ employeeId, rates, entries, leftAt }: { employeeI
           <Field label={t("payKind")}><Select name="kind">{SALARY_KINDS.map((k) => <option key={k} value={k}>{t(`pay.${k}`)}</option>)}</Select></Field>
           <Field label={t("payAmount") + " *"}><Input name="amount" inputMode="decimal" autoComplete="off" required className="w-full tabular-nums" /></Field>
           <Field label={t("payMonth")}><Select name="month" defaultValue={forMonth}>{monthOptions(-24, 1)}</Select></Field>
-          <Field label={t("payDate")}><Input type="date" name="paidAt" required defaultValue={today} /></Field>
+          <Field label={t("payDate")}><DateInput name="paidAt" required defaultValue={today} /></Field>
           <Field label={tc("notes")} className="sm:col-span-2 lg:col-span-3"><Input name="note" autoComplete="off" /></Field>
           <div className="flex items-end justify-end"><SubmitButton>{tc("save")}</SubmitButton></div>
         </AddForm>

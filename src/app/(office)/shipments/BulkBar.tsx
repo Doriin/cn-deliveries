@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Printer, X } from "lucide-react";
 import { Input, Select, cx } from "@/components/ui";
+import { DateInput } from "@/components/DateInput";
 import { SubmitButton } from "@/components/SubmitButton";
 import { STATUSES, reasonsFor } from "@/lib/status";
 import type { ShipmentStatus } from "@prisma/client";
@@ -12,7 +13,7 @@ import type { ShipmentStatus } from "@prisma/client";
 const boxes = (form: HTMLFormElement | null | undefined) => Array.from(form?.querySelectorAll<HTMLInputElement>('input[name="ids"]') ?? []);
 
 /** Floats up from the bottom of the list while at least one shipment is ticked. */
-export function BulkBar({ couriers }: { couriers: { id: string; name: string }[] }) {
+export function BulkBar({ couriers, today }: { couriers: { id: string; name: string }[]; today: string }) {
   const t = useTranslations("shipments");
   const ts = useTranslations("status");
   const tr = useTranslations("reason");
@@ -53,7 +54,7 @@ export function BulkBar({ couriers }: { couriers: { id: string; name: string }[]
         <span className="mr-1 text-sm font-semibold tabular-nums">{t("selected", { count })}</span>
         <Select name="to" value={to} onChange={(e) => setTo(e.target.value as ShipmentStatus)} aria-label={t("chooseStatus")} className="w-44 !h-9 border-transparent !bg-white !text-slate-900">
           <option value="">{t("chooseStatus")}</option>
-          {STATUSES.map((s) => <option key={s} value={s}>{ts(s)}</option>)}
+          {STATUSES.filter((s) => s !== "LOST").map((s) => <option key={s} value={s}>{ts(s)}</option>)}
         </Select>
         {reasons.length > 0 && (
           <Select name="reason" aria-label={t("reason")} className="w-40 !h-9 border-transparent !bg-white !text-slate-900" required>
@@ -61,7 +62,7 @@ export function BulkBar({ couriers }: { couriers: { id: string; name: string }[]
             {reasons.map((r) => <option key={r} value={r}>{tr(r)}</option>)}
           </Select>
         )}
-        {to === "POSTPONED" && <Input type="date" name="newDate" aria-label={t("newDate")} className="w-40 !h-9 border-transparent !bg-white !text-slate-900" required />}
+        {to === "POSTPONED" && <DateInput name="newDate" min={today} aria-label={t("newDate")} className="w-40 text-slate-900" required />}
         <SubmitButton name="op" value="status" size="sm" disabled={!to} className="!h-9">{t("applyStatus")}</SubmitButton>
         <span className="mx-1 hidden h-6 w-px bg-white/15 sm:block" aria-hidden />
         {/* Nothing is preselected: removing the courier from every ticked parcel has to be chosen on purpose. */}

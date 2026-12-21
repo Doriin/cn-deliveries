@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { LogOut, PackagePlus, ScanLine, Settings, ShieldCheck } from "lucide-react";
 import { logout } from "@/app/actions/auth";
@@ -8,6 +10,7 @@ import { Logo } from "@/components/Logo";
 import { MobileDrawer } from "@/components/MobileDrawer";
 import { HeaderSearch } from "@/components/HeaderSearch";
 import { LinkButton } from "@/components/ui";
+import { PageSlot } from "@/components/PageSlot";
 import { UserMenu } from "./UserMenu";
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
@@ -22,7 +25,10 @@ type Props = {
   children: React.ReactNode;
 };
 
-/** The office frame: a top bar, which below 1024px becomes a compact bar with a slide-in menu. */
+/**
+ * The office frame: a top bar, which below 1024px becomes a compact bar with a slide-in menu. Built in the browser's own
+ * code, not sent in pieces with the page, so a slow line cannot make React lose its place in it (see PageSlot).
+ */
 export function OfficeShell({ main, admin, user, labels, children }: Props) {
   const all = [...main, ...admin];
   const search = <HeaderSearch placeholder={labels.search} />;
@@ -92,7 +98,7 @@ export function OfficeShell({ main, admin, user, labels, children }: Props) {
           <div className="sh-actions">{add}{menu}</div>
         </div>
       </header>
-      <main className="sh-main">{children}</main>
+      <main className="sh-main"><PageSlot>{children}</PageSlot></main>
     </div>
   );
 }

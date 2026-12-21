@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { BackLink } from "./BackLink";
 
-/** The top of a tab: its title and one line about what is left there. */
-export function TabTop({ title, sub }: { title: ReactNode; sub?: ReactNode }) {
+/** The top of a tab: its title and one line about what is left there. `done`: how much of the day is behind, 0–1. */
+export function TabTop({ title, sub, done }: { title: ReactNode; sub?: ReactNode; done?: number }) {
   return (
     <header className="cr-top">
       <h1>{title}</h1>
       {sub && <p>{sub}</p>}
+      {!!done && <span className="cr-done" style={{ width: `${done * 100}%` }} aria-hidden />}
     </header>
   );
 }

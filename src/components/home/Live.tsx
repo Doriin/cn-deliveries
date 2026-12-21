@@ -1,22 +1,26 @@
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { AlertTriangle, ArrowLeftRight, Undo2, Banknote, CalendarClock, ChevronRight, CircleCheck, FileSpreadsheet, Landmark, MapPinOff, PackagePlus, Phone, Plus, RefreshCw, Truck, UserPlus } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Undo2, Banknote, CalendarClock, ChevronRight, Clock, FileSpreadsheet, Landmark, MapPinOff, PackagePlus, Phone, RefreshCw, Truck, UserPlus } from "lucide-react";
 import type { PaymentMethod } from "@prisma/client";
-import type { Day, DayCourier, DayTask } from "@/lib/day";
+import type { Day, DayCourier, DayParcel, DayTask } from "@/lib/day";
 import type { TakenParcel } from "@/lib/claims";
 import type { Reminder } from "@/lib/companyData";
-import { fmtDayLong, fmtDayShort } from "@/lib/dates";
+import { addDays, fmtDayLong, fmtDayShort } from "@/lib/dates";
+import { assignCourierAction, bulkAction, changeStatusAction } from "@/app/actions/shipments";
+import { ActionForm } from "@/components/ActionForm";
+import { DayButton } from "@/components/DayButton";
+import { SubmitButton } from "@/components/SubmitButton";
 import { btnClass, LinkButton } from "@/components/ui";
 import { AssignMenu, ConfirmOrder, ReceiveCash, ReturnToSender } from "@/components/day/shared";
 import { Columns, SegBar, type Part } from "./charts";
+import { TaskBoard, type TaskGroup } from "./TaskBoard";
 import { Tips } from "./Tips";
 import { formats, GROUP_HREF, GROUP_ORDER, groupColor, reasonOrStatus } from "./format";
 
 const METHODS: PaymentMethod[] = ["CASH_RECEIPT", "CASH_NO_RECEIPT", "CARD", "TRANSFER"];
 const HOUR_FROM = 8;
 const HOUR_TO = 20;
-const TASKS_SHOWN = 6;
 
 type Flow = { hours: { today: number[]; typical: number[] }; paid: Record<PaymentMethod, number> };
 
@@ -37,66 +41,60 @@ export async function Live({ day, flow, reminders, taken }: { day: Day; flow: Fl
   return (
     <section className="hm-live" aria-labelledby="hm-today">
       <header className="hm-head">
-        <div>
-          <h1 id="hm-today" className="ui-page-title">{t("today")} <span>· {fmtDayLong(new Date(), locale)}</span></h1>
-          <p className="hm-sync"><i aria-hidden />{t("live", { time: day.now.time })}</p>
-        </div>
-        <LinkButton href="/shipments/new" size="md"><Plus size={16} aria-hidden />{t("newShipment")}</LinkButton>
+        <h1 id="hm-today" className="ui-page-title">{t("today")} <span>· {fmtDayLong(new Date(), locale)}</span></h1>
+        <p className="hm-sync"><i aria-hidden />{t("live", { time: day.now.time })}</p>
       </header>
 
-      <Tips className="hm-grid hm-grid-live">
-        <article className="hm-card hm-hero">
-          <div className="hm-hero-top">
-            <p className="hm-big">
-              <b>{day.counts.done}</b><span>/ {day.counts.all}</span>
-            </p>
-            <p className="hm-hero-sub">
-              {t("deliveredToday", { pct: f.pct(pctDone) })}
-              <span>{t("createdToday", { count: day.createdToday })}</span>
-            </p>
-          </div>
-          <SegBar parts={parts} thick />
-        </article>
-
-        <article className="hm-card hm-hours">
-          <h2 className="hm-h">{t("perHour")}<span>{t("perHourHint")}</span></h2>
-          <Columns
-            label={t("perHour")}
-            height={132}
-            bars={[{ name: t("todaySeries"), values: hours.map((h) => flow.hours.today[h]), color: "var(--hm-a)" }]}
-            line={{ name: t("usualSeries"), values: hours.map((h) => Math.round(flow.hours.typical[h] * 10) / 10), color: "var(--hm-ghost)", dashed: true }}
-            nowAt={nowAt}
-            xLabel={(i) => (i % 2 === 0 ? String(hours[i]).padStart(2, "0") : null)}
-            fmt={(v) => f.one(v)}
-            tipTitle={(i) => `${String(hours[i]).padStart(2, "0")}:00–${String(hours[i] + 1).padStart(2, "0")}:00`}
-          />
-        </article>
-
-        <article className="hm-card hm-money">
-          <h2 className="hm-h">{t("moneyToday")}</h2>
-          <dl className="hm-kv">
-            <div className="lead"><dt>{t("collected")}</dt><dd>{f.mdl(paidTotal)}</dd></div>
-          </dl>
-          <SegBar legend={false} parts={METHODS.map((m) => ({ key: m, label: tc(`method.${m}`), value: flow.paid[m], color: methodColor[m], tip: `${tc(`method.${m}`)}\n${f.mdl(flow.paid[m])}` }))} />
-          <ul className="hm-legend small">
-            {METHODS.filter((m) => flow.paid[m] > 0).map((m) => <li key={m}><i style={{ background: methodColor[m] }} />{tc(`method.${m}`)}<b>{f.mdl(flow.paid[m])}</b></li>)}
-          </ul>
-          <dl className="hm-kv">
-            <div><dt>{t("toCollectRoad")}</dt><dd>{f.mdl(day.sums.road)}</dd></div>
-            <div><dt>{t("atDepot")}</dt><dd>{f.mdl(day.sums.depot)}</dd></div>
-            <div><dt><Link href="/cod">{t("cashWithCouriers")}</Link></dt><dd>{f.mdl(day.sums.cashHeld)}</dd></div>
-          </dl>
-        </article>
+      <Tips className="hm-card hm-day">
+        <p className="hm-big"><b>{day.counts.done}</b><span>/ {day.counts.all}</span></p>
+        <p className="hm-day-sub">{t("deliveredToday", { pct: f.pct(pctDone) })}<span>{t("createdToday", { count: day.createdToday })}</span></p>
+        <SegBar parts={parts} thick />
       </Tips>
 
       <div className="hm-grid hm-grid-ops">
-        <Attention day={day} t={t} tr={tr} ts={ts} f={f} extra={[taken.length > 0 && <Taken key="taken" taken={taken} t={t} />, reminders.length > 0 && <Renewals key="renewals" reminders={reminders} />]} />
-        <section className="hm-couriers" aria-labelledby="hm-couriers">
-          <h2 id="hm-couriers" className="hm-h">{t("couriers")}<span>{t("couriersHint")}</span></h2>
-          {day.couriers.length === 0 ? <p className="hm-empty">{t("noCouriers")}</p> : (
-            <ul>{day.couriers.map((c) => <CourierCard key={c.id} c={c} t={t} f={f} />)}</ul>
-          )}
-        </section>
+        <TaskBoard groups={taskGroups({ day, reminders, taken, t, tr, ts, f, locale })} />
+        <Tips className="hm-side">
+          <section className="hm-card hm-couriers" aria-labelledby="hm-couriers">
+            <h2 id="hm-couriers" className="hm-h">{t("couriers")}</h2>
+            {day.couriers.length === 0 ? <p className="hm-empty">{t("noCouriers")}</p> : (
+              <ul>{day.couriers.map((c) => <CourierRow key={c.id} c={c} t={t} f={f} />)}</ul>
+            )}
+          </section>
+
+          <article className="hm-card hm-money">
+            <h2 className="hm-h">{t("moneyToday")}</h2>
+            <dl className="hm-kv">
+              <div className="lead"><dt>{t("collected")}</dt><dd>{f.mdl(paidTotal)}</dd></div>
+            </dl>
+            {paidTotal > 0 && (
+              <>
+                <SegBar legend={false} parts={METHODS.map((m) => ({ key: m, label: tc(`method.${m}`), value: flow.paid[m], color: methodColor[m], tip: `${tc(`method.${m}`)}\n${f.mdl(flow.paid[m])}` }))} />
+                <ul className="hm-legend small">
+                  {METHODS.filter((m) => flow.paid[m] > 0).map((m) => <li key={m}><i style={{ background: methodColor[m] }} />{tc(`method.${m}`)}<b>{f.mdl(flow.paid[m])}</b></li>)}
+                </ul>
+              </>
+            )}
+            <dl className="hm-kv">
+              <div><dt>{t("toCollectRoad")}</dt><dd>{f.mdl(day.sums.road)}</dd></div>
+              <div><dt>{t("atDepot")}</dt><dd>{f.mdl(day.sums.depot)}</dd></div>
+              <div><dt><Link href="/cod">{t("cashWithCouriers")}</Link></dt><dd>{f.mdl(day.sums.cashHeld)}</dd></div>
+            </dl>
+          </article>
+
+          <article className="hm-card hm-hours">
+            <h2 className="hm-h">{t("perHour")}<span>{t("perHourHint")}</span></h2>
+            <Columns
+              label={t("perHour")}
+              height={104}
+              bars={[{ name: t("todaySeries"), values: hours.map((h) => flow.hours.today[h]), color: "var(--hm-a)" }]}
+              line={{ name: t("usualSeries"), values: hours.map((h) => Math.round(flow.hours.typical[h] * 10) / 10), color: "var(--hm-ghost)", dashed: true }}
+              nowAt={nowAt}
+              xLabel={(i) => (i % 2 === 0 ? String(hours[i]).padStart(2, "0") : null)}
+              fmt={(v) => f.one(v)}
+              tipTitle={(i) => `${String(hours[i]).padStart(2, "0")}:00–${String(hours[i] + 1).padStart(2, "0")}:00`}
+            />
+          </article>
+        </Tips>
       </div>
     </section>
   );
@@ -143,134 +141,134 @@ function Taken({ taken, t }: { taken: TakenParcel[]; t: T }) {
   );
 }
 
-/** `extra`: rows that do not come from today's parcels, shown first. */
-function Attention({ day, t, tr, ts, f, extra: rows = [] }: { day: Day; t: T; tr: Tr; ts: Ts; f: F; extra?: ReactNode[] }) {
-  const extra = rows.filter(Boolean);
-  const row = (k: DayTask) => {
-    switch (k.kind) {
-      case "problem": {
-        const p = k.parcel;
-        return (
-          <li key={`p${p.id}`} data-tone="bad">
-            <AlertTriangle size={16} aria-hidden />
-            <div className="txt"><b>{p.who}{p.city ? `, ${p.city}` : ""}</b><span>{reasonOrStatus(p.status, p.reason, tr, ts)}{p.attempts ? ` · ${t("attempt", { n: p.attempts })}` : ""}{p.codLeft ? ` · ${f.mdl(p.codLeft)}` : ""}</span></div>
-            <div className="acts">
-              <a className={btnClass("secondary", "sm")} href={`tel:${p.phone.replace(/\s/g, "")}`}><Phone size={14} aria-hidden />{t("call")}</a>
-              <LinkButton href={`/shipments/${p.id}`} variant="ghost" size="sm">{t("open")}</LinkButton>
-            </div>
-          </li>
-        );
-      }
-      case "stuck": {
-        const p = k.parcel;
-        return (
-          <li key={`r${p.id}`} data-tone="bad">
-            <Undo2 size={16} aria-hidden />
-            <div className="txt"><b>{p.who}{p.city ? `, ${p.city}` : ""}</b><span>{p.stuck === "attempts" ? t("stuckAttempts", { count: p.attempts }) : t("stuckDays", { count: p.daysWaiting })} · {p.client}</span></div>
-            <div className="acts">
-              <ReturnToSender parcel={p} variant="secondary" size="sm">{t("returnToSender")}</ReturnToSender>
-              <LinkButton href={`/shipments/${p.id}`} variant="ghost" size="sm">{t("open")}</LinkButton>
-            </div>
-          </li>
-        );
-      }
-      case "sheet": {
-        const p = k.parcel;
-        return (
-          <li key={`s${p.id}`} data-tone="bad">
-            <FileSpreadsheet size={16} aria-hidden />
-            <div className="txt"><b>{t(p.sheetIssue === "CHANGED" ? "sheetChanged" : "sheetRemoved", { name: p.who })}</b><span>{p.client} · {ts(p.status)}</span></div>
-            <div className="acts"><LinkButton href={`/shipments/${p.id}`} variant="secondary" size="sm">{t("open")}</LinkButton></div>
-          </li>
-        );
-      }
-      case "confirm": {
-        const p = k.parcel;
-        return (
-          <li key={`c${p.id}`} data-tone="new">
-            <PackagePlus size={16} aria-hidden />
-            <div className="txt"><b>{t("toConfirm")}</b><span>{p.client} → {p.who}{p.city ? `, ${p.city}` : ""}</span></div>
-            <div className="acts">
-              <ConfirmOrder parcel={p} variant="secondary" size="sm">{t("confirm")}</ConfirmOrder>
-              <LinkButton href={`/shipments/${p.id}`} variant="ghost" size="sm">{t("open")}</LinkButton>
-            </div>
-          </li>
-        );
-      }
-      case "assign": {
-        const p = k.parcel;
-        return (
-          <li key={`a${p.id}`} data-tone="assign">
-            <UserPlus size={16} aria-hidden />
-            <div className="txt"><b>{t("noCourier", { city: p.city ?? p.addr })}</b><span>{p.who} · {ts(p.status)}</span></div>
-            <div className="acts"><AssignMenu parcel={p} options={day.courierOptions} label={t("assign")} /></div>
-          </li>
-        );
-      }
-      case "zone": {
-        const p = k.parcel;
-        return (
-          <li key={`z${p.id}`} data-tone="zone">
-            <MapPinOff size={16} aria-hidden />
-            <div className="txt"><b>{t("noZone", { name: p.who })}</b><span>{p.city ?? ""} {p.addr}</span></div>
-            <div className="acts"><LinkButton href={`/shipments/${p.id}/edit`} variant="secondary" size="sm">{t("fix")}</LinkButton></div>
-          </li>
-        );
-      }
-      case "cash":
-        return (
-          <li key={`m${k.courier.id}`} data-tone="cash">
-            <Banknote size={16} aria-hidden />
-            <div className="txt"><b>{t("cashTask", { name: k.courier.name, amount: f.mdl(k.courier.cash) })}</b><span>{t("payments", { count: k.courier.cashPayments })}</span></div>
-            <div className="acts"><ReceiveCash courier={k.courier} variant="secondary" size="sm">{t("receive")}</ReceiveCash></div>
-          </li>
-        );
-      case "sync":
-        return (
-          <li key="sync" data-tone="bad">
-            <RefreshCw size={16} aria-hidden />
-            <div className="txt"><b>{t("syncErrors", { count: k.count })}</b></div>
-            <div className="acts"><LinkButton href="/sync" variant="secondary" size="sm">{t("open")}</LinkButton></div>
-          </li>
-        );
-      case "bank":
-        return (
-          <li key="bank" data-tone="cash">
-            <Landmark size={16} aria-hidden />
-            <div className="txt"><b>{t("bankTask", { count: k.count })}</b><span>{f.mdl(k.amount)}</span></div>
-            <div className="acts"><LinkButton href="/cod" variant="secondary" size="sm">{t("check")}</LinkButton></div>
-          </li>
-        );
-    }
-  };
-  const shown = Math.max(0, TASKS_SHOWN - extra.length);
-  const first = day.tasks.slice(0, shown);
-  const more = day.tasks.slice(shown);
-  const count = day.tasks.length + extra.length;
+/** One thing to settle: what it is, what the office needs to know to settle it, and the buttons that do. */
+function Task({ tone, icon: Icon, title, href, sub, children }: { tone: string; icon: ComponentType<{ size?: number }>; title: ReactNode; href?: string; sub: ReactNode[]; children?: ReactNode }) {
+  const parts = sub.filter(Boolean);
   return (
-    <section className="hm-card hm-todo" aria-labelledby="hm-todo">
-      <h2 id="hm-todo" className="hm-h">{t("todo")}<span className="hm-count">{count}</span></h2>
-      {count === 0 ? (
-        <p className="hm-calm"><CircleCheck size={18} aria-hidden />{t("todoEmpty")}</p>
-      ) : (
-        <>
-          <ul>{extra}{first.map(row)}</ul>
-          {more.length > 0 && (
-            <details>
-              <summary>{t("showMore", { count: more.length })}</summary>
-              <ul>{more.map(row)}</ul>
-            </details>
-          )}
-        </>
-      )}
-    </section>
+    <li data-tone={tone}>
+      <Icon size={16} />
+      <div className="txt">
+        {href ? <Link href={href}><b>{title}</b></Link> : <b>{title}</b>}
+        {parts.length > 0 && <span className="bits">{parts.map((p, i) => <span key={i}>{p}</span>)}</span>}
+      </div>
+      {children && <div className="acts">{children}</div>}
+    </li>
   );
 }
 
-function CourierCard({ c, t, f }: { c: DayCourier; t: T; f: F }) {
+const Tel = ({ phone, label }: { phone: string; label: string }) => (
+  <a className={btnClass("secondary", "sm")} href={`tel:${phone.replace(/[^\d+]/g, "")}`} title={label} aria-label={`${label}: ${phone}`}><Phone size={14} aria-hidden />{phone}</a>
+);
+
+/** Everything the office has to settle, by kind; a kind with nothing in it is left out. */
+function taskGroups({ day, reminders, taken, t, tr, ts, f, locale }: { day: Day; reminders: Reminder[]; taken: TakenParcel[]; t: T; tr: Tr; ts: Ts; f: F; locale: string }): TaskGroup[] {
+  const tomorrow = addDays(day.date, 1);
+  const phoneOf = new Map(day.couriers.map((c) => [c.id, c.phone]));
+  const place = (p: DayParcel) => `${p.who}${p.city ? `, ${p.city}` : ""}`;
+  const open = (p: DayParcel) => `/shipments/${p.id}`;
+
+  const problem = (p: DayParcel) => (
+    <Task key={p.id} tone="bad" icon={AlertTriangle} href={open(p)} title={place(p)}
+      sub={[<em key="r">{reasonOrStatus(p.status, p.reason, tr, ts)}</em>, p.attempts > 0 && t("attempt", { n: p.attempts }), p.client, p.courierName, p.cod > 0 && f.mdl(p.cod)]}>
+      <Tel phone={p.phone} label={t("call")} />
+      {p.status === "FAILED_ATTEMPT" && <DayButton action={changeStatusAction} name="newDate" fields={{ id: p.id, to: "POSTPONED" }} min={tomorrow} label={t("reschedule")} />}
+      {p.status === "REFUSED" && <ReturnToSender parcel={p} variant="secondary" size="sm">{t("returnToSender")}</ReturnToSender>}
+    </Task>
+  );
+  const stuck = (p: DayParcel) => (
+    <Task key={p.id} tone="bad" icon={Undo2} href={open(p)} title={place(p)}
+      sub={[<em key="r">{p.stuck === "attempts" ? t("stuckAttempts", { count: p.attempts }) : t("stuckDays", { count: p.daysWaiting })}</em>, p.client, p.cod > 0 && f.mdl(p.cod)]}>
+      <Tel phone={p.phone} label={t("call")} />
+      <ReturnToSender parcel={p} variant="secondary" size="sm">{t("returnToSender")}</ReturnToSender>
+    </Task>
+  );
+  const sheet = (p: DayParcel) => (
+    <Task key={p.id} tone="bad" icon={FileSpreadsheet} href={open(p)} title={t(p.sheetIssue === "CHANGED" ? "sheetChanged" : "sheetRemoved", { name: p.who })} sub={[p.client, ts(p.status)]}>
+      <LinkButton href={open(p)} variant="secondary" size="sm">{t("open")}</LinkButton>
+    </Task>
+  );
+  const late = (p: DayParcel) => {
+    const road = p.late!.kind === "road";
+    const driver = p.courierId ? phoneOf.get(p.courierId) : null;
+    return (
+      <Task key={p.id} tone="bad" icon={Clock} href={open(p)} title={place(p)}
+        sub={[<em key="r">{road ? t("lateRoad", { days: p.late!.days }) : t("lateDate", { date: fmtDayShort(p.desiredDate!, locale) })}</em>, !road && ts(p.status), p.client, p.courierName]}>
+        {road && driver && <Tel phone={driver} label={t("callDriver")} />}
+        {p.status === "NEW" ? <ConfirmOrder parcel={p} variant="secondary" size="sm">{t("confirm")}</ConfirmOrder>
+          : !p.courierId ? <AssignMenu parcel={p} options={day.courierOptions} label={t("assign")} />
+          : !road && <DayButton action={assignCourierAction} name="desiredDate" fields={{ id: p.id, courierId: p.courierId, seenCourier: p.courierId, seenDate: p.desiredDate!.toISOString().slice(0, 10) }} min={day.date} label={t("reschedule")} />}
+        {road && <LinkButton href={open(p)} variant="secondary" size="sm">{t("open")}</LinkButton>}
+      </Task>
+    );
+  };
+  const fresh = (p: DayParcel) => (
+    <Task key={p.id} tone="new" icon={PackagePlus} href={open(p)} title={place(p)} sub={[p.client, p.phone, p.cod > 0 && f.mdl(p.cod), p.desiredDate && fmtDayShort(p.desiredDate, locale)]}>
+      <ConfirmOrder parcel={p} variant="secondary" size="sm">{t("confirm")}</ConfirmOrder>
+    </Task>
+  );
+  const assign = (p: DayParcel) => (
+    <Task key={p.id} tone="assign" icon={UserPlus} href={open(p)} title={place(p)} sub={[ts(p.status), p.group === "pickup" ? p.client : p.addr]}>
+      <AssignMenu parcel={p} options={day.courierOptions} label={t("assign")} />
+    </Task>
+  );
+  const zone = (p: DayParcel) => (
+    <Task key={p.id} tone="zone" icon={MapPinOff} href={open(p)} title={place(p)} sub={[p.addr, p.client]}>
+      <LinkButton href={`${open(p)}/edit`} variant="secondary" size="sm">{t("fix")}</LinkButton>
+    </Task>
+  );
+
+  const of = <K extends DayTask["kind"]>(kind: K) => day.tasks.filter((k): k is Extract<DayTask, { kind: K }> => k.kind === kind);
+  const confirm = of("confirm");
+  const groups: TaskGroup[] = [
+    { key: "problem", label: t("group.problem"), bad: true, rows: [...of("problem").map((k) => problem(k.parcel)), ...of("stuck").map((k) => stuck(k.parcel)), ...of("sheet").map((k) => sheet(k.parcel))] },
+    { key: "late", label: t("group.late"), bad: true, rows: of("late").map((k) => late(k.parcel)) },
+    {
+      key: "confirm", label: t("group.confirm"), rows: confirm.map((k) => fresh(k.parcel)),
+      action: confirm.length > 1 && (
+        <ActionForm action={bulkAction} className="contents">
+          {confirm.map((k) => <input key={k.parcel.id} type="hidden" name="ids" value={k.parcel.id} />)}
+          <input type="hidden" name="op" value="status" />
+          <input type="hidden" name="to" value="CONFIRMED" />
+          <SubmitButton variant="ghost" size="sm">{t("confirmAll", { count: confirm.length })}</SubmitButton>
+        </ActionForm>
+      ),
+    },
+    { key: "assign", label: t("group.assign"), rows: of("assign").map((k) => assign(k.parcel)) },
+    { key: "zone", label: t("group.zone"), rows: of("zone").map((k) => zone(k.parcel)) },
+    {
+      key: "money", label: t("group.money"),
+      rows: [
+        ...of("cash").map(({ courier: c }) => (
+          <Task key={c.id} tone="cash" icon={Banknote} title={t("cashTask", { name: c.name, amount: f.mdl(c.cash) })} sub={[t("payments", { count: c.cashPayments })]}>
+            <ReceiveCash courier={c} variant="secondary" size="sm">{t("receive")}</ReceiveCash>
+          </Task>
+        )),
+        ...of("bank").map((k) => (
+          <Task key="bank" tone="cash" icon={Landmark} title={t("bankTask", { count: k.count })} sub={[f.mdl(k.amount)]}>
+            <LinkButton href="/cod" variant="secondary" size="sm">{t("check")}</LinkButton>
+          </Task>
+        )),
+      ],
+    },
+    {
+      key: "other", label: t("group.other"),
+      rows: [
+        taken.length > 0 && <Taken key="taken" taken={taken} t={t} />,
+        reminders.length > 0 && <Renewals key="renewals" reminders={reminders} />,
+        ...of("sync").map((k) => (
+          <Task key="sync" tone="bad" icon={RefreshCw} title={t("syncErrors", { count: k.count })} sub={[]}>
+            <LinkButton href="/sync" variant="secondary" size="sm">{t("open")}</LinkButton>
+          </Task>
+        )),
+      ].filter(Boolean),
+    },
+  ];
+  return groups.filter((g) => g.rows.length > 0);
+}
+
+function CourierRow({ c, t, f }: { c: DayCourier; t: T; f: F }) {
   const failed = c.stops.filter((s) => s.group === "bad").length;
-  const pct = c.total ? (c.done / c.total) * 100 : 0;
-  const badPct = c.total ? (failed / c.total) * 100 : 0;
+  const share = (n: number) => `${c.total ? (n / c.total) * 100 : 0}%`;
   const state = c.total === 0 ? t("courierFree") : c.left === 0 ? t("courierDone") : c.now ? t("courierAt", { place: c.now.city ?? c.now.who }) : t("courierWaiting");
   return (
     <li>
@@ -278,12 +276,12 @@ function CourierCard({ c, t, f }: { c: DayCourier; t: T; f: F }) {
         <span className="ava" aria-hidden>{c.initials}</span>
         <span className="who"><b>{c.name}</b><span>{state}</span></span>
         <span className="num"><b>{c.done}</b>/{c.total}</span>
-        <span className="bar" aria-hidden><span className="ok" style={{ width: `${pct}%` }} /><span className="bad" style={{ width: `${badPct}%` }} /></span>
+        <ChevronRight className="go" size={16} aria-hidden />
+        <span className="bar" aria-hidden><span className="ok" style={{ width: share(c.done) }} /><span className="bad" style={{ width: share(failed) }} /></span>
         <span className="meta">
           <span><Truck size={13} aria-hidden />{t("stopsLeft", { count: c.left })}</span>
           {c.cash > 0 && <span><Banknote size={13} aria-hidden />{f.mdl(c.cash)}</span>}
         </span>
-        <ChevronRight className="go" size={16} aria-hidden />
       </Link>
     </li>
   );

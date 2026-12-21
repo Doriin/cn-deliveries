@@ -154,8 +154,8 @@
     "passwordTooShort": "Parola trebuie să aibă cel puțin 10 caractere.",
     "emailTaken": "Acest email este deja folosit.",
     "nothingSelected": "Selectați cel puțin o comandă.",
-    "bulkAllFailed": "Niciuna dintre comenzile selectate nu a putut fi schimbată (status nepermis).",
-    "bulkSomeFailed": "Unele comenzi nu au fost schimbate, deoarece statusul nu este permis pentru ele.",
+    "bulkAllFailed": "Niciuna dintre comenzile selectate nu a fost schimbată.",
+    "bulkSomeFailed": "Unele comenzi nu au fost schimbate:",
     "sheetsNotConfigured": "Google Sheets nu este încă configurat.",
     "notYourParcel": "Acest colet nu vă este atribuit.",
     "receivedByRequired": "Introduceți cine a primit coletul.",
@@ -353,7 +353,8 @@
       "OUT_FOR_DELIVERY": "În livrare",
       "PROBLEMS": "Probleme",
       "DONE_TODAY": "Livrate azi",
-      "ALL": "Toate"
+      "ALL": "Toate",
+      "LATE": "Întârziate"
     },
     "selected": "Selectate: {count}",
     "clearSelection": "Anulează selecția",
@@ -433,7 +434,7 @@
     "courierDay": "Ziua șoferului",
     "codDue": "De încasat",
     "createdFrom": "Creată de la",
-    "createdTo": "până la",
+    "createdTo": "Creată până la",
     "piecesShort": "Buc.",
     "bankWaiting": "Așteaptă confirmarea băncii",
     "bankConfirmedOn": "Confirmat în bancă {date}",
@@ -453,7 +454,11 @@
     "compensationButton": "Scrie despăgubirea",
     "compensationInAccount": "Vezi contul clientului",
     "lostHint": "Comanda se închide fără tarif. Despăgubirea o scrieți după aceea, aici.",
-    "lostNote": "Ce s-a întâmplat"
+    "lostNote": "Ce s-a întâmplat",
+    "filters": "Filtre",
+    "anyStatus": "Orice status",
+    "lateBy": "{days, plural, one {Întârziată # zi} few {Întârziată # zile} other {Întârziată # de zile}}",
+    "lateRoad": "{days, plural, one {La șofer de ieri} few {La șofer de # zile} other {La șofer de # de zile}}"
   },
   "clients": {
     "title": "Clienți",
@@ -627,7 +632,6 @@
     "confirmReceived": "Confirmă primirea",
     "nothingHeld": "Niciun șofer nu are numerar.",
     "handoverLine": "{time} · {courier} a predat {amount} (primit de {by})",
-    "statCollected": "Încasat în perioadă",
     "statPaymentsHint": "{count, plural, one {# plată} few {# plăți} other {# de plăți}}",
     "statHeldHint": "Încă nepredat la oficiu",
     "statToPay": "De plătit clienților",
@@ -655,12 +659,9 @@
     "note": "Notă (opțional)",
     "bankTitle": "Card și transfer de verificat în bancă",
     "bankHint": "Bifați plățile ajunse în contul firmei. Până atunci nu se plătesc clientului.",
-    "bankAll": "Bifează toate",
     "bankConfirm": "Confirmă plățile bifate",
     "bankChecked": "{count, plural, one {# plată bifată} few {# plăți bifate} other {# de plăți bifate}} · {amount}",
     "bankDone": "{count, plural, =0 {Nicio plată nouă de confirmat} one {# plată confirmată} few {# plăți confirmate} other {# de plăți confirmate}}",
-    "statToPayPendingHint": "Fără {amount} care așteaptă banca",
-    "bankAt": "Încasat",
     "expectedCash": "După înregistrări: {amount}",
     "shortIncluded": "Include {amount} lipsă de la o predare anterioară.",
     "counted": "Suma numărată (MDL)",
@@ -676,7 +677,16 @@
     "closeButton": "Închide luna {month}",
     "closeConfirm": "După închidere sumele lunii nu se mai schimbă și fiecare client cu mișcări primește un extras numerotat. O schimbare ulterioară apare ca o corecție în luna deschisă.",
     "closeYes": "Da, închide luna {month}",
-    "unpaidStatements": "{count, plural, one {# extras cu factura neplătită} few {# extrase cu factura neplătită} other {# de extrase cu factura neplătită}}: {amount}"
+    "unpaidStatements": "{count, plural, one {# extras cu factura neplătită} few {# extrase cu factura neplătită} other {# de extrase cu factura neplătită}}: {amount}",
+    "statBank": "De verificat în bancă",
+    "periodTitle": "Pe perioadă",
+    "exact": "Suma exactă",
+    "bankFind": "Caută suma, clientul sau numărul",
+    "bankBoth": "Toate",
+    "bankNone": "Nicio plată găsită.",
+    "bankDay": "Bifează toate plățile din {day}",
+    "bankMore": "Încă {count, plural, one {# zi} few {# zile} other {# de zile}}",
+    "bankClear": "Renunță"
   },
   "labels": {
     "print": "{count, plural, one {Tipărește eticheta} few {Tipărește # etichete} other {Tipărește # de etichete}}",
@@ -981,7 +991,11 @@
     "security": "Parolă și securitate",
     "othersParcel": "Destinatarul, adresa și suma apar după ce iei coletul.",
     "undo": "Anulează",
-    "undone": "Anulat. Coletul e cum era înainte"
+    "undone": "Anulat. Coletul e cum era înainte",
+    "dayProgress": "{done} din {total} livrate",
+    "callName": "Sună: {name}",
+    "leaveUpTo": "Lasă până la {amount}",
+    "owedTag": "Are de primit {amount}"
   },
   "scan": {
     "title": "Scanare colete",
@@ -1093,7 +1107,6 @@
   "home": {
     "today": "Azi",
     "live": "Se actualizează singur · {time}",
-    "newShipment": "Comandă nouă",
     "deliveredToday": "{pct} livrate",
     "createdToday": "{count, plural, =0 {nicio comandă nouă azi} one {# comandă nouă azi} few {# comenzi noi azi} other {# de comenzi noi azi}}",
     "perHour": "Livrări pe oră",
@@ -1106,16 +1119,12 @@
     "atDepot": "Ramburs în depozit",
     "cashWithCouriers": "Numerar la șoferi",
     "couriers": "Șoferi",
-    "couriersHint": "apasă pe un șofer ca să-i vezi ziua",
     "noCouriers": "Niciun șofer activ.",
     "attempt": "încercarea {n}",
     "call": "Sună",
     "open": "Deschide",
-    "toConfirm": "Comandă nouă de confirmat",
     "confirm": "Confirmă",
-    "noCourier": "{city} așteaptă un șofer",
     "assign": "Alege șoferul",
-    "noZone": "{name}: adresa nu are zonă",
     "fix": "Corectează",
     "cashTask": "{name} are {amount} numerar",
     "payments": "{count, plural, one {# încasare nepredată} few {# încasări nepredate} other {# de încasări nepredate}}",
@@ -1123,7 +1132,6 @@
     "syncErrors": "{count, plural, one {# eroare} few {# erori} other {# de erori}} la sincronizarea Google Sheets",
     "todo": "De rezolvat",
     "todoEmpty": "Nimic de rezolvat acum. Ziua merge bine.",
-    "showMore": "Arată încă {count}",
     "courierFree": "Fără colete azi",
     "courierDone": "Cursă terminată",
     "courierAt": "Acum: {place}",
@@ -1227,7 +1235,23 @@
     "reportsSub": "Cum au mers ultimele zile, față de perioada dinainte.",
     "stuckAttempts": "{count, plural, one {# încercare nereușită} few {# încercări nereușite} other {# de încercări nereușite}}",
     "stuckDays": "{count, plural, one {# zi} few {# zile} other {# de zile}} în depozit",
-    "returnToSender": "Returnează la expeditor"
+    "returnToSender": "Returnează la expeditor",
+    "group": {
+      "all": "Toate",
+      "problem": "Probleme",
+      "late": "Întârziate",
+      "confirm": "De confirmat",
+      "assign": "Fără șofer",
+      "zone": "Fără zonă",
+      "money": "Bani",
+      "other": "Altele"
+    },
+    "showAll": "Arată toate ({count})",
+    "confirmAll": "Confirmă toate ({count})",
+    "reschedule": "Reprogramează",
+    "callDriver": "Sună șoferul",
+    "lateRoad": "{days, plural, one {În livrare de ieri} few {În livrare de # zile} other {În livrare de # de zile}}",
+    "lateDate": "Trebuia livrată {date}"
   },
   "account": {
     "title": "Cont {name}",
@@ -1717,5 +1741,37 @@
     "receipt": "Plată primită de la dvs.",
     "compensation": "Despăgubire",
     "footer": "Extrasul arată sumele cu care s-a închis luna. O schimbare ulterioară apare ca o corecție în extrasul lunii următoare."
+  },
+  "dateField": {
+    "placeholder": "zz.ll.aaaa",
+    "open": "Alegeți data",
+    "clear": "Șterge data",
+    "bad": "Scrieți data ca 24.12.2026.",
+    "tooEarly": "Cea mai devreme dată este {date}.",
+    "tooLate": "Cea mai târzie dată este {date}.",
+    "prevMonth": "Luna precedentă",
+    "nextMonth": "Luna următoare",
+    "prevYear": "Anul precedent",
+    "nextYear": "Anul următor",
+    "yesterday": "Ieri",
+    "today": "Azi",
+    "tomorrow": "Mâine"
+  },
+  "combo": {
+    "placeholder": "Scrieți ca să căutați…",
+    "none": "Nimic pentru „{text}”"
+  },
+  "find": {
+    "orders": "{count, plural, one {# comandă} few {# comenzi} other {# de comenzi}}",
+    "clients": "Clienți",
+    "all": "{count, plural, one {Vezi comanda} few {Vezi toate cele # comenzi} other {Vezi toate cele # de comenzi}}",
+    "none": "Nicio comandă pentru „{text}”. Încercați numărul, telefonul sau numele."
+  },
+  "known": {
+    "delivered": "{count, plural, =0 {Nicio livrare până acum} one {# livrare} few {# livrări} other {# de livrări}}",
+    "refused": "{count, plural, one {# refuz} few {# refuzuri} other {# de refuzuri}}",
+    "fill": "Completează",
+    "openFor": "Are deja o comandă deschisă de la {client}:",
+    "open": "Aveți deja o comandă deschisă pentru acest destinatar:"
   }
 }

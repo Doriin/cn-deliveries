@@ -20,6 +20,8 @@ export function DeliveryAssignmentForm({ id, courierId, desiredDate, couriers }:
   return (
     <ActionForm action={assignCourierAction} onSuccess={() => router.refresh()} className="grid gap-3">
       <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="seenDate" value={desiredDate} />
+      <input type="hidden" name="seenCourier" value={courierId ?? ""} />
       <DeliveryDateField key={desiredDate} defaultValue={desiredDate} />
       <Field label={t("courier")}>
         <Select key={courierId} name="courierId" defaultValue={courierId ?? ""}>

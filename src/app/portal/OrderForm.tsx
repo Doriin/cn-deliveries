@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { DeliveryDateField } from "@/app/(office)/shipments/DeliveryDateField";
 import { saveOrder } from "@/app/actions/portal";
 import type { FormState } from "@/components/ActionForm";
+import { Combobox } from "@/components/Combobox";
+import { fillFields, KnownRecipient } from "@/components/KnownRecipient";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Card, Field, Input, Select, Textarea, cx } from "@/components/ui";
 import { todayMD } from "@/lib/dates";
@@ -56,7 +58,7 @@ function enterToNext(e: KeyboardEvent<HTMLElement>) {
   const el = e.target;
   if (e.key !== "Enter" || !(el instanceof HTMLInputElement) || !el.form || e.nativeEvent.isComposing) return;
   e.preventDefault();
-  const fields = [...el.form.querySelectorAll<HTMLInputElement>("input:not([type=hidden]), select, textarea")].filter((f) => !f.disabled);
+  const fields = [...el.form.querySelectorAll<HTMLInputElement>("input:not([type=hidden], [data-now]), select, textarea")].filter((f) => !f.disabled);
   fields[fields.indexOf(el) + 1]?.focus();
 }
 
@@ -75,6 +77,8 @@ function Fields({ address, zones, localities, initial, draftKey, phone, fields: 
   const ts = useTranslations("shipments");
   const tc = useTranslations("common");
   const [locality, setLocality] = useState(f.recipientLocality ?? "");
+  const [tel, setTel] = useState(f.recipientPhone ?? "");
+  const places = useMemo(() => localities.map((l) => ({ value: l.key, label: l.name })), [localities]);
   const [typing, setTyping] = useState(false);
   const [weight, setWeight] = useState(f.weightKg ?? "");
   const [cod, setCod] = useState(f.codAmount ?? "");
@@ -145,11 +149,21 @@ function Fields({ address, zones, localities, initial, draftKey, phone, fields: 
         <div className="space-y-8 lg:col-span-2">
           <Card title={ts("recipient")}>
             <div className="grid gap-4 md:grid-cols-2">
+              {/* The phone comes first: a known one fills in the rest. */}
+              <Field label={ts("recipientPhone") + " *"}><Input name="recipientPhone" type="tel" inputMode="tel" required maxLength={500} autoComplete="off" enterKeyHint="next" placeholder="+373 69 123 456" value={tel} onChange={(e) => setTel(e.target.value)} /></Field>
               <Field label={ts("recipientName") + " *"}><Input name="recipientName" required maxLength={500} autoComplete="off" enterKeyHint="next" defaultValue={f.recipientName} /></Field>
-              <Field label={ts("recipientPhone") + " *"}><Input name="recipientPhone" type="tel" inputMode="tel" required maxLength={500} autoComplete="off" enterKeyHint="next" placeholder="+373 69 123 456" defaultValue={f.recipientPhone} /></Field>
+              {!initial && (
+                <KnownRecipient
+                  phone={tel}
+                  base="/portal/orders"
+                  onFill={(r) => {
+                    fillFields(form.current, { recipientName: r.name, recipientLocality: r.locality, recipientAddress: r.address, backupPhone: r.backupPhone });
+                    form.current?.querySelector<HTMLInputElement>("[name=weightKg]")?.focus();
+                  }}
+                />
+              )}
               <Field label={ts("locality") + " *"}>
-                <Input name="recipientLocality" list="localities" required maxLength={500} autoComplete="off" enterKeyHint="next" value={locality} onChange={(e) => { setLocality(e.target.value); setTyping(true); }} onBlur={() => setTyping(false)} />
-                <datalist id="localities">{localities.map((l) => <option key={l.key} value={l.name} />)}</datalist>
+                <div onBlur={() => setTyping(false)}><Combobox name="recipientLocality" free required options={places} value={locality} onChange={(v) => { setLocality(v); setTyping(true); }} /></div>
               </Field>
               <Field label={ts("address") + " *"}><Input name="recipientAddress" required maxLength={500} autoComplete="off" enterKeyHint="next" defaultValue={f.recipientAddress} /></Field>
               <Field label={ts("backupPhone")} hint={t("backupHint")}><Input name="backupPhone" type="tel" inputMode="tel" maxLength={500} autoComplete="off" enterKeyHint="next" placeholder="+373 69 123 456" defaultValue={f.backupPhone} /></Field>

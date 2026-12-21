@@ -21,6 +21,9 @@ export type RouteStop = {
  */
 export function RouteLine({ stops, className, size = "md", progress = true, line = "bg-brand-500" }: { stops: RouteStop[]; className?: string; size?: "md" | "lg"; /** Colour class of the travelled part of the line. */ line?: string; /** Colour the line up to the current stop. Off when stops are independent counts. */ progress?: boolean }) {
   const reached = (s?: RouteStop) => progress && !!s && s.state !== "todo";
+  // Five or more names do not fit side by side on a phone: there only the current one shows, and the ends of the line when they are clear of it.
+  const now = stops.findIndex((s) => s.state === "current");
+  const named = (i: number) => stops.length <= 4 || i === now || ((i === 0 || i === stops.length - 1) && (now < 0 || Math.abs(i - now) > 1));
   return (
     <ol className={cx("flex w-full", className)}>
       {stops.map((s, i) => {
@@ -41,7 +44,7 @@ export function RouteLine({ stops, className, size = "md", progress = true, line
                 {s.state === "done" && <Check className={size === "lg" ? "h-4 w-4" : "h-3 w-3"} strokeWidth={3.5} aria-hidden />}
               </span>
             </div>
-            <div className={cx("mt-1.5 px-1 leading-tight", size === "lg" ? "text-xs sm:text-sm" : "text-[11px] sm:text-[13px]", s.state === "todo" ? "text-slate-400" : "font-semibold text-slate-800")}>
+            <div className={cx("mt-1.5 px-1 leading-tight", !named(i) && "max-sm:sr-only", size === "lg" ? "text-xs sm:text-sm" : "text-[11px] sm:text-[13px]", s.state === "todo" ? "text-slate-400" : "font-semibold text-slate-800")}>
               {s.label}
             </div>
           </>

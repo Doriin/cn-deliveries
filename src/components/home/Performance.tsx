@@ -33,7 +33,7 @@ export async function Performance({ stats, period, couriers, zones }: { stats: S
     <section className="hm-perf" aria-labelledby="hm-perf">
       <header className="hm-head small">
         <h2 id="hm-perf">{t("performance")}<span>{t("vsBefore")}</span></h2>
-        <nav className="hm-period" aria-label={t("period")}>
+        <nav className="ui-seg" aria-label={t("period")}>
           {PERIODS.map((p) => (
             <Link key={p} href={p === 30 ? "/reports" : `/reports?p=${p}`} aria-current={p === period ? "page" : undefined} scroll={false}>{t("lastDays", { count: p })}</Link>
           ))}

@@ -11,6 +11,7 @@ import { PrintButton } from "@/components/PrintButton";
 import { AutoForm } from "@/components/office/AutoForm";
 import { RouteRows } from "./RouteRows";
 import { Card, EmptyState, Input, PageHeader, Select, Tracking, colMDL } from "@/components/ui";
+import { DateInput } from "@/components/DateInput";
 import { atSender, stopTask } from "./task";
 
 // Printed small and in fixed columns, so about twice as many stops fit on an A4 sheet.
@@ -72,7 +73,7 @@ export default async function ManifestPage({ searchParams }: { searchParams: Pro
             <option value="">{t("allCouriers")}</option>
             {couriers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
-          <Input type="date" name="date" defaultValue={day} className="w-44" aria-label={t("date")} title={t("date")} />
+          <DateInput name="date" defaultValue={day} className="w-44" aria-label={t("date")} title={t("date")} />
         </AutoForm>
       </div>
 

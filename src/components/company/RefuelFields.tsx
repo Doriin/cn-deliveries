@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Field, Input, Select } from "@/components/ui";
+import { DateInput } from "@/components/DateInput";
 import { FileInput } from "./FileInput";
 
 type Refuel = { day: string; liters: string; amount: string; driverId: string | null };
@@ -11,7 +12,7 @@ export function RefuelFields({ refuel, today, drivers, receipt }: { refuel: Refu
   const t = useTranslations("company");
   return (
     <>
-      <Field label={t("refuelDay")}><Input type="date" name="day" required max={today} defaultValue={refuel.day} /></Field>
+      <Field label={t("refuelDay")}><DateInput name="day" required max={today} defaultValue={refuel.day} /></Field>
       <Field label={t("liters") + " *"}><Input name="liters" inputMode="decimal" autoComplete="off" required className="w-full tabular-nums" defaultValue={refuel.liters} /></Field>
       <Field label={t("payAmount") + " *"}><Input name="amount" inputMode="decimal" autoComplete="off" required className="w-full tabular-nums" defaultValue={refuel.amount} /></Field>
       <Field label={t("refuelDriver")}>

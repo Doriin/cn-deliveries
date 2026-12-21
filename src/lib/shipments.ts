@@ -6,6 +6,7 @@ import { normalizeLocality } from "./text";
 import { nextTrackingNo } from "./tracking";
 import { checkDetailsChange, checkPaymentChange, DETAIL_FIELDS, deliveryPayments, diffDetails, keepsFees, undoTarget, type PaymentValues } from "./corrections";
 import { lockCourier, lockShipment } from "./locks";
+import type { Send } from "./formSend";
 
 type Tx = Prisma.TransactionClient;
 
@@ -92,13 +93,13 @@ async function checkCourier(tx: Tx, courierId: string | null) {
 
 export async function createShipment(
   input: ShipmentInput,
-  opts: { userId?: string | null; source?: ShipmentSource; sheetRowKey?: string | null; shop?: { connectionId: string; externalRef: string; externalNumber: string | null } } = {},
+  opts: { userId?: string | null; source?: ShipmentSource; sheetRowKey?: string | null; shop?: { connectionId: string; externalRef: string; externalNumber: string | null }; send?: Send | null } = {},
 ) {
   return db.$transaction(async (tx) => {
     const data = await buildData(input, tx);
     await checkCourier(tx, data.courierId);
     const trackingNo = await nextTrackingNo(tx);
-    return tx.shipment.create({
+    const s = await tx.shipment.create({
       data: {
         ...data,
         trackingNo,
@@ -109,6 +110,8 @@ export async function createShipment(
         events: { create: { toStatus: "NEW", userId: opts.userId ?? null } },
       },
     });
+    await keepSend(tx, opts.send, s.id);
+    return s;
   });
 }
 
@@ -203,8 +206,18 @@ export class ActionError extends Error {
   }
 }
 
-/** `between` runs after the `via` step and before the last one (a COD payment taken once the parcel is out again). */
-async function changeStatusTx(tx: Tx, { via, ...c }: StatusChange, between?: () => Promise<void>): Promise<void> {
+/**
+ * Keeps the one-time key of the form being saved, with the id of what it recorded (`src/lib/formSend.ts`). Called last in the
+ * transaction: when the same send was saved meanwhile, everything done here is rolled back.
+ */
+export async function keepSend(tx: Tx, send: Send | null | undefined, ref: string): Promise<void> {
+  if (!send) return;
+  const { count } = await tx.formSend.createMany({ data: [{ ...send, ref }], skipDuplicates: true });
+  if (!count) throw new ActionError("alreadySaved");
+}
+
+/** `between` runs after the `via` step and before the last one (a COD payment taken once the parcel is out again). Returns the id of the last step. */
+async function changeStatusTx(tx: Tx, { via, ...c }: StatusChange, between?: () => Promise<void>): Promise<string> {
   if (!via) {
     await between?.();
     return stepTx(tx, c);
@@ -213,10 +226,10 @@ async function changeStatusTx(tx: Tx, { via, ...c }: StatusChange, between?: () 
   const at = Date.now();
   await stepTx(tx, { shipmentId: c.shipmentId, to: via, userId: c.userId, onlyFrom: c.onlyFrom }, new Date(at - 1));
   await between?.();
-  await stepTx(tx, { ...c, onlyFrom: undefined }, new Date(at));
+  return stepTx(tx, { ...c, onlyFrom: undefined }, new Date(at));
 }
 
-async function stepTx(tx: Tx, c: Omit<StatusChange, "via">, at?: Date): Promise<void> {
+async function stepTx(tx: Tx, c: Omit<StatusChange, "via">, at?: Date): Promise<string> {
   await lockShipment(tx, c.shipmentId);
   const s = await tx.shipment.findUnique({ where: { id: c.shipmentId }, include: { codPayments: true, events: { select: { toStatus: true, undoneAt: true } } } });
   if (!s) throw new ActionError("notFound");
@@ -235,7 +248,7 @@ async function stepTx(tx: Tx, c: Omit<StatusChange, "via">, at?: Date): Promise<
       ...shopPush(s),
     },
   });
-  await tx.statusEvent.create({
+  const event = await tx.statusEvent.create({
     data: {
       shipmentId: s.id,
       fromStatus: s.status,
@@ -249,6 +262,7 @@ async function stepTx(tx: Tx, c: Omit<StatusChange, "via">, at?: Date): Promise<
       createdAt: at,
     },
   });
+  return event.id;
 }
 
 export type CodInput = {
@@ -293,7 +307,7 @@ export async function run(fn: (tx: Tx) => Promise<void>, options?: { timeout?: n
 
 /** The only way to change a shipment status. Returns an error key (under `errors.`) or null. */
 export function changeStatus(c: StatusChange): Promise<string | null> {
-  return run((tx) => changeStatusTx(tx, c));
+  return run(async (tx) => void (await changeStatusTx(tx, c)));
 }
 
 export function recordCod(p: CodInput): Promise<string | null> {
@@ -302,10 +316,10 @@ export function recordCod(p: CodInput): Promise<string | null> {
 
 /**
  * Records an optional COD payment and changes the status atomically (used by the courier app). With `via` the payment is
- * taken after that step, when the COD is due again.
+ * taken after that step, when the COD is due again. `send`: the form it came from, so that it is recorded once.
  */
-export function recordCodAndChangeStatus(cod: CodInput | null, c: StatusChange): Promise<string | null> {
-  return run((tx) => changeStatusTx(tx, c, cod ? () => recordCodTx(tx, cod) : undefined));
+export function recordCodAndChangeStatus(cod: CodInput | null, c: StatusChange, send?: Send | null): Promise<string | null> {
+  return run(async (tx) => keepSend(tx, send, await changeStatusTx(tx, c, cod ? () => recordCodTx(tx, cod) : undefined)));
 }
 
 /**

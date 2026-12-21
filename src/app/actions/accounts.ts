@@ -7,6 +7,7 @@ import { requireUser, COURIER_APP_ROLES, OFFICE_ROLES } from "@/lib/auth";
 import { cancelEntry, cancelPayout, closeMonth, confirmBankPayments, recordEntry, recordPayout, setStatementPaid } from "@/lib/clientAccounts";
 import { getTranslations } from "next-intl/server";
 import { int, str } from "@/lib/form";
+import { answerOnce, readSend } from "@/lib/formSend";
 import { parseMDL } from "@/lib/money";
 import type { FormState } from "@/components/ActionForm";
 
@@ -32,9 +33,13 @@ export async function payClient(_: FormState, form: FormData): Promise<FormState
     });
     if (!theirs) return { error: "notFound" };
   }
-  const err = await recordPayout({ ...input, method: "CASH", courierId: user.id, userId: user.id });
+  const send = readSend(form, user.id, ["clientId", "amount", "note"]);
+  const answer = await answerOnce(send, async () => {
+    const err = await recordPayout({ ...input, method: "CASH", courierId: user.id, userId: user.id, send });
+    return err ? { error: err } : { ok: true };
+  });
   revalidatePath("/courier", "layout");
-  return err ? { error: err } : { ok: true };
+  return answer;
 }
 
 /** The office pays a client, by bank transfer or in cash. */

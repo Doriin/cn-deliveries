@@ -4,7 +4,8 @@ export const DRAFT_FIELDS = [
   "recipientName", "recipientPhone", "recipientLocality", "recipientAddress", "backupPhone",
   "type", "weightKg", "pieces", "codAmount", "contents", "desiredDate", "senderAddress", "notes",
 ] as const;
-export type Draft = Partial<Record<(typeof DRAFT_FIELDS)[number], string>>;
+/** `sendKey`: the one-time key the order was sent with, when the answer did not come (`src/lib/sendKey.ts`). */
+export type Draft = Partial<Record<(typeof DRAFT_FIELDS)[number] | "sendKey", string>>;
 
 /** What "send and add another" keeps for the next order. */
 const KEPT = ["desiredDate", "senderAddress"] as const;
@@ -37,5 +38,7 @@ export function readDraft(raw: string | null, today: string): Draft | null {
   if (!data || typeof data !== "object") return null;
   const d = pick((n) => (data as Record<string, unknown>)[n], DRAFT_FIELDS);
   if (d?.desiredDate && d.desiredDate < today) delete d.desiredDate;
-  return d && Object.keys(d).length ? d : null;
+  if (!d || !Object.keys(d).length) return null;
+  const { sendKey } = data as Draft;
+  return typeof sendKey === "string" ? { ...d, sendKey } : d;
 }

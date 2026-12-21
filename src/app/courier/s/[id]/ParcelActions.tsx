@@ -12,12 +12,16 @@ import type { FormState } from "@/components/ActionForm";
 import { PhotoInput } from "@/components/PhotoInput";
 import { SignaturePad } from "@/components/SignaturePad";
 import { guard, PARCEL_CHANGED, useErrorText } from "@/components/courier/guard";
+import { reloadUnderSheet } from "@/components/courier/history";
 import { Sheet } from "@/components/courier/Sheet";
+import { useParcelDraft } from "@/components/courier/useParcelDraft";
 import { Spinner } from "@/components/ui";
 import { laterDays } from "@/lib/courier";
 import { COURIER_UNDO } from "@/lib/corrections";
 import { calendarDate, todayMD } from "@/lib/dates";
 import { baniToInput, formatMDL, parseMDL } from "@/lib/money";
+import type { ParcelFields } from "@/lib/parcelDraft";
+import { SEND_KEY } from "@/lib/sendKey";
 import { FAILURE_REASONS, HOLD_REASONS, REFUSAL_REASONS } from "@/lib/status";
 import { vibrate } from "@/lib/vibrate";
 import { leaveFor } from "../../BackLink";
@@ -31,15 +35,17 @@ const METHODS = ["CASH_RECEIPT", "CASH_NO_RECEIPT", "CARD", "TRANSFER"] as const
 const METHOD_KEY = "cr-method";
 const updateAction = guard(courierUpdate);
 
-type MoneyValue = { amount: string; method: string; receiptNo: string };
-type ProofValue = { receivedBy: string; photo: File | null; signing: boolean; signature: string | null };
+type MoneyValue = ParcelFields["money"];
+type ProofValue = ParcelFields["proof"];
+type ExplainValue = { reason?: string | null; note: string; photo: File | null };
 
 /**
  * The buttons at the bottom of a parcel and the sheets they open. `home` is the list the courier goes back to once a step
- * is saved; `address` names the parcel in the message that confirms it.
+ * is saved; `address` names the parcel in the message that confirms it. What is filled in stays on the phone until it is
+ * saved: `step` is the parcel's last step and `user` the driver it belongs to. Give it a `key` of step and `cod`.
  */
-export function ParcelActions({ id, delivering, primary, others, cod, recipientName, address, home }: {
-  id: string; delivering: boolean; primary: ShipmentStatus; others: ShipmentStatus[]; cod: number; recipientName: string; address: string; home: string;
+export function ParcelActions({ id, step: lastStep, user, delivering, primary, others, cod, recipientName, address, home }: {
+  id: string; step: string; user: string; delivering: boolean; primary: ShipmentStatus; others: ShipmentStatus[]; cod: number; recipientName: string; address: string; home: string;
 }) {
   const t = useTranslations("courier");
   const errorText = useErrorText();
@@ -50,19 +56,27 @@ export function ParcelActions({ id, delivering, primary, others, cod, recipientN
   const [error, setError] = useState<string | null>(null);
   /** The row tapped in a list, which keeps its spinner while saving. */
   const [picked, setPicked] = useState<string | null>(null);
-  const [money, setMoney] = useState<MoneyValue>({ amount: baniToInput(cod), method: METHODS[0], receiptNo: "" });
-  const [proof, setProof] = useState<ProofValue>({ receivedBy: recipientName, photo: null, signing: false, signature: null });
+  const draft = useParcelDraft({ parcel: id, user, step: lastStep, cod }, {
+    money: { amount: baniToInput(cod), method: METHODS[0], receiptNo: "" },
+    proof: { receivedBy: recipientName, photo: null, signing: false, signature: null },
+    failed: { note: "", photo: null },
+    hold: { reason: null, note: "", photo: null },
+  });
+  const { money, proof, failed, hold } = draft.fields;
   /** From the tap until the answer: a save that works leaves this screen. */
   const saving = useRef(false);
   const sent = useRef<ShipmentStatus>(primary);
 
   useEffect(() => {
     const method = localStorage.getItem(METHOD_KEY);
-    if (method && (METHODS as readonly string[]).includes(method)) setMoney((m) => ({ ...m, method }));
+    if (method && (METHODS as readonly string[]).includes(method)) draft.change({ money: { ...money, method } }, true);
+    // Once, before the driver sees the choices.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (state.ok) {
+      draft.forget();
       vibrate();
       // A reason tapped by mistake can be taken back from the list for a few seconds.
       const undo = COURIER_UNDO.includes(sent.current) && {
@@ -84,10 +98,11 @@ export function ParcelActions({ id, delivering, primary, others, cod, recipientN
     if (!state.error) return;
     saving.current = false;
     setPicked(null);
+    if (state.error === "alreadySaved") draft.renewKey();
     if (PARCEL_CHANGED.includes(state.error)) {
       toast.error(errorText(state.error));
       setOpen(false);
-      router.refresh();
+      reloadUnderSheet(router);
     } else if (open) setError(state.error);
     else toast.error(errorText(state.error));
     // A new state object arrives after every submit, so this runs once per save.
@@ -109,6 +124,7 @@ export function ParcelActions({ id, delivering, primary, others, cod, recipientN
     fd.set("id", id);
     fd.set("to", to);
     for (const [k, v] of Object.entries(fields)) if (v) fd.set(k, v);
+    fd.set(SEND_KEY, draft.sendKey());
     saving.current = true;
     sent.current = to;
     setError(null);
@@ -137,14 +153,14 @@ export function ParcelActions({ id, delivering, primary, others, cod, recipientN
       <Money
         cod={cod}
         value={money}
-        onChange={setMoney}
+        onChange={(money) => draft.change({ money })}
         onDone={() => {
           localStorage.setItem(METHOD_KEY, money.method);
           go("proof");
         }}
       />
     ),
-    proof: () => <Proof cod={cod} money={money} value={proof} onChange={setProof} pending={pending} error={err} onDone={deliver} />,
+    proof: () => <Proof cod={cod} money={money} value={proof} onChange={(proof) => draft.change({ proof })} pending={pending} error={err} onDone={deliver} />,
     cant: () => (
       <Choices
         pending={pending}
@@ -161,7 +177,7 @@ export function ParcelActions({ id, delivering, primary, others, cod, recipientN
     ),
     refuse: () => <Choices pending={pending} picked={picked} error={err} rows={REFUSAL_REASONS.map((r) => ({ key: r, label: t(`refusal.${r}`), run: () => send("REFUSED", { reason: r }, r) }))} />,
     later: () => <Later pending={pending} picked={picked} error={err} onPick={(day, row) => send("POSTPONED", { newDate: day }, row)} />,
-    failed: () => <Explain pending={pending} error={err} onDone={(f) => send("FAILED_ATTEMPT", { reason: "OTHER", ...f })} />,
+    failed: () => <Explain value={failed} onChange={(v) => draft.change({ failed: { note: v.note, photo: v.photo } })} pending={pending} error={err} onDone={(f) => send("FAILED_ATTEMPT", { reason: "OTHER", ...f })} />,
     others: () => (
       <Choices
         pending={pending}
@@ -170,11 +186,12 @@ export function ParcelActions({ id, delivering, primary, others, cod, recipientN
         rows={others.map((s) => ({ key: `action.${s}`, label: t(`action.${s}`), run: () => step(s), more: s === "ON_HOLD" || s === "POSTPONED" }))}
       />
     ),
-    hold: () => <Explain pending={pending} error={err} reasons={HOLD_REASONS} onDone={(f) => send("ON_HOLD", f)} />,
+    hold: () => <Explain value={hold} onChange={(v) => draft.change({ hold: { ...hold, ...v } })} pending={pending} error={err} reasons={HOLD_REASONS} onDone={(f) => send("ON_HOLD", f)} />,
   };
 
   return (
     <>
+      {draft.restored && <p className="cr-hint cr-pad" role="status">{t("draftKept")}</p>}
       <div className="cr-bar">
         {delivering ? (
           <button type="button" className="cr-btn" disabled={pending} onClick={() => show("cant")}>{t("cantDeliver")}</button>
@@ -235,9 +252,9 @@ function Go({ pending, disabled, children }: { pending?: boolean; disabled?: boo
   );
 }
 
-const submit = (run: (form: FormData) => void) => (e: FormEvent<HTMLFormElement>) => {
+const submit = (run: () => void) => (e: FormEvent<HTMLFormElement>) => {
   e.preventDefault();
-  run(new FormData(e.currentTarget));
+  run();
 };
 
 /** What the recipient paid. The amount must be exactly what is due. */
@@ -353,29 +370,30 @@ function Later({ pending, picked, error, onPick }: { pending: boolean; picked: s
 }
 
 /** A reason in the courier's own words, with a photo if it helps. */
-function Explain({ reasons, pending, error, onDone }: { reasons?: readonly string[]; pending: boolean; error?: string | null; onDone: (f: Fields) => void }) {
+function Explain({ value, onChange, reasons, pending, error, onDone }: {
+  value: ExplainValue; onChange: (v: ExplainValue) => void; reasons?: readonly string[]; pending: boolean; error?: string | null; onDone: (f: Fields) => void;
+}) {
   const t = useTranslations("courier");
   const tr = useTranslations("reason");
-  const [photo, setPhoto] = useState<File | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const set = (v: Partial<ExplainValue>) => onChange({ ...value, ...v });
   return (
     <form
       className="cr-form"
       noValidate
       onChange={() => setProblem(null)}
-      onSubmit={submit((f) => {
-        const reason = f.get("reason");
-        const note = String(f.get("note") ?? "").trim();
-        if (reasons && !reason) return setProblem(t("pickProblem"));
+      onSubmit={submit(() => {
+        const note = value.note.trim();
+        if (reasons && !value.reason) return setProblem(t("pickProblem"));
         if (!reasons && !note) return setProblem(t("writeNote"));
-        onDone({ ...(reasons && { reason: String(reason) }), note, photo });
+        onDone({ ...(reasons && { reason: value.reason }), note, photo: value.photo });
       })}
     >
       {reasons && (
         <div className="cr-opts" role="radiogroup" aria-label={t("holdTitle")}>
           {reasons.map((r) => (
             <label key={r} className="cr-opt">
-              <input type="radio" name="reason" value={r} />
+              <input type="radio" name="reason" value={r} checked={value.reason === r} onChange={() => set({ reason: r })} />
               <span>{tr(r)}</span>
             </label>
           ))}
@@ -383,9 +401,9 @@ function Explain({ reasons, pending, error, onDone }: { reasons?: readonly strin
       )}
       <label>
         <span>{t(reasons ? "noteOptional" : "note")}</span>
-        <input className="cr-input" name="note" readOnly={pending} autoComplete="off" enterKeyHint="done" maxLength={300} />
+        <input className="cr-input" name="note" value={value.note} onChange={(e) => set({ note: e.target.value })} readOnly={pending} autoComplete="off" enterKeyHint="done" maxLength={300} />
       </label>
-      <PhotoInput value={photo} onChange={setPhoto} label={t("photoOptional")} retakeLabel={t("retake")} />
+      <PhotoInput value={value.photo} onChange={(photo) => set({ photo })} label={t("photoOptional")} retakeLabel={t("retake")} />
       {(problem || error) && <p className="cr-error" role="alert">{problem ?? error}</p>}
       <Go pending={pending}>{t("save")}</Go>
     </form>

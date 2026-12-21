@@ -8,8 +8,10 @@ import type { FormState } from "@/components/ActionForm";
 import { PhotoInput } from "@/components/PhotoInput";
 import { guard, useErrorText } from "@/components/courier/guard";
 import { Spinner } from "@/components/ui";
+import { useSendKey } from "@/components/useSendKey";
 import { parseLiters } from "@/lib/company";
 import { parseMDL } from "@/lib/money";
+import { SEND_KEY } from "@/lib/sendKey";
 import { vibrate } from "@/lib/vibrate";
 
 type Vehicle = { id: string; plate: string; name: string };
@@ -26,8 +28,10 @@ export function RefuelForm({ vehicles, usual }: { vehicles: Vehicle[]; usual: st
   const [photo, setPhoto] = useState<File | null>(null);
   const [liters, setLiters] = useState("");
   const [amount, setAmount] = useState("");
+  const sendKey = useSendKey();
 
   useEffect(() => {
+    if (state.ok || state.error === "alreadySaved") sendKey.renew();
     if (!state.ok) return;
     vibrate();
     toast.success(t("fuelSaved"));
@@ -57,6 +61,7 @@ export function RefuelForm({ vehicles, usual }: { vehicles: Vehicle[]; usual: st
         const fd = new FormData(e.currentTarget);
         fd.set("vehicleId", vehicleId);
         fd.set("photo", photo);
+        fd.set(SEND_KEY, sendKey.get());
         startTransition(() => run(fd));
       }}
     >

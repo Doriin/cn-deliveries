@@ -6,9 +6,11 @@ import { toast } from "sonner";
 import { payClient } from "@/app/actions/accounts";
 import type { FormState } from "@/components/ActionForm";
 import { Spinner } from "@/components/ui";
+import { useSendKey } from "@/components/useSendKey";
 import { guard, useErrorText } from "./guard";
 import { splitPayout } from "@/lib/accounts";
 import { baniToInput, formatMDL, parseMDL } from "@/lib/money";
+import { SEND_KEY } from "@/lib/sendKey";
 import { vibrate } from "@/lib/vibrate";
 import { Sheet } from "./Sheet";
 
@@ -25,6 +27,8 @@ export type Payee = { id: string; name: string; balance: number };
 export function PaySheet({ client, cash, open, onOpenChange, onPaid }: { client: Payee | null; cash: number; open: boolean; onOpenChange: (open: boolean) => void; onPaid?: () => void }) {
   const t = useTranslations("courier");
   const [state, run, pending] = useActionState<FormState, FormData>(payAction, {});
+  // A new balance on the screen is a new payment: the driver saw what the last one changed.
+  const sendKey = useSendKey(`${client?.id} ${client?.balance}`);
   // Errors from an earlier attempt must not show up on a freshly opened form.
   const [seen, setSeen] = useState<FormState>(state);
   useEffect(() => {
@@ -32,6 +36,7 @@ export function PaySheet({ client, cash, open, onOpenChange, onPaid }: { client:
   }, [open, state]);
 
   useEffect(() => {
+    if (state.ok || state.error === "alreadySaved") sendKey.renew();
     if (!state.ok) return;
     vibrate();
     toast.success(t("payDone", { name: client?.name ?? "" }));
@@ -43,7 +48,7 @@ export function PaySheet({ client, cash, open, onOpenChange, onPaid }: { client:
 
   return (
     <Sheet open={open} onOpenChange={(o) => !pending && onOpenChange(o)} locked={pending} title={client?.name} closeLabel={t("close")}>
-      {client && <PayForm key={client.id} client={client} cash={cash} pending={pending} error={state !== seen ? state.error : undefined} onSubmit={(fd) => startTransition(() => run(fd))} />}
+      {client && <PayForm key={client.id} client={client} cash={cash} pending={pending} error={state !== seen ? state.error : undefined} onSubmit={(fd) => { fd.set(SEND_KEY, sendKey.get()); startTransition(() => run(fd)); }} />}
     </Sheet>
   );
 }

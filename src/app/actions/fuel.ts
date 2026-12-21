@@ -5,13 +5,23 @@ import { db } from "@/lib/db";
 import { requireUser, COURIER_APP_ROLES } from "@/lib/auth";
 import { parseLiters } from "@/lib/company";
 import { str } from "@/lib/form";
+import { answerOnce, readSend, type Send } from "@/lib/formSend";
 import { parseMDL } from "@/lib/money";
-import { saveImageFile } from "@/lib/uploads";
+import { keepSend, run } from "@/lib/shipments";
+import { deleteFiles, saveImageFile } from "@/lib/uploads";
 import type { FormState } from "@/components/ActionForm";
 
 /** A driver filled up and sends the receipt. Fuel is paid with the company card, so their cash does not change. */
 export async function addRefuel(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser(COURIER_APP_ROLES);
+  const send = readSend(form, user.id, ["vehicleId", "liters", "amount"]);
+  const answer = await answerOnce(send, () => saveRefuel(user.id, form, send));
+  revalidatePath("/courier/fuel");
+  revalidatePath("/company", "layout");
+  return answer;
+}
+
+async function saveRefuel(driverId: string, form: FormData, send: Send | null): Promise<FormState> {
   const vehicle = await db.vehicle.findFirst({ where: { id: str(form, "vehicleId") ?? "", active: true }, select: { id: true } });
   if (!vehicle) return { error: "vehicleRequired" };
   const photo = form.get("photo");
@@ -26,8 +36,8 @@ export async function addRefuel(_: FormState, form: FormData): Promise<FormState
   } catch {
     return { error: "invalidFile" };
   }
-  await db.refuel.create({ data: { vehicleId: vehicle.id, driverId: user.id, milliliters, amount, photoPath } });
-  revalidatePath("/courier/fuel");
-  revalidatePath("/company", "layout");
-  return { ok: true };
+  const err = await run(async (tx) => keepSend(tx, send, (await tx.refuel.create({ data: { vehicleId: vehicle.id, driverId, milliliters, amount, photoPath } })).id));
+  if (!err) return { ok: true };
+  await deleteFiles([photoPath!]);
+  return { error: err };
 }

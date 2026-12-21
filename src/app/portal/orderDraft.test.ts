@@ -29,6 +29,14 @@ describe("order draft", () => {
     expect(readDraft(JSON.stringify({ desiredDate: "2026-12-01" }), "2026-12-11")).toBeNull();
   });
 
+  it("keeps the one-time key the order was sent with, but only with an order", () => {
+    const raw = JSON.stringify({ recipientName: "Ion", sendKey: "k1" });
+    expect(readDraft(raw, "2026-12-11")).toEqual({ recipientName: "Ion", sendKey: "k1" });
+    expect(readDraft(JSON.stringify({ sendKey: "k1", type: "PARCEL", pieces: "1" }), "2026-12-11")).toBeNull();
+    expect(readDraft(JSON.stringify({ recipientName: "Ion", sendKey: 5 }), "2026-12-11")).toEqual({ recipientName: "Ion" });
+    expect(nextDraft(form({ senderAddress: "Str. Mare 1", sendKey: "k1" }))).toEqual({ senderAddress: "Str. Mare 1" });
+  });
+
   it("ignores anything that is not a kept order", () => {
     expect(readDraft(null, "2026-12-11")).toBeNull();
     expect(readDraft("{broken", "2026-12-11")).toBeNull();

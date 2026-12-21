@@ -86,12 +86,16 @@ export async function removeOldPersonalData(now = new Date()): Promise<{ parcels
   return { parcels, files };
 }
 
-/** Records that only serve for a short while: tracking checks and failed sign-ins (a day), ended sessions, old sync logs. */
+/** How long the one-time keys of saved forms are kept: an order kept on a client's device can be sent again weeks later. */
+const SEND_DAYS = 90;
+
+/** Records that only serve for a short while: tracking checks and failed sign-ins (a day), keys of saved forms, ended sessions, old sync logs. */
 export async function removeOldRecords(now = new Date()): Promise<void> {
   const dayAgo = new Date(now.getTime() - 864e5);
   await db.$transaction([
     db.trackCheck.deleteMany({ where: { createdAt: { lt: dayAgo } } }),
     db.loginFailure.deleteMany({ where: { createdAt: { lt: dayAgo } } }),
+    db.formSend.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - SEND_DAYS * 864e5) } } }),
     db.session.deleteMany({ where: { expiresAt: { lt: now } } }),
     db.sheetSyncLog.deleteMany({ where: { startedAt: { lt: removalCutoff(now) } } }),
   ]);

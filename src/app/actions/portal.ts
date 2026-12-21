@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { ShipmentType } from "@prisma/client";
+import type { Client, Shipment, ShipmentType } from "@prisma/client";
 import { requireClient } from "@/lib/auth";
 import { todayMD } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { date, int, str } from "@/lib/form";
+import { answerOnce, readSend, type Send } from "@/lib/formSend";
 import { parseKg, parseMDL } from "@/lib/money";
 import { canChange, canSetBackupPhone, checkOrder, CLIENT_CAN_CHANGE, looksLikePhone, orderInput, type PortalOrder } from "@/lib/portal";
 import { ActionError, changeStatus, createShipment, setBackupPhone, updateShipment } from "@/lib/shipments";
@@ -36,9 +37,24 @@ function parseOrder(form: FormData): PortalOrder | string {
   };
 }
 
+/** What a client types in an order. */
+const ORDER_FIELDS = [
+  "senderAddress", "recipientName", "recipientPhone", "backupPhone", "recipientAddress", "recipientLocality",
+  "weightKg", "pieces", "type", "contents", "codAmount", "desiredDate", "notes",
+] as const;
+
 /** Saves a client's new order, or changes to one the courier has not picked up yet. */
-export async function saveOrder(_: FormState, form: FormData): Promise<FormState & { nextPath?: string }> {
+export async function saveOrder(_: FormState, form: FormData): Promise<FormState> {
   const { user, client } = await requireClient();
+  const created = (s: { id: string; trackingNo: string }): FormState => ({ nextPath: str(form, "next") === "new" ? `/portal/new?created=${s.trackingNo}` : `/portal/orders/${s.id}?created=1` });
+  const send = str(form, "id") ? null : readSend(form, user.id, ORDER_FIELDS);
+  return answerOnce(send, () => writeOrder(user.id, client, form, send, created), async (ref, same) => {
+    const s = await db.shipment.findUniqueOrThrow({ where: { id: ref }, select: { id: true, trackingNo: true, recipientName: true } });
+    return same ? created(s) : { error: "orderAlreadySent", details: [`${s.trackingNo}, ${s.recipientName}`] };
+  });
+}
+
+async function writeOrder(userId: string, client: Client, form: FormData, send: Send | null, created: (s: Shipment) => FormState): Promise<FormState> {
   const order = parseOrder(form);
   if (typeof order === "string") return { error: order };
   if (!order.senderAddress && !client.address) return { error: "requiredFields" };
@@ -47,8 +63,7 @@ export async function saveOrder(_: FormState, form: FormData): Promise<FormState
     if (!id) {
       const err = checkOrder(order, todayMD());
       if (err) return { error: err };
-      const s = await createShipment(orderInput(client.id, order, null), { userId: user.id, source: "PORTAL" });
-      return { nextPath: str(form, "next") === "new" ? `/portal/new?created=${s.trackingNo}` : `/portal/orders/${s.id}?created=1` };
+      return created(await createShipment(orderInput(client.id, order, null), { userId, source: "PORTAL", send }));
     }
     const own = await ownOrder(id, client.id);
     if (!own) return { error: "notFound" };
@@ -64,7 +79,7 @@ export async function saveOrder(_: FormState, form: FormData): Promise<FormState
         if (err) throw new ActionError(err);
         return orderInput(client.id, order, current);
       },
-      user.id,
+      userId,
       version,
     );
     return { nextPath: `/portal/orders/${id}` };

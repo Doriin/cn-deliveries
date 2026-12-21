@@ -4,7 +4,8 @@ import { ACCOUNT_STATUSES, applyVolume, awaitingBank, BANK_METHODS, checkPayout,
 import { monthBounds, todayMD } from "./dates";
 import { bookMonth, firstOpenMonth, monthOver, type StatementSummary } from "./statements";
 import { cashHeld, lockCourier } from "./cash";
-import { ActionError, run } from "./shipments";
+import { ActionError, keepSend, run } from "./shipments";
+import type { Send } from "./formSend";
 
 type Tx = Prisma.TransactionClient;
 
@@ -198,9 +199,10 @@ async function lockClient(tx: Tx, clientId: string) {
 
 /**
  * Records money given to a client. With a `courierId` it comes out of the cash that courier collected, and the missing part
- * from the office. `expected` is the payable amount the person saw. Returns an error key or null.
+ * from the office. `expected` is the payable amount the person saw; `send` the form it came from, so that it is recorded
+ * once. Returns an error key or null.
  */
-export function recordPayout(p: { clientId: string; amount: number; expected: number; method: PayoutMethod; courierId?: string | null; note?: string | null; userId: string }): Promise<string | null> {
+export function recordPayout(p: { clientId: string; amount: number; expected: number; method: PayoutMethod; courierId?: string | null; note?: string | null; userId: string; send?: Send | null }): Promise<string | null> {
   return run(async (tx) => {
     await lockClient(tx, p.clientId);
     const [account] = await loadAccounts({ id: p.clientId }, tx);
@@ -212,9 +214,10 @@ export function recordPayout(p: { clientId: string; amount: number; expected: nu
       const held = (await cashHeld(p.courierId, tx)).get(p.courierId)?.amount ?? 0;
       fromCash = splitPayout(p.amount, held).fromCash;
     }
-    await tx.clientPayout.create({
+    const payout = await tx.clientPayout.create({
       data: { clientId: p.clientId, amount: p.amount, method: p.method, courierId: p.courierId ?? null, fromCash, note: p.note || null, recordedById: p.userId },
     });
+    await keepSend(tx, p.send, payout.id);
   });
 }
 

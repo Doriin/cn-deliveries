@@ -150,6 +150,7 @@ model User {
   vehicles          Vehicle[]
   refuels           Refuel[]
   routeOrders       RouteOrder[]
+  formSends         FormSend[]
 }
 
 /// A signed-in device. The cookie names it; removing the row signs that device out.
@@ -682,6 +683,21 @@ model RouteOrder {
   updatedAt DateTime @updatedAt
 
   @@id([courierId, day])
+}
+
+/// A form that was saved, by the one-time key it was sent with. Written in the same transaction as what the form records, so
+/// the same send arriving again (its answer was lost on a weak signal) finds it and records nothing. See `src/lib/formSend.ts`.
+model FormSend {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key       String
+  /// sha256 of what was typed, to tell the same send from another one under the same key.
+  hash      String
+  /// The id of what it recorded: a status step, a reimbursement, a refuel or an order.
+  ref       String
+  createdAt DateTime @default(now())
+
+  @@id([userId, key])
 }
 
 enum EntryKind {

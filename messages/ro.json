@@ -203,6 +203,7 @@
     "receiptPhotoRequired": "Fotografiază bonul.",
     "someParcelsChanged": "Unele colete s-au schimbat între timp. Verifică lista.",
     "notSent": "Nu s-a trimis. Verificați legătura și încercați din nou.",
+    "orderAlreadySent": "Comanda trimisă înainte a ajuns deja la noi. Dacă voiați să corectați ceva, deschideți-o din lista de comenzi. Dacă aceasta este altă comandă, apăsați din nou «Trimite comanda».",
     "loginWrongDoor": "Acest cont intră ca {door}: am ales asta mai sus, apasă din nou «Intră».",
     "passwordTooLong": "Parola e prea lungă: cel mult 72 de litere obișnuite.",
     "passwordTooWeak": "Parola e prea ușor de ghicit. Alege una mai lungă, fără numele, emailul sau cifre la rând.",
@@ -930,6 +931,7 @@
     "paidBy": "Plată",
     "needName": "Scrie numele celui care a primit.",
     "needProof": "Fă o poză sau cere semnătura.",
+    "draftKept": "Ce ai completat e păstrat pe telefon. Încă nu e trimis.",
     "tomorrow": "Mâine",
     "otherDay": "Altă zi",
     "pickDay": "Alege ziua.",
@@ -962,7 +964,7 @@
     "fuelNeedLiters": "Scrie litrii",
     "fuelNeedAmount": "Scrie suma",
     "err": {
-      "saveFailed": "Nu s-a salvat. Verifică semnalul și încearcă din nou.",
+      "saveFailed": "Nu a venit răspunsul. Verifică semnalul și apasă din nou: nu se salvează de două ori.",
       "notYourParcel": "Coletul nu mai e la tine. Lista s-a actualizat.",
       "tooLateToChange": "Coletul s-a schimbat între timp. Uită-te din nou.",
       "invalidTransition": "Coletul s-a schimbat între timp. Uită-te din nou.",
@@ -987,7 +989,8 @@
       "typeSomething": "Scrie numărul, numele, telefonul sau strada.",
       "nothingFound": "Nu am găsit niciun colet de-al tău.",
       "nothingSelected": "Aici nu mai e niciun colet.",
-      "undoTooLate": "Nu se mai poate anula. Sunați la oficiu."
+      "undoTooLate": "Nu se mai poate anula. Sunați la oficiu.",
+      "alreadySaved": "Ce ai trimis prima dată s-a salvat deja. Uită-te pe ecran înainte să trimiți altceva."
     },
     "security": "Parolă și securitate",
     "othersParcel": "Destinatarul, adresa și suma apar după ce iei coletul.",

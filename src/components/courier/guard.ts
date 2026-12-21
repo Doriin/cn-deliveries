@@ -5,11 +5,11 @@ import { useTranslations } from "next-intl";
 import type { FormState } from "@/components/ActionForm";
 
 /** Errors that mean the parcel changed under the courier: the sheet closes and the screen reloads. */
-export const PARCEL_CHANGED = ["notYourParcel", "tooLateToChange", "invalidTransition", "codChanged", "sameStatus", "claimChanged", "notFound", "parcelClosed"];
+export const PARCEL_CHANGED = ["notYourParcel", "tooLateToChange", "invalidTransition", "codChanged", "sameStatus", "claimChanged", "notFound", "parcelClosed", "alreadySaved"];
 
 /**
  * A server action that answers `saveFailed` instead of throwing when the phone lost its signal, so the screen and what was
- * typed stay. Navigation (a redirect to the login page) still goes through.
+ * typed stay. The server may have saved it all the same: a form that must not be recorded twice carries a one-time key. Navigation (a redirect to the login page) still goes through.
  */
 export function guard<S extends FormState>(action: (state: S, form: FormData) => Promise<S>) {
   return async (state: S, form: FormData): Promise<S> => {

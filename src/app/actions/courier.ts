@@ -6,12 +6,13 @@ import { db } from "@/lib/db";
 import { requireUser, COURIER_APP_ROLES, OFFICE_ROLES } from "@/lib/auth";
 import { receiveCash } from "@/lib/cash";
 import { date, int, str } from "@/lib/form";
+import { answerOnce, readSend, type Send } from "@/lib/formSend";
 import { parseMDL } from "@/lib/money";
 import { batchTarget, checkCod, courierSteps, isBatch, parseQuery, validateProof } from "@/lib/courier";
 import { findOwnParcels } from "@/lib/courierDay";
 import { FINAL_STATUSES } from "@/lib/status";
 import { ActionError, changeStatus, recordCodAndChangeStatus, run } from "@/lib/shipments";
-import { saveDataUrl, saveImageFile } from "@/lib/uploads";
+import { deleteFiles, saveDataUrl, saveImageFile } from "@/lib/uploads";
 import type { FormState } from "@/components/ActionForm";
 
 const METHODS: PaymentMethod[] = ["CASH_RECEIPT", "CASH_NO_RECEIPT", "CARD", "TRANSFER"];
@@ -22,11 +23,16 @@ const METHODS: PaymentMethod[] = ["CASH_RECEIPT", "CASH_NO_RECEIPT", "CARD", "TR
  */
 export async function courierUpdate(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser(COURIER_APP_ROLES);
+  const send = readSend(form, user.id, ["id", "to", "reason", "note", "newDate", "receivedBy", "codAmount", "codMethod", "receiptNo"]);
+  return answerOnce(send, () => saveStep(user.id, form, send));
+}
+
+async function saveStep(userId: string, form: FormData, send: Send | null): Promise<FormState> {
   const id = str(form, "id")!;
   const to = str(form, "to") as ShipmentStatus;
   const s = await db.shipment.findUnique({ where: { id }, include: { codPayments: true } });
   if (!s) return { error: "notFound" };
-  if (s.courierId !== user.id) return { error: "notYourParcel" };
+  if (s.courierId !== userId) return { error: "notYourParcel" };
   const steps = courierSteps(s.status, to);
   if (!steps) return { error: "invalidTransition" };
 
@@ -48,7 +54,7 @@ export async function courierUpdate(_: FormState, form: FormData): Promise<FormS
     if (due > 0) {
       const method = str(form, "codMethod") as PaymentMethod;
       if (!METHODS.includes(method)) return { error: "methodRequired" };
-      cod = { shipmentId: id, amount: amount!, method, receiptNo: str(form, "receiptNo"), courierId: user.id, userId: user.id };
+      cod = { shipmentId: id, amount: amount!, method, receiptNo: str(form, "receiptNo"), courierId: userId, userId };
     }
   }
 
@@ -68,13 +74,16 @@ export async function courierUpdate(_: FormState, form: FormData): Promise<FormS
     reason: str(form, "reason"),
     note: str(form, "note"),
     newDate: date(form, "newDate"),
-    userId: user.id,
+    userId,
     receivedBy,
     photoPath,
     signaturePath,
     onlyFrom: [s.status],
-  });
-  return err ? { error: err } : { ok: true };
+  }, send);
+  if (!err) return { ok: true };
+  // Nothing refers to the files of a step that was not saved.
+  await deleteFiles([photoPath, signaturePath].filter((p): p is string => !!p));
+  return { error: err };
 }
 
 export type BatchState = FormState & { changed?: boolean };

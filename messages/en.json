@@ -203,6 +203,7 @@
     "receiptPhotoRequired": "Take a photo of the receipt.",
     "someParcelsChanged": "Some parcels changed meanwhile. Check the list.",
     "notSent": "Not sent. Check your connection and try again.",
+    "orderAlreadySent": "The order you sent before already reached us. If you wanted to correct something, open it from the list of orders. If this is another order, press \"Send order\" again.",
     "loginWrongDoor": "This account signs in as {door}: it is now chosen above, press “Sign in” again.",
     "passwordTooLong": "Password is too long: at most 72 plain letters.",
     "passwordTooWeak": "This password is too easy to guess. Pick a longer one, without the name, email or digits in a row.",
@@ -930,6 +931,7 @@
     "paidBy": "Payment",
     "needName": "Write who received it.",
     "needProof": "Take a photo or ask for a signature.",
+    "draftKept": "What you filled in is kept on the phone. It is not sent yet.",
     "tomorrow": "Tomorrow",
     "otherDay": "Another day",
     "pickDay": "Pick the day.",
@@ -962,7 +964,7 @@
     "fuelNeedLiters": "Type the litres",
     "fuelNeedAmount": "Type the amount",
     "err": {
-      "saveFailed": "Not saved. Check your signal and try again.",
+      "saveFailed": "No answer came back. Check your signal and tap again: it won't be saved twice.",
       "notYourParcel": "The parcel is no longer yours. The list was updated.",
       "tooLateToChange": "The parcel changed meanwhile. Have another look.",
       "invalidTransition": "The parcel changed meanwhile. Have another look.",
@@ -987,7 +989,8 @@
       "typeSomething": "Type the number, name, phone or street.",
       "nothingFound": "None of your parcels match.",
       "nothingSelected": "There are no parcels left here.",
-      "undoTooLate": "It can no longer be undone. Call the office."
+      "undoTooLate": "It can no longer be undone. Call the office.",
+      "alreadySaved": "What you sent the first time was already saved. Look at the screen before you send anything else."
     },
     "security": "Password and security",
     "othersParcel": "The recipient, address and amount appear once you take the parcel.",

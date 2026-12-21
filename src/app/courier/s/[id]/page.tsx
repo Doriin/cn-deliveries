@@ -7,6 +7,7 @@ import { stopKey } from "@/lib/courierDay";
 import { FINAL_STATUSES } from "@/lib/status";
 import { formatKg, formatMDL } from "@/lib/money";
 import { fmtDate, todayMD } from "@/lib/dates";
+import { ForgetDraft } from "@/components/courier/useParcelDraft";
 import { SubTop } from "../../CourierTop";
 import { CallOffice } from "../../Office";
 import { address, Facts, Place } from "../../parts";
@@ -25,7 +26,7 @@ export default async function ParcelPage({ params }: { params: Promise<{ id: str
         client: true,
         courier: { select: { name: true } },
         codPayments: { select: { amount: true } },
-        events: { where: { undoneAt: null }, orderBy: { createdAt: "desc" }, take: 1, select: { note: true } },
+        events: { where: { undoneAt: null }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true, note: true } },
       },
     }),
   ]);
@@ -38,6 +39,7 @@ export default async function ParcelPage({ params }: { params: Promise<{ id: str
   const senderAddress = s.senderAddress ?? s.client.address;
   const primary = courierPrimaryStatus(s.status);
   const note = s.events[0]?.note;
+  const step = s.events[0]?.id ?? "";
   const title =
     s.status === "OUT_FOR_DELIVERY" ? t("delivery")
     : s.status === "FAILED_ATTEMPT" ? t("retryTitle")
@@ -101,12 +103,16 @@ export default async function ParcelPage({ params }: { params: Promise<{ id: str
       />
       {closed ? (
         <div className="cr-closed">
+          <ForgetDraft parcel={s.id} />
           <p>{t("parcelClosed")}</p>
           <CallOffice label={t("callOffice")} />
         </div>
       ) : primary ? (
         <ParcelActions
+          key={`${step} ${cod}`}
           id={s.id}
+          step={step}
+          user={user.id}
           delivering={delivering}
           primary={primary}
           others={courierNextStatuses(s.status).filter((x) => x !== primary)}

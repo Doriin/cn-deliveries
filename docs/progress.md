@@ -20,7 +20,7 @@ Update this file whenever a step is started or finished. `[x]` done, `[~]` in pr
 - [x] Office: proof shown in shipment history; `/cod` "Cash held by couriers" + confirm handover (guarded against stale amounts)
 - [x] Installable (manifest + generated icons), RO/RU/EN
 - [x] Verified in browser (phone viewport): full delivery with COD + proof, validation errors, failed attempt, claim, QR decode from label photo, handover
-- [ ] Offline mode (service worker + queued updates) — not built; needs decision if couriers often lose signal
+- [ ] Offline mode (service worker + queued updates) — not built; design proposed to the owner on 2026-12-21, waiting for the answer (see "Weak signal")
 - [ ] Live camera scanning on phones needs HTTPS → works after deploy (phase 4); until then use "Take a photo of the label"
 
 ## Design & usability pass (2026-11-17)
@@ -264,6 +264,15 @@ The owner chose the review's second wave. Decisions: one office design (Dispecer
 - Verified on a copy of the database: 340 tests, typecheck, production build; office, driver and portal screens in ro/ru/en.
 - Not verified: real phone, label printer.
 - Open, needs the owner: COD taken at the office is booked on the parcel's driver; prepaid COD on a parcel not delivered has no refund step; a bank confirmation cannot be undone; drivers are signed out exactly 14 days after login; no offline queue in the driver app.
+
+## Weak signal (2026-12-21)
+- [x] A form sent again because its answer got lost is recorded once: a driver's step on a parcel, cash left with a client, a refuel, a client's new order. Every try carries the same one-time key (`src/lib/sendKey.ts`, `useSendKey.ts`); `keepSend()` writes it to `FormSend` in the transaction that saves the form, and `answerOnce()` (`src/lib/formSend.ts`) gives a repeat the first answer. The same key with other content is refused and the screen shows what was saved. Keys are deleted after 90 days (`removeOldRecords()`). Migration `20261221212509_form_sends`.
+- [x] A parcel's photo, signature, receiver name, receipt number, reason and note stay on the phone (IndexedDB, `src/components/courier/useParcelDraft.ts`, rules in `src/lib/parcelDraft.ts`) until the save succeeds, together with the key. A draft belongs to one driver and one step of the parcel, and is dropped after 3 days. The client portal keeps the key with its order draft.
+- [x] After "the parcel changed meanwhile" the driver's screen really reloads: closing the sheet used to cancel the reload (`reloadUnderSheet()`).
+- Database tests: `src/lib/formSend.db.test.ts` runs the real actions, only with `TEST_DATABASE_URL` set to a migrated copy of the database (never `cn_tms`); without it they are skipped.
+- Verified in the browser on a copy of the database, with answers lost on purpose: delivery with cash, photo and signature, failed attempt, cash left with a client, refuel, portal order; a reload in between. 368 tests, typecheck and production build pass.
+- Not verified: real phone (iPhone storage, camera reload).
+- Still open: a delivery finished with no signal at all can only be sent from the parcel's screen once the signal is back; loading and unloading several parcels, and the office's own forms, have no one-time key.
 
 ## Phase 3 — Clients & recipients
 - [x] Public tracking page (built early, see design pass)

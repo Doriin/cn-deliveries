@@ -12,6 +12,7 @@ import { Card, Field, Input, Select, Textarea, cx } from "@/components/ui";
 import { todayMD } from "@/lib/dates";
 import { formatMDL, parseKg, parseMDL } from "@/lib/money";
 import { calculateFee } from "@/lib/pricing";
+import { newSendKey, SEND_KEY } from "@/lib/sendKey";
 import { normalizeLocality } from "@/lib/text";
 import { nextDraft, readDraft, toDraft } from "./orderDraft";
 import { PortalForm } from "./PortalForm";
@@ -87,6 +88,8 @@ function Fields({ address, zones, localities, initial, draftKey, phone, fields: 
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const touched = useRef(false);
   const sent = useRef(false);
+  /** Set by the first try: a repeat, also from an order kept on the device, is then the same order. */
+  const sendKey = useRef(f.sendKey);
 
   const keep = useCallback(() => {
     clearTimeout(timer.current);
@@ -95,7 +98,7 @@ function Fields({ address, zones, localities, initial, draftKey, phone, fields: 
     // While saving, the fields are disabled and missing from the form data.
     if (!fd.has("recipientName")) return;
     const d = toDraft(fd);
-    if (d) localStorage.setItem(draftKey, JSON.stringify(d));
+    if (d) localStorage.setItem(draftKey, JSON.stringify({ ...d, sendKey: sendKey.current }));
     else localStorage.removeItem(draftKey);
   }, [draftKey]);
   const keepSoon = () => {
@@ -118,7 +121,14 @@ function Fields({ address, zones, localities, initial, draftKey, phone, fields: 
 
   const submit = useCallback(
     async (state: FormState, fd: FormData): Promise<FormState> => {
+      fd.set(SEND_KEY, (sendKey.current ??= newSendKey()));
+      if (draftKey) localStorage.setItem(draftKey, JSON.stringify({ ...toDraft(fd), sendKey: sendKey.current }));
       const result = await saveOrder(state, fd);
+      // The first try arrived with something else in it: from here on this is another order.
+      if (result.error === "orderAlreadySent") {
+        sendKey.current = newSendKey();
+        if (draftKey) localStorage.setItem(draftKey, JSON.stringify({ ...toDraft(fd), sendKey: sendKey.current }));
+      }
       if (!result.nextPath) return result;
       // The form opens the next page and stays disabled until it shows; the order is no longer kept on the device.
       sent.current = true;

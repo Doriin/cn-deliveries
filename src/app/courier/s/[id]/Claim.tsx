@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { claimShipment } from "@/app/actions/courier";
 import type { FormState } from "@/components/ActionForm";
 import { guard, PARCEL_CHANGED, useErrorText } from "@/components/courier/guard";
+import { reloadUnderSheet } from "@/components/courier/history";
 import { Sheet } from "@/components/courier/Sheet";
 import { Spinner } from "@/components/ui";
 import { vibrate } from "@/lib/vibrate";
@@ -34,7 +35,7 @@ export function Claim({ id, from, fromName, canPickUp }: { id: string; from: str
       toast.success(t(form.get("pickUp") ? "done.PICKED_UP" : "claimed"));
     } else if (state.error) {
       toast.error(errorText(state.error));
-      if (PARCEL_CHANGED.includes(state.error)) router.refresh();
+      if (PARCEL_CHANGED.includes(state.error)) reloadUnderSheet(router);
     }
     setAsk(false);
     return state;

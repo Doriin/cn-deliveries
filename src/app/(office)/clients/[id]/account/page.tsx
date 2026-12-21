@@ -6,14 +6,15 @@ import { Building2, ChevronLeft, ChevronRight, FileText, Lock, Package } from "l
 import { ActionForm } from "@/components/ActionForm";
 import { CopyButton } from "@/components/CopyButton";
 import { SubmitButton } from "@/components/SubmitButton";
-import { BackLink, Badge, Card, Field, Input, LinkButton, PageHeader, Select, Table, Td, Th, Tracking, colMDL, cx } from "@/components/ui";
+import { BackLink, Badge, Card, Field, Input, LinkButton, PageHeader, Table, Td, Th, Tracking, colMDL, cx } from "@/components/ui";
 import { Stat } from "@/components/office/Stat";
-import { cancelEntryAction, cancelPayoutAction, recordReceiptAction, statementPaidAction } from "@/app/actions/accounts";
+import { cancelEntryAction, cancelPayoutAction, statementPaidAction } from "@/app/actions/accounts";
 import { PayoutForm } from "@/components/office/PayoutForm";
+import { ReceiptForm } from "@/components/office/ReceiptForm";
 import { formatPercent, summarize } from "@/lib/accounts";
 import { lastClosedMonth, loadAccounts, type ClientAccount } from "@/lib/clientAccounts";
 import { fmtDate, fmtDateTime, fmtMonth, isMonth, monthBounds, shiftMonth, todayMD } from "@/lib/dates";
-import { baniToInput, formatMDL } from "@/lib/money";
+import { formatMDL } from "@/lib/money";
 import { statementNumber } from "@/lib/statements";
 import { db } from "@/lib/db";
 import { VOLUME_ORDERS } from "@/lib/pricing";
@@ -38,11 +39,13 @@ export default async function ClientAccountPage({ params, searchParams }: { para
   const tl = await getTranslations("clients");
   const tc = await getTranslations("common");
   const locale = await getLocale();
-  const [[account], volumeZones, bank, statements, lastClosed] = await Promise.all([
+  const [[account], volumeZones, bank, statements, unpaid, lastClosed] = await Promise.all([
     loadAccounts({ id }),
     db.zone.findMany({ where: { volumePrice: { not: null } }, orderBy: { sortOrder: "asc" } }),
     db.client.findUnique({ where: { id }, select: { iban: true } }),
     db.statement.findMany({ where: { clientId: id }, orderBy: { month: "desc" }, take: 12, select: { id: true, month: true, year: true, seq: true, invoice: true, paidAt: true } }),
+    // All of them, also those older than the list above shows.
+    db.statement.findMany({ where: { clientId: id, paidAt: null, invoice: { gt: 0 } }, orderBy: { month: "asc" }, select: { id: true, month: true, invoice: true } }),
     lastClosedMonth(),
   ]);
   if (!account) notFound();
@@ -58,6 +61,11 @@ export default async function ClientAccountPage({ params, searchParams }: { para
   const here = `/clients/${client.id}/account`;
   const closedMonth = lastClosed !== null && month <= lastClosed;
   const statement = statements.find((x) => x.month === month);
+  const owed = Math.max(0, -balance);
+  // What was paid leaves the list, so the form starts again on what is left.
+  const receipt = (
+    <ReceiptForm key={`${owed} ${unpaid.map((x) => x.id).join(" ")}`} clientId={client.id} owed={owed} invoices={unpaid.map((x) => ({ id: x.id, month: fmtMonth(x.month, locale), amount: x.invoice }))} />
+  );
   const moves = s.receipts + s.compensations + s.corrections - s.reimbursed;
   const step = "grid h-9 w-9 place-items-center rounded-lg text-slate-600 transition-colors duration-150 hover:bg-slate-900/5 hover:text-slate-900";
 
@@ -132,12 +140,12 @@ export default async function ClientAccountPage({ params, searchParams }: { para
       {/* Mostly needed when the client owes us; otherwise it stays folded away. */}
       {balance < 0 ? (
         <Card title={t("receiptTitle")} className="mt-4" actions={<span className="text-sm font-medium text-red-700">{t("owesUsHint", { amount: formatMDL(-balance) })}</span>}>
-          <ReceiptForm clientId={client.id} owed={-balance} />
+          {receipt}
         </Card>
       ) : (
         <details className="group mt-3">
           <summary className="inline-flex cursor-pointer list-none text-sm font-medium text-brand-700 hover:underline group-open:mb-3 [&::-webkit-details-marker]:hidden">{t("receiptTitle")}</summary>
-          <Card><ReceiptForm clientId={client.id} owed={0} /></Card>
+          <Card>{receipt}</Card>
         </details>
       )}
 
@@ -244,28 +252,6 @@ export default async function ClientAccountPage({ params, searchParams }: { para
           </tr>
         </tfoot>
       </Table>
-    </>
-  );
-}
-
-/** Money the client paid us: by default what they owe. */
-async function ReceiptForm({ clientId, owed }: { clientId: string; owed: number }) {
-  const t = await getTranslations("account");
-  return (
-    <>
-      <ActionForm key={owed} action={recordReceiptAction} className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[10rem_14rem_1fr_auto]">
-        <input type="hidden" name="clientId" value={clientId} />
-        <Field label={t("amount")}><Input name="amount" inputMode="decimal" autoComplete="off" required defaultValue={owed > 0 ? baniToInput(owed) : ""} className="w-full tabular-nums" /></Field>
-        <Field label={t("method")}>
-          <Select name="method" defaultValue="TRANSFER">
-            <option value="TRANSFER">{t("receiptMethods.TRANSFER")}</option>
-            <option value="CASH">{t("receiptMethods.CASH")}</option>
-          </Select>
-        </Field>
-        <Field label={t("note")}><Input name="note" autoComplete="off" maxLength={500} /></Field>
-        <SubmitButton variant="secondary">{t("receiptButton")}</SubmitButton>
-      </ActionForm>
-      <p className="mt-3 text-sm text-slate-600">{t("receiptHint")}</p>
     </>
   );
 }

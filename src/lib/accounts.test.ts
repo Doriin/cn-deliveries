@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyVolume, awaitingBank, checkPayout, clientLedger, formatPercent, needsBankCheck, orderEffect, parsePercent, payableNow, splitPayout, summarize, type OrderRow, type PayoutRow } from "./accounts";
+import { applyVolume, awaitingBank, checkPayout, checkReceipt, clientLedger, formatPercent, needsBankCheck, orderEffect, parsePercent, payableNow, splitPayout, summarize, type OrderRow, type PayoutRow } from "./accounts";
 
 const order = (o: Partial<OrderRow> = {}): OrderRow => ({
   id: "o1", trackingNo: "CN-261201-0001", recipientName: "Ana", status: "DELIVERED", closedAt: new Date("2026-12-01T10:00:00Z"),
@@ -62,6 +62,23 @@ describe("checkPayout", () => {
   });
   it("refuses when the amount changed since it was shown, so a repeated tap pays once", () => {
     expect(checkPayout({ amount: 10_000, payable: 82_000, expected: 92_000 })).toBe("balanceChanged");
+  });
+});
+
+describe("checkReceipt", () => {
+  it("takes up to what the client owes in the balance", () => {
+    expect(checkReceipt({ amount: 7_000, balance: -7_000 })).toBeNull();
+    expect(checkReceipt({ amount: 3_000, balance: -7_000 })).toBeNull();
+  });
+  it("never turns a payment from the client into money we owe them", () => {
+    expect(checkReceipt({ amount: 7_001, balance: -7_000 })).toBe("receiptTooBig");
+    // A client on a monthly invoice: the invoice is not in the balance, so there is nothing to cover here.
+    expect(checkReceipt({ amount: 8_000, balance: 0 })).toBe("receiptTooBig");
+    expect(checkReceipt({ amount: 8_000, balance: 100_000 })).toBe("receiptTooBig");
+  });
+  it("refuses an empty or negative amount", () => {
+    expect(checkReceipt({ amount: 0, balance: -7_000 })).toBe("invalidAmount");
+    expect(checkReceipt({ amount: -1, balance: -7_000 })).toBe("invalidAmount");
   });
 });
 

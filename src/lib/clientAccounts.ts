@@ -1,6 +1,6 @@
 import type { EntryKind, PayoutMethod, Prisma, ShipmentStatus } from "@prisma/client";
 import { db } from "./db";
-import { ACCOUNT_STATUSES, applyVolume, awaitingBank, BANK_METHODS, checkPayout, clientLedger, closedAt, needsBankCheck, payableNow, splitPayout, type BookedItem, type Closed } from "./accounts";
+import { ACCOUNT_STATUSES, applyVolume, awaitingBank, BANK_METHODS, checkPayout, checkReceipt, clientLedger, closedAt, needsBankCheck, payableNow, splitPayout, type BookedItem, type Closed } from "./accounts";
 import { monthBounds, todayMD } from "./dates";
 import { bookMonth, firstOpenMonth, monthOver, type StatementSummary } from "./statements";
 import { cashHeld, lockCourier } from "./cash";
@@ -102,15 +102,15 @@ export function closeMonth(month: string, userId: string): Promise<string | null
   });
 }
 
-/** The client paid a statement's invoice, or the office takes that back. Returns an error key or null. */
-export async function setStatementPaid(id: string, paid: boolean, userId: string): Promise<string | null> {
-  const r = await db.statement.updateMany({ where: { id, paidAt: paid ? null : { not: null } }, data: paid ? { paidAt: new Date(), paidById: userId } : { paidAt: null, paidById: null } });
+/** The client paid a statement's invoice, or the office takes that back. Their balance stays as it is. Returns an error key or null. */
+export async function setStatementPaid(id: string, paid: boolean, userId: string, clientId?: string): Promise<string | null> {
+  const r = await db.statement.updateMany({ where: { id, clientId, paidAt: paid ? null : { not: null } }, data: paid ? { paidAt: new Date(), paidById: userId } : { paidAt: null, paidById: null } });
   return r.count ? null : "notFound";
 }
 
 /**
- * The office writes money in a client's account: a payment received from them, or a compensation for a lost parcel
- * (one per parcel). Returns an error key or null.
+ * The office writes money in a client's account: a payment received from them, up to what they owe there, or a compensation
+ * for a lost parcel (one per parcel). Returns an error key or null.
  */
 export function recordEntry(e: { clientId: string; kind: EntryKind; amount: number | null; method?: PayoutMethod | null; shipmentId?: string | null; note?: string | null; userId: string }): Promise<string | null> {
   return run(async (tx) => {
@@ -122,7 +122,13 @@ export function recordEntry(e: { clientId: string; kind: EntryKind; amount: numb
       if (s.status !== "LOST") throw new ActionError("notLost");
       const open = await tx.clientEntry.count({ where: { shipmentId: e.shipmentId, kind: "COMPENSATION", reversalOfId: null, reversedBy: null } });
       if (open > 0) throw new ActionError("alreadyCompensated");
-    } else if (e.method !== "CASH" && e.method !== "TRANSFER") throw new ActionError("methodRequired");
+    } else {
+      if (e.method !== "CASH" && e.method !== "TRANSFER") throw new ActionError("methodRequired");
+      const [account] = await loadAccounts({ id: e.clientId }, tx);
+      if (!account) throw new ActionError("notFound");
+      const err = checkReceipt({ amount: e.amount, balance: account.balance });
+      if (err) throw new ActionError(err);
+    }
     await tx.clientEntry.create({
       data: { clientId: e.clientId, kind: e.kind, amount: e.amount, method: e.kind === "RECEIPT" ? e.method : null, shipmentId: e.kind === "COMPENSATION" ? e.shipmentId : null, note: e.note || null, recordedById: e.userId },
     });

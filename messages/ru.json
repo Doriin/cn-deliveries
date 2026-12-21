@@ -221,7 +221,8 @@
     "notLost": "Компенсация записывается только для утерянной посылки.",
     "alreadyCompensated": "Для посылки уже есть компенсация.",
     "monthNotNext": "Месяцы закрываются по порядку. Обновите страницу.",
-    "monthNotOver": "Месяц ещё не закончился."
+    "monthNotOver": "Месяц ещё не закончился.",
+    "receiptTooBig": "Сумма больше долга клиента. Если он оплатил счёт, выберите счёт."
   },
   "sheetErrors": {
     "missing_recipientName": "Не указано имя получателя",
@@ -1314,7 +1315,7 @@
     "receiptTitle": "Оплата от клиента",
     "owesUsHint": "Клиент должен нам {amount}",
     "receiptButton": "Записать оплату",
-    "receiptHint": "Для тарифов, которые не покрыли полученные деньги. Сумма увеличивает остаток клиента.",
+    "receiptHint": "Сумма уменьшает долг клиента и не может быть больше него.",
     "receiptMethods": {
       "CASH": "Наличные",
       "TRANSFER": "Банковский перевод"
@@ -1331,7 +1332,14 @@
     "receiptFromYou": "Оплата от вас",
     "compensation": "Компенсация",
     "receiptCancelled": "Оплата отменена",
-    "compensationCancelled": "Компенсация отменена"
+    "compensationCancelled": "Компенсация отменена",
+    "receiptFor": "За что оплата",
+    "receiptForBalance": "Долг по остатку: {amount}",
+    "receiptForInvoice": "{month}: {amount}",
+    "receiptInvoiceButton": "Счёт оплачен",
+    "receiptInvoiceHint": "Счёт отмечается оплаченным. Остаток клиента не меняется.",
+    "receiptNothing": "У клиента нет неоплаченных счетов и долгов. Счёт за месяц появляется после закрытия месяца.",
+    "receiptInvoices": "Неоплаченные счета"
   },
   "portal": {
     "personalDataRemoved": "Данные получателя удалены {date}: мы храним их 12 месяцев после закрытия заказа.",

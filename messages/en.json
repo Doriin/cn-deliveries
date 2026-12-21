@@ -221,7 +221,8 @@
     "notLost": "A compensation is only for a lost parcel.",
     "alreadyCompensated": "This parcel already has a compensation.",
     "monthNotNext": "Months close in order. Reload the page.",
-    "monthNotOver": "The month is not over yet."
+    "monthNotOver": "The month is not over yet.",
+    "receiptTooBig": "The amount is more than the client owes in the balance. If they paid an invoice, choose the invoice."
   },
   "sheetErrors": {
     "missing_recipientName": "Recipient name is missing",
@@ -1314,7 +1315,7 @@
     "receiptTitle": "Payment received from the client",
     "owesUsHint": "The client owes us {amount}",
     "receiptButton": "Record the payment",
-    "receiptHint": "For fees the collected money did not cover. It raises the client's balance.",
+    "receiptHint": "The amount lowers the client's debt and cannot be more than it.",
     "receiptMethods": {
       "CASH": "Cash",
       "TRANSFER": "Bank transfer"
@@ -1331,7 +1332,14 @@
     "receiptFromYou": "Payment from you",
     "compensation": "Compensation",
     "receiptCancelled": "Payment received, cancelled",
-    "compensationCancelled": "Compensation cancelled"
+    "compensationCancelled": "Compensation cancelled",
+    "receiptFor": "What the payment is for",
+    "receiptForBalance": "Debt in the balance: {amount}",
+    "receiptForInvoice": "{month}: {amount}",
+    "receiptInvoiceButton": "The invoice is paid",
+    "receiptInvoiceHint": "The invoice is marked as paid. The client's balance stays the same.",
+    "receiptNothing": "The client has no unpaid invoices and owes us nothing. A month's invoice appears once the month is closed.",
+    "receiptInvoices": "Unpaid invoices"
   },
   "portal": {
     "personalDataRemoved": "The recipient's details were removed on {date}: we keep them for 12 months after the order closes.",

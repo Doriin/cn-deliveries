@@ -221,7 +221,8 @@
     "notLost": "Despăgubirea se scrie doar pentru un colet pierdut.",
     "alreadyCompensated": "Coletul are deja o despăgubire.",
     "monthNotNext": "Lunile se închid în ordine. Reîncărcați pagina.",
-    "monthNotOver": "Luna nu s-a terminat încă."
+    "monthNotOver": "Luna nu s-a terminat încă.",
+    "receiptTooBig": "Suma este mai mare decât datoria clientului din sold. Dacă a plătit o factură, alegeți factura."
   },
   "sheetErrors": {
     "missing_recipientName": "Lipsește numele destinatarului",
@@ -1314,7 +1315,7 @@
     "receiptTitle": "Plată primită de la client",
     "owesUsHint": "Clientul ne datorează {amount}",
     "receiptButton": "Înregistrează plata",
-    "receiptHint": "Pentru tarifele pe care încasările nu le-au acoperit. Suma îi crește soldul clientului.",
+    "receiptHint": "Suma scade datoria clientului și nu poate fi mai mare decât ea.",
     "receiptMethods": {
       "CASH": "Numerar",
       "TRANSFER": "Transfer bancar"
@@ -1331,7 +1332,14 @@
     "receiptFromYou": "Plată primită de la dvs.",
     "compensation": "Despăgubire",
     "receiptCancelled": "Plată primită anulată",
-    "compensationCancelled": "Despăgubire anulată"
+    "compensationCancelled": "Despăgubire anulată",
+    "receiptFor": "Pentru ce a plătit",
+    "receiptForBalance": "Datoria din sold: {amount}",
+    "receiptForInvoice": "{month}: {amount}",
+    "receiptInvoiceButton": "Factura e plătită",
+    "receiptInvoiceHint": "Factura se marchează plătită. Soldul clientului rămâne același.",
+    "receiptNothing": "Clientul nu are facturi neplătite și nu ne datorează nimic. Factura unei luni apare după închiderea lunii.",
+    "receiptInvoices": "Facturi neplătite"
   },
   "portal": {
     "personalDataRemoved": "Datele destinatarului au fost șterse pe {date}: le păstrăm 12 luni după închiderea comenzii.",

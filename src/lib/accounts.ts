@@ -30,8 +30,8 @@ export type OrderRow = {
 export type PayoutRow = { id: string; amount: number; createdAt: Date };
 
 /**
- * Money the office writes in the account: a payment received from the client (RECEIPT) or a compensation for a lost parcel
- * (COMPENSATION). Both raise what we owe the client. A cancelled one is a second row with the opposite amount.
+ * Money the office writes in the account: a payment received from the client for what they owe there (RECEIPT, see
+ * `checkReceipt`) or a compensation for a lost parcel (COMPENSATION). Both raise what we owe the client. A cancelled one is a second row with the opposite amount.
  */
 export type EntryRow = { id: string; kind: EntryKind; amount: number; createdAt: Date };
 
@@ -113,6 +113,16 @@ export function checkPayout(i: { amount: number; payable: number; expected: numb
   if (i.payable !== i.expected) return "balanceChanged";
   if (i.amount > i.payable) return "payoutTooBig";
   return null;
+}
+
+/**
+ * Whether money received from a client may go into their balance: only what they owe there. More than that would become money
+ * we owe them, which drivers are then asked to hand over. An invoice is outside the balance: it is paid on its statement
+ * (`setStatementPaid`). Returns an error key or null.
+ */
+export function checkReceipt(i: { amount: number; balance: number }): string | null {
+  if (i.amount <= 0) return "invalidAmount";
+  return i.amount > Math.max(0, -i.balance) ? "receiptTooBig" : null;
 }
 
 export type LedgerLine<P extends PayoutRow = PayoutRow, E extends EntryRow = EntryRow> = { id: string; at: Date; change: number; balance: number } & (

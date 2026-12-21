@@ -69,12 +69,16 @@ export async function cancelPayoutAction(_: FormState, form: FormData): Promise<
   return { ok: true };
 }
 
-/** The office received money from a client (a negative balance paid back). */
+/** The office received money from a client: for one of their invoices (`for`: its statement) or for what they owe in the balance. */
 export async function recordReceiptAction(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser(OFFICE_ROLES);
   const clientId = str(form, "clientId") ?? "";
-  const err = await recordEntry({ clientId, kind: "RECEIPT", amount: parseMDL(str(form, "amount") ?? ""), method: str(form, "method") as PayoutMethod, note: str(form, "note"), userId: user.id });
-  revalidatePath(`/clients/${clientId}/account`);
+  const invoice = str(form, "for");
+  const err =
+    invoice && invoice !== "balance"
+      ? await setStatementPaid(invoice, true, user.id, clientId)
+      : await recordEntry({ clientId, kind: "RECEIPT", amount: parseMDL(str(form, "amount") ?? ""), method: str(form, "method") as PayoutMethod, note: str(form, "note"), userId: user.id });
+  revalidatePath("/", "layout");
   return err ? { error: err } : { ok: true };
 }
 

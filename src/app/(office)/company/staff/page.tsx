@@ -6,7 +6,7 @@ import { CompanyHead } from "@/components/company/CompanyHead";
 import { Expires } from "@/components/company/Expires";
 import { Badge, Card, EmptyState, LinkButton, Table, Td, Th, cx } from "@/components/ui";
 import { requireUser, OFFICE_ROLES } from "@/lib/auth";
-import { currentDocuments, expiry, leaveStatus, salaryMonths } from "@/lib/company";
+import { currentDocuments, expiry, leaveStatus, salaryFor, salaryMonths } from "@/lib/company";
 import { visibleDocuments } from "@/lib/companyData";
 import { fmtDate, fmtDayShort, todayMD } from "@/lib/dates";
 import { db } from "@/lib/db";
@@ -28,11 +28,12 @@ export default async function StaffPage() {
   const rows = employees
     .map((e) => {
       const left = !!e.leftAt && e.leftAt.toISOString().slice(0, 10) < today;
-      const own = salaryMonths(rates.filter((r) => r.employeeId === e.id), entries.filter((x) => x.employeeId === e.id), thisMonth, e.leftAt?.toISOString().slice(0, 7));
+      const agreed = rates.filter((r) => r.employeeId === e.id);
+      const own = salaryMonths(agreed, entries.filter((x) => x.employeeId === e.id), thisMonth, e);
       const warn = left ? null : visibleDocuments(currentDocuments(e.documents), user.role)
         .filter((d) => ["soon", "expired"].includes(expiry(d.expiresAt)))
         .sort((a, b) => a.expiresAt!.getTime() - b.expiresAt!.getTime())[0] ?? null;
-      return { ...e, left, warn, leave: leaveStatus(e.leaves, e.leaveDays, today), salary: own.find((m) => m.month === thisMonth)?.salary ?? 0, owed: own.reduce((a, m) => a + m.left, 0) };
+      return { ...e, left, warn, leave: leaveStatus(e.leaves, e.leaveDays, today), salary: left ? 0 : salaryFor(agreed, thisMonth), owed: own.reduce((a, m) => a + m.left, 0) };
     })
     .sort((a, b) => Number(a.left) - Number(b.left));
   const add = <LinkButton href="/company/staff/new"><Plus className="h-4 w-4" aria-hidden />{t("staffNew")}</LinkButton>;

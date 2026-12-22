@@ -76,6 +76,8 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
   /** Steps still in force; steps undone by the office only show in the history. */
   const active = s.events.filter((e) => !e.undoneAt);
   const undo = undoTarget(s.events, s.status);
+  /** What the client was given for a lost parcel, bani: goes away if the parcel turns out not to be lost. */
+  const compensation = s.status === "LOST" ? s.entries[0]?.amount ?? 0 : 0;
   const codPaid = s.codPayments.reduce((a, p) => a + p.amount, 0);
   // What the client's sheet says now against the order, while a change made after pickup waits for the office: field → [order, sheet].
   const sheetNow = s.sheetIssue === "CHANGED" && s.sheetPending ? (s.sheetPending as SheetSnapshot) : null;
@@ -139,7 +141,7 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
 
       {waiting.map((w) => (
         <LateCheck
-          key={w.last.id} waiting={w} codAmount={s.codAmount} moves={s.courierId !== w.last.userId} t={t} ts={ts} tr={tr} tc={tc} locale={locale}
+          key={w.last.id} waiting={w} codAmount={s.codAmount} moves={s.courierId !== w.last.userId} compensation={compensation} t={t} ts={ts} tr={tr} tc={tc} locale={locale}
           now={[
             ts(s.status) + (s.statusReason ? ` · ${tr(s.statusReason)}` : ""),
             active[0] && [fmt(active[0].createdAt), active[0].user?.name].filter(Boolean).join(" · "),
@@ -306,7 +308,7 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
           <Card title={next.length ? t("nextStep") : t("currentStatus")}>
             <StatusChanger key={s.status} id={s.id} next={next} today={todayMD()} />
             {/* Keyed by the step, so after an undo the form starts closed and empty for the step before. */}
-            {undo && <UndoStep key={undo.event.id} shipmentId={s.id} eventId={undo.event.id} step={ts(undo.event.toStatus)} back={ts(undo.back)} t={t} />}
+            {undo && <UndoStep key={undo.event.id} shipmentId={s.id} eventId={undo.event.id} step={ts(undo.event.toStatus)} back={ts(undo.back)} compensation={compensation} t={t} />}
           </Card>
 
           {s.status === "LOST" && (

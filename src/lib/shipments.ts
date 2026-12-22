@@ -1,11 +1,12 @@
-import { Prisma, type ChangeKind, type FeeMode, type LateDecision, type LateStep, type PaymentMethod, type Shipment, type ShipmentSource, type ShipmentStatus, type ShipmentType } from "@prisma/client";
+import { Prisma, type ChangeKind, type CodPayment, type FeeMode, type LateDecision, type LateStep, type PaymentMethod, type Shipment, type ShipmentSource, type ShipmentStatus, type ShipmentType } from "@prisma/client";
 import { db } from "./db";
 import { calculateFee, volumeFee } from "./pricing";
 import { checkCodPayment, FINAL_STATUSES, TRANSITIONS, validateTransition, wasPickedUp } from "./status";
 import { normalizeLocality } from "./text";
 import { nextTrackingNo } from "./tracking";
-import { checkDetailsChange, checkPaymentChange, DETAIL_FIELDS, deliveryPayments, diffDetails, keepsFees, LATE_UNDO_REASON, undoTarget, type PaymentValues } from "./corrections";
-import { lockCourier, lockShipment } from "./locks";
+import { checkCodChange, checkPaymentChange, DETAIL_FIELDS, deliveryPayments, diffDetails, keepsFees, LATE_UNDO_REASON, undoTarget, type PaymentValues } from "./corrections";
+import { reverseEntry } from "./clientEntries";
+import { lockClient, lockCourier, lockShipment } from "./locks";
 import type { Send } from "./formSend";
 
 type Tx = Prisma.TransactionClient;
@@ -119,7 +120,8 @@ export async function createShipment(
  * Saves corrected order details. Every changed field is written into the order's history. Throws ActionError.
  * `details` can be worked out from the order as it is at that moment (and may throw ActionError to refuse).
  * `version` is the order's `updatedAt` (ms) as the person saw it: a save over changes made meanwhile is refused.
- * The order keeps the fee it was charged unless the client, zone or weight changed or another fee was typed.
+ * The order keeps the fee it was charged unless the client, zone or weight changed or another fee was typed. A new COD on a
+ * delivered order corrects its payment too (`checkCodChange()`).
  * `also`: how the history names the change (a client's sheet), and more fields to save with it.
  */
 export async function updateShipment(
@@ -131,7 +133,7 @@ export async function updateShipment(
 ) {
   return db.$transaction(async (tx) => {
     await lockShipment(tx, id);
-    const current = await tx.shipment.findUniqueOrThrow({ where: { id }, include: { codPayments: { select: { amount: true } } } });
+    const current = await tx.shipment.findUniqueOrThrow({ where: { id } });
     if (version != null && current.updatedAt.getTime() !== version) throw new ActionError("changedMeanwhile");
     // Cleared after 12 months (src/lib/retention.ts): an edit would have to type the removed details in again.
     if (current.personalDataRemovedAt) throw new ActionError("personalDataRemoved");
@@ -141,8 +143,7 @@ export async function updateShipment(
       ? { ...built, deliveryFee: current.deliveryFee, volumeFee: current.volumeFee, feeOverridden: current.feeOverridden }
       : built;
     if (data.courierId !== current.courierId) await checkCourier(tx, data.courierId);
-    const err = checkDetailsChange({ status: current.status, codAmount: data.codAmount, paid: current.codPayments.reduce((a, p) => a + p.amount, 0) });
-    if (err) throw new ActionError(err);
+    if (data.codAmount !== current.codAmount) await codChangeTx(tx, current, data.codAmount, userId);
     const changed = diffDetails(current, data, DETAIL_FIELDS);
     const saved = await tx.shipment.update({
       where: { id },
@@ -153,6 +154,28 @@ export async function updateShipment(
       await tx.shipmentChange.create({ data: { shipmentId: id, kind: also.kind ?? "DETAILS", data: await readableIds(changed, tx), userId: userId ?? null } });
     }
     return saved;
+  });
+}
+
+/** What a corrected COD does to the payments of an order; refuses it when they cannot follow. */
+async function codChangeTx(tx: Tx, s: Shipment, codAmount: number, userId?: string | null) {
+  const load = () => tx.codPayment.findMany({ where: { shipmentId: s.id } });
+  // Waits for a cash handover in progress, then reads again: the payment may be in it.
+  for (const courierId of [...new Set((await load()).flatMap((p) => p.courierId ?? []))].sort()) await lockCourier(tx, courierId);
+  const payments = await load();
+  const { error, payment } = checkCodChange({ status: s.status, before: s.codAmount, after: codAmount, payments });
+  if (error) throw new ActionError(error);
+  const old = payment && payments.find((p) => p.id === payment.id);
+  if (old) await savePayment(tx, old, payment.amount > 0 ? { amount: payment.amount, method: old.method, receiptNo: old.receiptNo } : null, userId);
+}
+
+/** Writes a corrected payment, or deletes it (`next` null), with the change in the order's history. */
+async function savePayment(tx: Tx, pay: CodPayment, next: PaymentValues | null, userId?: string | null) {
+  const before: PaymentValues = { amount: pay.amount, method: pay.method, receiptNo: pay.receiptNo };
+  if (next) await tx.codPayment.update({ where: { id: pay.id }, data: next });
+  else await tx.codPayment.delete({ where: { id: pay.id } });
+  await tx.shipmentChange.create({
+    data: { shipmentId: pay.shipmentId, kind: next ? "PAYMENT_EDITED" : "PAYMENT_DELETED", data: next ? { before, after: next } : { before }, userId: userId ?? null },
   });
 }
 
@@ -432,7 +455,8 @@ export function scheduleShipment(id: string, data: { desiredDate: Date | null; c
 
 /**
  * Corrects or deletes (`next: null`) a COD payment entered by mistake. Cash the office already received keeps its amount
- * and method; a delivered order keeps enough COD. The change is written into the order's history. Returns an error key or null.
+ * and method; a delivered order keeps enough COD, and no payment is raised above the COD. The change is written into the
+ * order's history. Returns an error key or null.
  */
 export function fixPayment(p: { paymentId: string; next: PaymentValues | null; userId?: string | null }): Promise<string | null> {
   return run(async (tx) => {
@@ -448,14 +472,8 @@ export function fixPayment(p: { paymentId: string; next: PaymentValues | null; u
     const paidOthers = pay.shipment.codPayments.filter((x) => x.id !== pay.id).reduce((a, x) => a + x.amount, 0);
     const err = checkPaymentChange({ current, next, handedOver: !!pay.handoverId, confirmed: !!pay.confirmedAt, status: pay.shipment.status, codAmount: pay.shipment.codAmount, paidOthers });
     if (err) throw new ActionError(err);
-    if (!next) {
-      await tx.codPayment.delete({ where: { id: pay.id } });
-      await tx.shipmentChange.create({ data: { shipmentId: pay.shipmentId, kind: "PAYMENT_DELETED", data: { before: current }, userId: p.userId ?? null } });
-      return;
-    }
-    if (next.amount === current.amount && next.method === current.method && next.receiptNo === current.receiptNo) return;
-    await tx.codPayment.update({ where: { id: pay.id }, data: next });
-    await tx.shipmentChange.create({ data: { shipmentId: pay.shipmentId, kind: "PAYMENT_EDITED", data: { before: current, after: next }, userId: p.userId ?? null } });
+    if (next && next.amount === current.amount && next.method === current.method && next.receiptNo === current.receiptNo) return;
+    await savePayment(tx, pay, next, p.userId);
   });
 }
 
@@ -476,7 +494,8 @@ export async function resolveSheetIssue(id: string): Promise<void> {
  * Office correction for a status set by mistake: the latest step is marked undone (it stays in the history, crossed out,
  * with who and why) and the order goes back to the step before. The only status change outside changeStatus().
  * `eventId` is the step the office saw; if another step came meanwhile nothing is undone. Undoing a delivery deletes the
- * payments taken with it, unless the office already received that cash; undoing a postponement clears its date.
+ * payments taken with it, unless the office already received that cash; undoing a lost parcel cancels its compensation, because
+ * the COD can be owed to the client again; undoing a postponement clears its date.
  */
 export function undoLastStatus(u: UndoInput): Promise<string | null> {
   return run((tx) => undoTx(tx, u));
@@ -498,12 +517,13 @@ async function undoTx(tx: Tx, u: UndoInput): Promise<void> {
     for (const courierId of [...new Set(found.map((p) => p.courierId).filter((c): c is string => !!c))].sort()) await lockCourier(tx, courierId);
     // Read again under the couriers' locks: cash received meanwhile stays.
     const payments = deliveryPayments(target.event, await tx.codPayment.findMany({ where: { id: { in: found.map((p) => p.id) } } }));
-    for (const p of payments) {
-      await tx.codPayment.delete({ where: { id: p.id } });
-      await tx.shipmentChange.create({
-        data: { shipmentId: s.id, kind: "PAYMENT_DELETED", data: { before: { amount: p.amount, method: p.method, receiptNo: p.receiptNo } }, userId: u.userId ?? null },
-      });
-    }
+    for (const p of payments) await savePayment(tx, p, null, u.userId);
+  }
+  if (target.event.toStatus === "LOST") {
+    // Locked first: a colleague may be writing the compensation right now.
+    await lockClient(tx, s.clientId);
+    const paid = await tx.clientEntry.findFirst({ where: { shipmentId: s.id, kind: "COMPENSATION", reversalOfId: null, reversedBy: null } });
+    if (paid) await reverseEntry(tx, paid, { note: reason === LATE_UNDO_REASON ? null : reason, userId: u.userId ?? null });
   }
   await tx.statusEvent.update({ where: { id: target.event.id }, data: { undoneAt: new Date(), undoneById: u.userId ?? null, undoReason: reason } });
   await tx.shipment.update({

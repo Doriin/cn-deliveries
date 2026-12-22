@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { requireUser, OFFICE_ROLES } from "@/lib/auth";
 import { extractTracking } from "@/lib/courier";
 import { scanStep } from "@/lib/shipments";
-import { STATUSES } from "@/lib/status";
+import { STATUSES, wasPickedUp } from "@/lib/status";
 
 /**
  * `current`: the parcel's status when the scan failed. `movedFrom`: the courier the parcel had before this scan gave it to
@@ -27,13 +27,14 @@ export type ScanResult = {
 export async function scanApply(input: { code: string; to: string; courierId: string }): Promise<ScanResult> {
   const user = await requireUser(OFFICE_ROLES);
   const trackingNo = extractTracking(input.code) ?? input.code.trim().toUpperCase();
-  const s = await db.shipment.findUnique({ where: { trackingNo } });
+  const s = await db.shipment.findUnique({ where: { trackingNo }, include: { events: { select: { toStatus: true, undoneAt: true } } } });
   if (!s) return { ok: false, trackingNo, error: "notFound" };
   const to = STATUSES.includes(input.to as ShipmentStatus) ? (input.to as ShipmentStatus) : null;
   const skipped = to === s.status; // scanned twice: not an error
   const step = to && !skipped ? to : null;
   // A parcel brought in straight from the sender is picked up and at the warehouse in one scan.
-  const via = step === "AT_WAREHOUSE" && (s.status === "NEW" || s.status === "CONFIRMED") ? "PICKED_UP" : undefined;
+  const atSender = s.status === "NEW" || s.status === "CONFIRMED" || (s.status === "ON_HOLD" && !wasPickedUp(s.events));
+  const via = step === "AT_WAREHOUSE" && atSender ? "PICKED_UP" : undefined;
   const r = await scanStep({ shipmentId: s.id, to: step, via, courierId: input.courierId || null, userId: user.id });
   revalidatePath("/shipments");
   const base = { trackingNo, id: s.id, recipient: s.recipientName };

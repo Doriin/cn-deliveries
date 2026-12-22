@@ -283,6 +283,16 @@ Agreed with the owner: steps on a parcel already with the driver work without si
 - Verified in the browser on a copy of the database with a production build, the server stopped or frozen: opening the app and a parcel, delivering, reopening with unsent steps, automatic sending, slow answer saved once, taking back, amount / status / driver changed meanwhile and both decisions, depot actions with unsent steps, sign-out; ro/ru/en. 426 tests, typecheck and production build pass.
 - Not verified: real phones (Android and iPhone, installed on the home screen).
 
+## Money fixes from the test round (2026-12-22)
+- [x] Undoing "Pierdut" cancels the order's compensation in the same step (`undoTx()`), also when the driver's version wins in "De verificat". Entries are reversed through `reverseEntry()` (`src/lib/clientEntries.ts`).
+- [x] A COD payment is never raised above the COD (`paymentOverCod`). On a delivered order a corrected COD takes its one payment with it (`checkCodChange()`), unless the cash was handed in or the bank confirmed it; the edit form says so while typing. Before delivery the COD cannot go below what was collected.
+- [x] An order blocked before pickup can only be confirmed, picked up or cancelled (`allowedNext()`), so no return is charged. The driver sees the sender and "Am ridicat coletul"; a warehouse scan picks it up first.
+- [x] Client portal: a payment cancelled in a later month stays in both months, as on the statements (`withoutCancelled()`).
+- [x] Zones: a locality of another zone moves only after a tick that names its zone and price (`placeLocalities()`); it keeps its name.
+- [x] Salaries: the months an employee was hired and left in are owed by calendar days worked, nothing before or after (`salaryMonths()`).
+- Database tests: `src/lib/corrections.db.test.ts` (with `TEST_DATABASE_URL`, like the others).
+- Verified on a copy of the database: 452 tests, typecheck, production build; each fix in the browser, ro/ru/en, desktop and phone width.
+
 ## Phase 3 — Clients & recipients
 - [x] Public tracking page (built early, see design pass)
 - [x] COD payouts & monthly statements (office side, see Client accounts)

@@ -69,9 +69,28 @@ describe("salaryMonths", () => {
     expect(months.map((m) => [m.month, m.salary])).toEqual([["2026-12", 1_500_000], ["2026-11", 1_000_000], ["2026-10", 1_000_000]]);
   });
   it("stops at the month they left, but keeps money recorded later", () => {
-    expect(salaryMonths([rate("2026-09", 1_000_000)], [], "2026-12", "2026-10").map((m) => m.month)).toEqual(["2026-10", "2026-09"]);
-    const late = salaryMonths([rate("2026-10", 1_000_000)], [entry("2026-11", "BONUS", 100)], "2026-12", "2026-10");
+    expect(salaryMonths([rate("2026-09", 1_000_000)], [], "2026-12", { leftAt: d("2026-10-31") }).map((m) => m.month)).toEqual(["2026-10", "2026-09"]);
+    const late = salaryMonths([rate("2026-10", 1_000_000)], [entry("2026-11", "BONUS", 100)], "2026-12", { leftAt: d("2026-10-31") });
     expect(late.map((m) => [m.month, m.salary])).toEqual([["2026-11", 0], ["2026-10", 1_000_000]]);
+  });
+  it("counts the first and the last month by the days worked, both ends included", () => {
+    const months = salaryMonths([rate("2026-09", 1_000_000)], [], "2026-12", { hiredAt: d("2026-10-20"), leftAt: d("2026-11-15") });
+    expect(months.map((m) => [m.month, m.salary, m.days])).toEqual([["2026-11", 500_000, { worked: 15, of: 30 }], ["2026-10", 387_097, { worked: 12, of: 31 }]]);
+  });
+  it("hired and gone in the same month", () => {
+    const [m] = salaryMonths([rate("2026-11", 900_000)], [], "2026-12", { hiredAt: d("2026-11-10"), leftAt: d("2026-11-12") });
+    expect(m).toMatchObject({ month: "2026-11", salary: 90_000, days: { worked: 3, of: 30 } });
+  });
+  it("owes the whole salary for a month worked from its first to its last day", () => {
+    const months = salaryMonths([rate("2026-10", 1_000_000)], [], "2026-12", { hiredAt: d("2026-10-01"), leftAt: d("2026-11-30") });
+    expect(months.map((m) => [m.month, m.salary, m.days])).toEqual([["2026-11", 1_000_000, null], ["2026-10", 1_000_000, null]]);
+  });
+  it("owes nothing before the hire month, but keeps an advance given then", () => {
+    const work = { hiredAt: d("2026-12-01") };
+    expect(salaryMonths([rate("2026-08", 1_000_000)], [], "2026-12", work).map((m) => m.month)).toEqual(["2026-12"]);
+    const early = salaryMonths([rate("2026-08", 1_000_000)], [entry("2026-11", "ADVANCE", 200_000)], "2026-12", work);
+    expect(early.map((m) => [m.month, m.salary, m.left])).toEqual([["2026-12", 1_000_000, 1_000_000], ["2026-11", 0, -200_000]]);
+    expect(salaryMonths([rate("2026-12", 1_000_000)], [], "2026-12", { hiredAt: d("2027-01-10") })).toEqual([]);
   });
   it("is empty until a salary or a payment exists", () => {
     expect(salaryMonths([], [], "2026-12")).toEqual([]);

@@ -47,10 +47,17 @@ export const PICKED_UP_STATUSES: ShipmentStatus[] = ["PICKED_UP", "AT_WAREHOUSE"
 export const wasPickedUp = (events: { toStatus: ShipmentStatus; undoneAt: Date | null }[]): boolean =>
   events.some((e) => !e.undoneAt && PICKED_UP_STATUSES.includes(e.toStatus));
 
-/** The statuses an order can move to. A blocked parcel that was already picked up can no longer be cancelled or confirmed. */
+/** Where a blocked parcel can go while it is still at its sender. */
+const HELD_AT_SENDER: ShipmentStatus[] = ["CONFIRMED", "PICKED_UP", "CANCELLED"];
+
+/**
+ * The statuses an order can move to. A blocked parcel that was already picked up can no longer be cancelled or confirmed; one
+ * that never was can only be confirmed, picked up or cancelled: it cannot come back, and no return is charged for it.
+ */
 export function allowedNext(from: ShipmentStatus, pickedUp: boolean): ShipmentStatus[] {
   const next = TRANSITIONS[from];
-  return from === "ON_HOLD" && pickedUp ? next.filter((s) => s !== "CANCELLED" && s !== "CONFIRMED") : next;
+  if (from !== "ON_HOLD") return next;
+  return next.filter((s) => (pickedUp ? s !== "CANCELLED" && s !== "CONFIRMED" : HELD_AT_SENDER.includes(s)));
 }
 
 /**
@@ -149,7 +156,10 @@ export type TransitionInput = {
 /** Returns an i18n error key (under `errors.`) or null when the transition is allowed. */
 export function validateTransition(i: TransitionInput): string | null {
   if (i.from === i.to) return "sameStatus";
-  if (!allowedNext(i.from, !!i.pickedUp).includes(i.to)) return i.to === "CANCELLED" && i.pickedUp ? "cancelAfterPickup" : "invalidTransition";
+  if (!allowedNext(i.from, !!i.pickedUp).includes(i.to)) {
+    if (i.to === "CANCELLED" && i.pickedUp) return "cancelAfterPickup";
+    return TRANSITIONS[i.from].includes(i.to) && !i.pickedUp ? "notPickedUp" : "invalidTransition";
+  }
   const reasons = reasonsFor(i.to);
   if (reasons.length > 0 && (!i.reason || !reasons.includes(i.reason))) return "reasonRequired";
   if (i.to === "POSTPONED" && !i.newDate) return "dateRequired";

@@ -5,7 +5,7 @@ import { date, int, str } from "./form";
 import { answerOnce, readSend, type Send } from "./formSend";
 import { parseMDL } from "./money";
 import { ActionError, keepSend, recordCodAndChangeStatus, run } from "./shipments";
-import { STATUSES } from "./status";
+import { STATUSES, wasPickedUp } from "./status";
 import type { StepAnswer } from "./unsent";
 import { deleteFiles, saveDataUrl, saveImageFile } from "./uploads";
 
@@ -35,7 +35,7 @@ async function saveStep(userId: string, form: FormData, send: Send | null): Prom
   const to = statusIn(form, "to");
   const seen = statusIn(form, "seen");
   if (!to) return { error: "invalidTransition" };
-  const s = await db.shipment.findUnique({ where: { id: str(form, "id") ?? "" }, include: { codPayments: { select: { amount: true } } } });
+  const s = await db.shipment.findUnique({ where: { id: str(form, "id") ?? "" }, include: { codPayments: { select: { amount: true } }, events: { select: { toStatus: true, undoneAt: true } } } });
   if (!s) return { error: "notFound" };
 
   const late = str(form, "late") === "1";
@@ -44,7 +44,7 @@ async function saveStep(userId: string, form: FormData, send: Send | null): Prom
   const photo = form.get("photo");
   const signature = form.get("signature");
   const receivedBy = str(form, "receivedBy");
-  const steps = courierSteps(s.status, to);
+  const steps = courierSteps(s.status, to, wasPickedUp(s.events));
 
   // COD is collected together with the delivery, exactly the amount the driver saw on the screen.
   const due = to === "DELIVERED" ? Math.max(0, s.codAmount - s.codPayments.reduce((a, p) => a + p.amount, 0)) : 0;

@@ -2,7 +2,7 @@
 
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import type { Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
@@ -13,6 +13,7 @@ import { cashHeld } from "@/lib/cash";
 import { parseMDL } from "@/lib/money";
 import { FINAL_STATUSES } from "@/lib/status";
 import { normalizeLocality, normalizePhone } from "@/lib/text";
+import { placeLocalities, zoneName } from "@/lib/zones";
 import type { FormState } from "@/components/ActionForm";
 
 export async function saveZone(_: FormState, form: FormData): Promise<FormState> {
@@ -35,24 +36,20 @@ export async function saveZone(_: FormState, form: FormData): Promise<FormState>
     includedKg: int(form, "includedKg", 5),
     sortOrder: int(form, "sortOrder", 0),
   };
-  const zone = id
-    ? await db.zone.update({ where: { id }, data })
-    : await db.zone.create({ data: { ...data, code: normalizeLocality(nameRo).replace(/\s+/g, "_").toUpperCase() || `ZONE_${Date.now()}` } });
-
-  const names = (str(form, "localities") ?? "")
-    .split(/[\n,;]+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const seen = new Set<string>();
+  // A locality belongs to one zone: typed here, it moves from the other one, once the person confirmed it.
+  const known = await db.locality.findMany({ include: { zone: true } });
+  const typed = (str(form, "localities") ?? "").split(/[\n,;]+/);
+  const { rows, elsewhere } = placeLocalities(typed, known, id, (str(form, "move") ?? "").split("\n"));
+  if (elsewhere.length > 0) {
+    const locale = await getLocale();
+    return { error: "localityElsewhere", details: elsewhere.map((l) => `${l.name}: ${zoneName(l.zone, locale)}`) };
+  }
   await db.$transaction(async (tx) => {
-    await tx.locality.deleteMany({ where: { zoneId: zone.id } });
-    for (const name of names) {
-      const key = normalizeLocality(name);
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
-      // A locality belongs to one zone: moving it here removes it from any other zone.
-      await tx.locality.upsert({ where: { key }, create: { key, name, zoneId: zone.id }, update: { name, zoneId: zone.id } });
-    }
+    const zone = id
+      ? await tx.zone.update({ where: { id }, data })
+      : await tx.zone.create({ data: { ...data, code: normalizeLocality(nameRo).replace(/\s+/g, "_").toUpperCase() || `ZONE_${Date.now()}` } });
+    await tx.locality.deleteMany({ where: { OR: [{ zoneId: zone.id }, { key: { in: rows.map((r) => r.key) } }] } });
+    await tx.locality.createMany({ data: rows.map((r) => ({ ...r, zoneId: zone.id })) });
   });
   revalidatePath("/settings/zones");
   return { ok: true };

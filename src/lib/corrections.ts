@@ -7,7 +7,7 @@ export type PaymentValues = { amount: number; method: PaymentMethod; receiptNo: 
 /**
  * Whether a recorded payment may change to `next` (null = deleted). Returns an error key (under `errors.`) or null.
  * Cash the office already received, and a card or transfer payment it confirmed with the bank, keep their amount and method;
- * a delivered order keeps enough COD to cover it.
+ * a delivered order keeps enough COD to cover it, and a payment is never raised above the COD.
  */
 export function checkPaymentChange(i: {
   current: PaymentValues;
@@ -29,13 +29,29 @@ export function checkPaymentChange(i: {
   const changed = !next || next.amount !== current.amount || next.method !== current.method;
   if (i.handedOver && changed) return "handedOver";
   if (i.confirmed && changed) return "bankConfirmed";
+  if (next && next.amount > current.amount && i.paidOthers + next.amount > i.codAmount) return "paymentOverCod";
   if (i.status === "DELIVERED" && i.paidOthers + (next?.amount ?? 0) < i.codAmount) return "deliveredNeedsCod";
   return null;
 }
 
-/** A delivered order cannot ask for more COD than was collected. */
-export function checkDetailsChange(i: { status: ShipmentStatus; codAmount: number; paid: number }): string | null {
-  return i.status === "DELIVERED" && i.codAmount > i.paid ? "deliveredNeedsCod" : null;
+type CodPaymentRow = { id: string; amount: number; handoverId: string | null; confirmedAt: Date | null };
+
+/**
+ * A corrected COD against the money already collected, bani. On a delivered order the two stay equal, so its payment changes
+ * with it (`payment.amount` 0 = deleted), unless that money already reached the office or the bank. Before delivery the
+ * payments stay, and the COD cannot go below them. `error` is an error key (under `errors.`).
+ */
+export function checkCodChange(i: { status: ShipmentStatus; before: number; after: number; payments: CodPaymentRow[] }): { error: string | null; payment: { id: string; amount: number } | null } {
+  const paid = i.payments.reduce((a, p) => a + p.amount, 0);
+  const refuse = (error: string) => ({ error, payment: null });
+  const keep = { error: null, payment: null };
+  if (i.after === i.before || i.after === paid) return keep;
+  if (i.status !== "DELIVERED") return i.after < paid && i.after < i.before ? refuse("codBelowPaid") : keep;
+  const [payment, ...more] = i.payments;
+  if (!payment) return refuse("deliveredNeedsCod");
+  if (more.length > 0) return refuse("codSeveralPayments");
+  if (payment.handoverId || payment.confirmedAt) return refuse("codSettled");
+  return { error: null, payment: { id: payment.id, amount: i.after } };
 }
 
 const norm = (v: unknown): string | number | null => {

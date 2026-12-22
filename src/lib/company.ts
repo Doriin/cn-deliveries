@@ -72,8 +72,10 @@ type Entry = { month: Date; kind: SalaryEntryKind; amount: number };
 export type SalaryMonth<E extends Entry = Entry> = {
   /** YYYY-MM */
   month: string;
-  /** bani: the salary agreed for this month */
+  /** bani: the salary agreed for this month, for the days worked */
   salary: number;
+  /** Calendar days, in a month they were hired or left in. Null for a whole month. */
+  days: { worked: number; of: number } | null;
   /** bani: advances and salary given */
   paid: number;
   deducted: number;
@@ -89,10 +91,26 @@ export function salaryFor(rates: Rate[], month: string): number {
   return rates.filter((r) => monthOf(r.fromMonth) <= month).sort((a, b) => b.fromMonth.getTime() - a.fromMonth.getTime())[0]?.amount ?? 0;
 }
 
-/** Every month from the first salary or payment up to `thisMonth`, newest first. No salary is owed after the month they left. */
-export function salaryMonths<E extends Entry>(rates: Rate[], entries: E[], thisMonth: string, leftMonth?: string | null): SalaryMonth<E>[] {
+type Work = { hiredAt?: Date | null; leftAt?: Date | null };
+
+/** The calendar days of a month someone worked here, both ends included. */
+function daysWorked(month: string, { hiredAt, leftAt }: Work): { worked: number; of: number } {
+  const of = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate();
+  const [from, to] = [hiredAt && dayOf(hiredAt), leftAt && dayOf(leftAt)];
+  const start = !from || from.slice(0, 7) < month ? 1 : from.slice(0, 7) > month ? of + 1 : Number(from.slice(8));
+  const end = !to || to.slice(0, 7) > month ? of : to.slice(0, 7) < month ? 0 : Number(to.slice(8));
+  return { worked: Math.max(0, end - start + 1), of };
+}
+
+/**
+ * Every month from the first salary or payment up to `thisMonth`, newest first. The months they were hired and left in are owed
+ * for the calendar days worked; nothing is owed before or after.
+ */
+export function salaryMonths<E extends Entry>(rates: Rate[], entries: E[], thisMonth: string, work: Work = {}): SalaryMonth<E>[] {
   const paidMonths = entries.map((e) => monthOf(e.month));
-  const started = rates.map((r) => monthOf(r.fromMonth)).filter((m) => m <= thisMonth);
+  const hired = work.hiredAt ? monthOf(work.hiredAt) : "";
+  const leftMonth = work.leftAt && monthOf(work.leftAt);
+  const started = rates.map((r) => monthOf(r.fromMonth)).map((m) => (m < hired ? hired : m)).filter((m) => m <= thisMonth);
   const first = [...started, ...paidMonths].sort()[0];
   if (!first) return [];
   const owedUntil = leftMonth && leftMonth < thisMonth ? leftMonth : thisMonth;
@@ -101,10 +119,11 @@ export function salaryMonths<E extends Entry>(rates: Rate[], entries: E[], thisM
   for (let month = last; month >= first; month = shiftMonth(month, -1)) {
     const own = entries.filter((e) => monthOf(e.month) === month);
     const sum = (...kinds: SalaryEntryKind[]) => own.filter((e) => kinds.includes(e.kind)).reduce((a, e) => a + e.amount, 0);
-    const salary = leftMonth && month > leftMonth ? 0 : salaryFor(rates, month);
+    const days = daysWorked(month, work);
+    const salary = Math.round((salaryFor(rates, month) * days.worked) / days.of);
     const paid = sum("ADVANCE", "SALARY");
     const deducted = sum("DEDUCTION");
-    out.push({ month, salary, paid, deducted, bonus: sum("BONUS"), left: salary - paid - deducted, entries: own });
+    out.push({ month, salary, days: days.worked > 0 && days.worked < days.of ? days : null, paid, deducted, bonus: sum("BONUS"), left: salary - paid - deducted, entries: own });
   }
   return out;
 }

@@ -1,6 +1,6 @@
 import type { ShipmentStatus } from "@prisma/client";
 import { addDays, calendarDate } from "./dates";
-import { TRANSITIONS } from "./status";
+import { allowedNext } from "./status";
 
 /** Statuses a courier may set from the app (office-only: CONFIRMED, CANCELLED). */
 const COURIER_ALLOWED: ShipmentStatus[] = [
@@ -16,8 +16,9 @@ const COURIER_ALLOWED: ShipmentStatus[] = [
   "RETURNED",
 ];
 
-export function courierNextStatuses(from: ShipmentStatus): ShipmentStatus[] {
-  return TRANSITIONS[from].filter((s) => COURIER_ALLOWED.includes(s));
+/** `pickedUp` matters for a blocked parcel only: whether it ever left its sender (see wasPickedUp). */
+export function courierNextStatuses(from: ShipmentStatus, pickedUp = true): ShipmentStatus[] {
+  return allowedNext(from, pickedUp).filter((s) => COURIER_ALLOWED.includes(s));
 }
 
 /** Order of the courier's daily list: what to deliver now first. */
@@ -112,14 +113,14 @@ const PRIMARY: Partial<Record<ShipmentStatus, ShipmentStatus>> = {
   FAILED_ATTEMPT: "DELIVERED", POSTPONED: "OUT_FOR_DELIVERY", ON_HOLD: "AT_WAREHOUSE", REFUSED: "RETURNING", RETURNING: "RETURNED",
 };
 /** Null when the parcel is closed. */
-export const courierPrimaryStatus = (from: ShipmentStatus): ShipmentStatus | null => PRIMARY[from] ?? null;
+export const courierPrimaryStatus = (from: ShipmentStatus, pickedUp = true): ShipmentStatus | null => (from === "ON_HOLD" && !pickedUp ? "PICKED_UP" : PRIMARY[from] ?? null);
 
 /**
  * The steps that take a parcel to `to`, or null when the courier cannot. At a failed delivery the courier is back at the door:
  * the parcel goes out again and is closed in one go.
  */
-export function courierSteps(from: ShipmentStatus, to: ShipmentStatus): ShipmentStatus[] | null {
-  if (courierNextStatuses(from).includes(to)) return [to];
+export function courierSteps(from: ShipmentStatus, to: ShipmentStatus, pickedUp = true): ShipmentStatus[] | null {
+  if (courierNextStatuses(from, pickedUp).includes(to)) return [to];
   if (from === "FAILED_ATTEMPT" && courierNextStatuses("OUT_FOR_DELIVERY").includes(to)) return ["OUT_FOR_DELIVERY", to];
   return null;
 }

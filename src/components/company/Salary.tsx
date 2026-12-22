@@ -15,13 +15,13 @@ import { AddForm, AddSection } from "./AddSection";
 const monthOf = (d: Date) => d.toISOString().slice(0, 7);
 
 /** An employee's salary and what was paid for each month. Rendered for admins only. */
-export async function Salary({ employeeId, rates, entries, leftAt }: { employeeId: string; rates: SalaryRate[]; entries: SalaryEntry[]; leftAt: Date | null }) {
+export async function Salary({ employee, rates, entries }: { employee: { id: string; hiredAt: Date | null; leftAt: Date | null }; rates: SalaryRate[]; entries: SalaryEntry[] }) {
   const t = await getTranslations("company");
   const tc = await getTranslations("common");
   const locale = await getLocale();
   const today = todayMD();
   const thisMonth = today.slice(0, 7);
-  const months = salaryMonths(rates, entries, thisMonth, leftAt && monthOf(leftAt));
+  const months = salaryMonths(rates, entries, thisMonth, employee);
   const now = salaryFor(rates, thisMonth);
   const ahead = rates.filter((r) => monthOf(r.fromMonth) > thisMonth).sort((a, b) => a.fromMonth.getTime() - b.fromMonth.getTime())[0];
   const name = (month: string) => fmtMonth(month, locale);
@@ -32,7 +32,7 @@ export async function Salary({ employeeId, rates, entries, leftAt }: { employeeI
 
   const rateForm = (
     <ActionForm key={rates.map((r) => `${r.id}${r.amount}`).join()} action={saveSalary} className="grid items-end gap-4 sm:grid-cols-[12rem_14rem_auto]">
-      <input type="hidden" name="employeeId" value={employeeId} />
+      <input type="hidden" name="employeeId" value={employee.id} />
       <Field label={t("salaryAmount")}><Input name="amount" inputMode="decimal" autoComplete="off" required className="w-full tabular-nums" defaultValue={now ? baniToInput(now) : ""} /></Field>
       <Field label={t("salaryFrom")}><Select name="month" defaultValue={thisMonth}>{monthOptions(-24, 2)}</Select></Field>
       <div><SubmitButton variant={rates.length ? "secondary" : "primary"}>{tc("save")}</SubmitButton></div>
@@ -56,7 +56,7 @@ export async function Salary({ employeeId, rates, entries, leftAt }: { employeeI
       cancel={t("cancel")}
       form={
         <AddForm action={addSalaryEntry} className="grid gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-          <input type="hidden" name="employeeId" value={employeeId} />
+          <input type="hidden" name="employeeId" value={employee.id} />
           <Field label={t("payKind")}><Select name="kind">{SALARY_KINDS.map((k) => <option key={k} value={k}>{t(`pay.${k}`)}</option>)}</Select></Field>
           <Field label={t("payAmount") + " *"}><Input name="amount" inputMode="decimal" autoComplete="off" required className="w-full tabular-nums" /></Field>
           <Field label={t("payMonth")}><Select name="month" defaultValue={forMonth}>{monthOptions(-24, 1)}</Select></Field>
@@ -73,7 +73,7 @@ export async function Salary({ employeeId, rates, entries, leftAt }: { employeeI
               <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-3 px-5 py-2.5 text-sm transition-colors duration-150 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
                 <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 ease-out group-open:rotate-90" aria-hidden />
                 <span className="w-36 font-medium text-slate-900 first-letter:uppercase">{name(m.month)}</span>
-                <span className="flex-1 whitespace-nowrap text-[13px] tabular-nums text-slate-500">{[t("monthPaid", { paid: formatMDL(m.paid), salary: formatMDL(m.salary) }), m.bonus > 0 && t("monthBonus", { amount: formatMDL(m.bonus) })].filter(Boolean).join(" · ")}</span>
+                <span className="basis-full text-[13px] tabular-nums text-slate-500 sm:flex-1 sm:basis-0 sm:whitespace-nowrap">{[t("monthPaid", { paid: formatMDL(m.paid), salary: formatMDL(m.salary) }), m.days && t("monthDays", m.days), m.bonus > 0 && t("monthBonus", { amount: formatMDL(m.bonus) })].filter(Boolean).join(" · ")}</span>
                 <span className={cx("whitespace-nowrap tabular-nums", m.left === 0 ? "text-emerald-700" : "font-semibold text-slate-900")}>
                   {m.left === 0 ? t("monthDone") : m.left > 0 ? t("monthLeft", { amount: formatMDL(m.left) }) : t("monthOver", { amount: formatMDL(-m.left) })}
                 </span>

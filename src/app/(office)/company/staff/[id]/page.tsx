@@ -46,7 +46,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
       {employee.notes && <p className="-mt-2 mb-5 max-w-prose whitespace-pre-line text-sm text-slate-600">{employee.notes}</p>}
       <div className="space-y-5">
         <Documents owner={{ employeeId: id }} docs={employee.documents} kinds={EMPLOYEE_DOCUMENTS} admin={admin} />
-        {admin && <Salary employeeId={id} rates={rates} entries={entries} leftAt={employee.leftAt} />}
+        {admin && <Salary employee={employee} rates={rates} entries={entries} />}
         <AddSection
           title={t("leaveTitle")}
           aside={t("leaveSummary", { left: leave.left, total: employee.leaveDays, year: today.slice(0, 4) })}

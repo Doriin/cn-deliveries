@@ -50,7 +50,7 @@ describe("validateTransition", () => {
   });
   it("lets a parcel go straight back to the sender once it could not be delivered", () => {
     for (const from of ["FAILED_ATTEMPT", "REFUSED", "AT_WAREHOUSE", "ON_HOLD", "POSTPONED", "RETURNING"] as const) {
-      expect(validateTransition({ ...base, from, to: "RETURNED" })).toBeNull();
+      expect(validateTransition({ ...base, from, to: "RETURNED", pickedUp: true })).toBeNull();
     }
     for (const from of ["NEW", "CONFIRMED", "PICKED_UP", "OUT_FOR_DELIVERY"] as const) {
       expect(validateTransition({ ...base, from, to: "RETURNED" })).toBe("invalidTransition");
@@ -74,6 +74,13 @@ describe("validateTransition", () => {
     expect(allowedNext("ON_HOLD", true)).not.toContain("CANCELLED");
     expect(allowedNext("ON_HOLD", false)).toEqual(expect.arrayContaining(["CANCELLED", "CONFIRMED"]));
     expect(allowedNext("NEW", false)).toContain("CANCELLED");
+  });
+  it("neither returns, delivers nor loses a blocked order that was never picked up", () => {
+    expect(allowedNext("ON_HOLD", false)).toEqual(["CONFIRMED", "PICKED_UP", "CANCELLED"]);
+    for (const to of ["RETURNED", "RETURNING", "AT_WAREHOUSE", "OUT_FOR_DELIVERY", "LOST"] as const)
+      expect(validateTransition({ ...base, from: "ON_HOLD", to, pickedUp: false })).toBe("notPickedUp");
+    expect(validateTransition({ ...base, from: "ON_HOLD", to: "DELIVERED", pickedUp: false })).toBe("invalidTransition");
+    expect(allowedNext("ON_HOLD", true)).toEqual(["PICKED_UP", "AT_WAREHOUSE", "OUT_FOR_DELIVERY", "RETURNING", "RETURNED", "LOST"]);
   });
   it("knows from the history whether the parcel was picked up, ignoring undone steps", () => {
     const at = null;

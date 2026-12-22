@@ -21,9 +21,15 @@ function Unit({ unit, children }: { unit: string; children: React.ReactNode }) {
   );
 }
 
-async function ZoneForm({ zone }: { zone?: Zone & { localities: Locality[] } }) {
+type ZoneRow = Zone & { localities: Locality[] };
+
+async function ZoneForm({ zone, zones }: { zone?: ZoneRow; zones: ZoneRow[] }) {
   const t = await getTranslations("zones");
   const tc = await getTranslations("common");
+  const locale = await getLocale();
+  const elsewhere = zones
+    .filter((z) => z.id !== zone?.id)
+    .flatMap((z) => z.localities.map((l) => ({ key: l.key, name: l.name, zone: zoneName(z, locale), price: formatMDL(z.basePrice) })));
   return (
     <ActionForm action={saveZone} className="grid gap-5">
       {zone && <input type="hidden" name="id" value={zone.id} />}
@@ -50,6 +56,9 @@ async function ZoneForm({ zone }: { zone?: Zone & { localities: Locality[] } }) 
       <div>
         <div className="mb-1.5 text-[13px] font-medium text-slate-700">{t("localities")}</div>
         <LocalityChips
+          // Starts again when a locality moved here or away.
+          key={zone?.localities.map((l) => l.key).sort().join()}
+          elsewhere={elsewhere}
           initial={(zone?.localities.map((l) => l.name) ?? []).sort((a, b) => a.localeCompare(b))}
           placeholder={t("addLocality")}
           removeLabel={t("removeLocality", { name: "{name}" })}
@@ -82,7 +91,7 @@ export default async function ZonesPage() {
               </span>
             }
           >
-            <ZoneForm zone={z} />
+            <ZoneForm zone={z} zones={zones} />
           </Card>
         ))}
         <details className="group rounded-[var(--d-r-box)] bg-white shadow-card ring-1 ring-slate-900/5">
@@ -91,7 +100,7 @@ export default async function ZonesPage() {
             <span className="flex-1">{t("new")}</span>
             <ChevronDown className="h-4 w-4 text-slate-400 transition-transform duration-150 ease-out group-open:rotate-180" aria-hidden />
           </summary>
-          <div className="border-t border-slate-100 p-5"><ZoneForm /></div>
+          <div className="border-t border-slate-100 p-5"><ZoneForm zones={zones} /></div>
         </details>
       </div>
     </div>

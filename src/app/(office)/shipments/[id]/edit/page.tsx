@@ -4,6 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { dateInput } from "@/lib/form";
+import { checkCodChange } from "@/lib/corrections";
 import { loadShipmentFormData } from "@/lib/shipmentFormData";
 import { ShipmentForm } from "../../ShipmentForm";
 
@@ -11,7 +12,7 @@ export default async function EditShipmentPage({ params }: { params: Promise<{ i
   await requireUser(OFFICE_ROLES);
   const { id } = await params;
   const t = await getTranslations("shipments");
-  const s = await db.shipment.findUnique({ where: { id } });
+  const s = await db.shipment.findUnique({ where: { id }, include: { codPayments: true } });
   if (!s) notFound();
   if (s.personalDataRemovedAt) redirect(`/shipments/${s.id}`);
   const data = await loadShipmentFormData(await getLocale(), s.courierId);
@@ -39,10 +40,13 @@ export default async function EditShipmentPage({ params }: { params: Promise<{ i
     courierId: s.courierId ?? "",
     notes: s.notes ?? "",
   };
+  // Whether the COD of a delivered order can still change, whatever the new amount is.
+  const { error: codLock } = checkCodChange({ status: s.status, before: s.codAmount, after: s.codAmount + 1, payments: s.codPayments });
+  const delivered = s.status === "DELIVERED" ? { codLock, payment: s.codPayments[0] ? { amount: s.codPayments[0].amount } : null } : undefined;
   return (
     <>
       <PageHeader title={`${t("edit")} ${s.trackingNo}`} />
-      <ShipmentForm {...data} initial={initial} />
+      <ShipmentForm {...data} initial={initial} delivered={delivered} />
     </>
   );
 }

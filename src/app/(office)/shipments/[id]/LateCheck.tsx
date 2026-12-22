@@ -41,9 +41,10 @@ export function LateStepLines({ step, t, ts, tr, tc, locale }: { step: Omit<Wait
 
 /**
  * A driver worked on the parcel without signal while the office changed it: both versions side by side, and the office picks
- * the one that stays. `now`: the parcel as it is, one fact a line. `moves`: another driver has it by now.
+ * the one that stays. `now`: the parcel as it is, one fact a line. `moves`: another driver has it by now. `compensation`: bani
+ * written for it as lost, cancelled if the driver's version stays.
  */
-export function LateCheck({ waiting, now, codAmount, moves, t, ts, tr, tc, locale }: { waiting: Waiting; now: ReactNode[]; codAmount: number; moves: boolean; t: T; ts: T; tr: T; tc: T; locale: string }) {
+export function LateCheck({ waiting, now, codAmount, moves, compensation, t, ts, tr, tc, locale }: { waiting: Waiting; now: ReactNode[]; codAmount: number; moves: boolean; compensation: number; t: T; ts: T; tr: T; tc: T; locale: string }) {
   const { last, steps, cash } = waiting;
   const collected = steps.reduce((a, s) => a + (s.codAmount ?? 0), 0);
   const name = last.user.name;
@@ -68,7 +69,7 @@ export function LateCheck({ waiting, now, codAmount, moves, t, ts, tr, tc, local
               <input type="hidden" name="id" value={last.id} />
               <input type="hidden" name="decision" value="DRIVER" />
               <SubmitButton>{t("lateKeepDriver")}</SubmitButton>
-              <p className="text-xs text-slate-600">{last.toStatus === "DELIVERED" && collected !== codAmount ? t("lateKeepDriverCod", { amount: formatMDL(collected) }) : t("lateKeepDriverHint")}{moves && ` ${t("lateKeepDriverMoves", { name })}`}</p>
+              <p className="text-xs text-slate-600">{last.toStatus === "DELIVERED" && collected !== codAmount ? t("lateKeepDriverCod", { amount: formatMDL(collected) }) : t("lateKeepDriverHint")}{moves && ` ${t("lateKeepDriverMoves", { name })}`}{compensation > 0 && ` ${t("undoCompensation", { amount: formatMDL(compensation) })}`}</p>
             </ActionForm>
           </div>
           <div className="flex flex-col rounded-xl bg-white p-4 ring-1 ring-slate-900/10">

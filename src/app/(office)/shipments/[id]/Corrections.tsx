@@ -60,9 +60,11 @@ export function PaymentFix({ shipmentId, payment, t, tc }: {
   );
 }
 
-/** Undo the order's latest step (set by mistake). The step stays in the history, crossed out. */
-/** `eventId` is the step shown here: if the order moved on meanwhile, the server refuses rather than undo another step. */
-export function UndoStep({ shipmentId, eventId, step, back, t }: { shipmentId: string; eventId: string; step: string; back: string; t: T }) {
+/**
+ * Undo the order's latest step (set by mistake). The step stays in the history, crossed out. `eventId` is the step shown here: if
+ * the order moved on meanwhile, the server refuses rather than undo another step. `compensation`: bani, cancelled with a lost parcel.
+ */
+export function UndoStep({ shipmentId, eventId, step, back, compensation, t }: { shipmentId: string; eventId: string; step: string; back: string; compensation: number; t: T }) {
   return (
     <details className="mt-4 border-t border-slate-100 pt-3">
       <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium text-slate-600 hover:text-slate-900 [&::-webkit-details-marker]:hidden">
@@ -72,6 +74,7 @@ export function UndoStep({ shipmentId, eventId, step, back, t }: { shipmentId: s
         <input type="hidden" name="id" value={shipmentId} />
         <input type="hidden" name="eventId" value={eventId} />
         <p className="text-[13px] text-slate-600">{t("undoHelp", { step, back })}</p>
+        {compensation > 0 && <p className="text-[13px] font-medium text-slate-900">{t("undoCompensation", { amount: formatMDL(compensation) })}</p>}
         <Field label={t("undoReason")}><Input name="reason" required autoComplete="off" /></Field>
         <SubmitButton variant="danger" className="w-full">{t("undoButton", { step })}</SubmitButton>
       </ActionForm>

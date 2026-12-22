@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { requireUser, COURIER_APP_ROLES } from "@/lib/auth";
 import { codAtDoor, courierNextStatuses, courierPrimaryStatus, courierSection, courierTab, TAB_PATH } from "@/lib/courier";
 import { stopKey } from "@/lib/courierDay";
-import { FINAL_STATUSES } from "@/lib/status";
+import { FINAL_STATUSES, wasPickedUp } from "@/lib/status";
 import { loadChecking } from "@/lib/lateSteps";
 import { formatKg, formatMDL } from "@/lib/money";
 import { fmtDate, todayMD } from "@/lib/dates";
@@ -28,7 +28,7 @@ export default async function ParcelPage({ params }: { params: Promise<{ id: str
         client: true,
         courier: { select: { name: true } },
         codPayments: { select: { amount: true } },
-        events: { where: { undoneAt: null }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true, note: true } },
+        events: { where: { undoneAt: null }, orderBy: { createdAt: "desc" }, select: { id: true, note: true, toStatus: true, undoneAt: true } },
       },
     }),
   ]);
@@ -37,18 +37,21 @@ export default async function ParcelPage({ params }: { params: Promise<{ id: str
   const checking = checks.find((c) => c.id === s.id) ?? null;
   const closed = FINAL_STATUSES.includes(s.status);
   const delivering = courierSection(s.status) === "deliver";
-  const atSender = courierTab(s.status) === "pickups";
+  const pickedUp = wasPickedUp(s.events);
+  const pickups = courierTab(s.status) === "pickups";
+  // A parcel blocked before pickup is still at its sender, though the list keeps it with the blocked ones.
+  const atSender = pickups || (s.status === "ON_HOLD" && !pickedUp);
   const cod = codAtDoor(s.status, s.codAmount, s.codPayments.reduce((a, p) => a + p.amount, 0));
   const senderAddress = s.senderAddress ?? s.client.address;
-  const primary = courierPrimaryStatus(s.status);
+  const primary = courierPrimaryStatus(s.status, pickedUp);
   const note = s.events[0]?.note;
   const step = s.events[0]?.id ?? "";
   const title =
     s.status === "OUT_FOR_DELIVERY" ? t("delivery")
     : s.status === "FAILED_ATTEMPT" ? t("retryTitle")
-    : atSender ? t(s.status === "RETURNING" ? "toGiveBack" : "toPickUp")
+    : pickups ? t(s.status === "RETURNING" ? "toGiveBack" : "toPickUp")
     : ts(s.status);
-  const back = closed ? TAB_PATH.deliver : atSender && mine ? `${TAB_PATH.pickups}/${stopKey(s.clientId, senderAddress)}` : TAB_PATH[courierTab(s.status)];
+  const back = closed ? TAB_PATH.deliver : pickups && mine ? `${TAB_PATH.pickups}/${stopKey(s.clientId, senderAddress)}` : TAB_PATH[courierTab(s.status)];
   const destination = [s.recipientLocality, address(s.recipientAddress)].filter(Boolean).join(", ");
   // The courier's own words say more than "Other".
   const reason = s.statusReason && (s.statusReason === "OTHER" && note ? note : [tr(s.statusReason), note].filter(Boolean).join(": "));
@@ -116,7 +119,7 @@ export default async function ParcelPage({ params }: { params: Promise<{ id: str
           user: user.id,
           status: s.status,
           primary,
-          others: courierNextStatuses(s.status).filter((x) => x !== primary),
+          others: courierNextStatuses(s.status, pickedUp).filter((x) => x !== primary),
           cod,
           recipientName: s.recipientName,
           address: address(s.recipientAddress),

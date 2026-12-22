@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ShipmentStatus } from "@prisma/client";
-import { checkDetailsChange, checkPaymentChange, courierCanUndo, deliveryPayments, diffDetails, keepsFees, undoTarget } from "./corrections";
+import { checkCodChange, checkPaymentChange, courierCanUndo, deliveryPayments, diffDetails, keepsFees, undoTarget } from "./corrections";
 
 const pay = (amount: number, method: "CASH_RECEIPT" | "CASH_NO_RECEIPT" | "CARD" = "CASH_NO_RECEIPT", receiptNo: string | null = null) => ({ amount, method, receiptNo });
 
@@ -29,6 +29,18 @@ describe("payment corrections", () => {
     expect(checkPaymentChange({ ...confirmed, next: pay(134900) })).toBe("bankConfirmed");
     expect(checkPaymentChange({ ...confirmed, next: null })).toBe("bankConfirmed");
   });
+  it("never raises the payments above the COD", () => {
+    const delivered = { ...base, status: "DELIVERED" as ShipmentStatus, current: pay(124000), codAmount: 124000 };
+    expect(checkPaymentChange({ ...delivered, next: pay(6200000) })).toBe("paymentOverCod");
+    expect(checkPaymentChange({ ...delivered, next: pay(124000, "CARD") })).toBeNull();
+    expect(checkPaymentChange({ ...base, current: pay(100000), paidOthers: 34900, next: pay(100001) })).toBe("paymentOverCod");
+    expect(checkPaymentChange({ ...base, current: pay(90000), paidOthers: 34900, next: pay(100000) })).toBeNull();
+  });
+  it("lets a payment that is already too high come down, or change its method", () => {
+    const high = { ...base, status: "DELIVERED" as ShipmentStatus, current: pay(6200000), codAmount: 124000 };
+    expect(checkPaymentChange({ ...high, next: pay(124000) })).toBeNull();
+    expect(checkPaymentChange({ ...high, next: pay(6200000, "CARD") })).toBeNull();
+  });
   it("does not leave a delivered order with less COD than it needs", () => {
     const delivered = { ...base, status: "DELIVERED" as ShipmentStatus, current: pay(134900) };
     expect(checkPaymentChange({ ...delivered, next: pay(134900, "CARD") })).toBeNull();
@@ -47,10 +59,35 @@ describe("order detail corrections", () => {
       desiredDate: ["2026-11-21", "2026-11-22"],
     });
   });
-  it("does not raise a delivered order's COD above what was collected", () => {
-    expect(checkDetailsChange({ status: "DELIVERED", codAmount: 150000, paid: 134900 })).toBe("deliveredNeedsCod");
-    expect(checkDetailsChange({ status: "DELIVERED", codAmount: 134900, paid: 134900 })).toBeNull();
-    expect(checkDetailsChange({ status: "OUT_FOR_DELIVERY", codAmount: 150000, paid: 0 })).toBeNull();
+});
+
+describe("a corrected COD", () => {
+  const payment = (id: string, amount: number, o: { handoverId?: string; confirmedAt?: Date } = {}) => ({ id, amount, handoverId: o.handoverId ?? null, confirmedAt: o.confirmedAt ?? null });
+  const delivered = { status: "DELIVERED" as ShipmentStatus, before: 124000 };
+  it("takes a delivered order's payment with it, up or down, so what was collected stays equal to the COD", () => {
+    const payments = [payment("p", 124000)];
+    expect(checkCodChange({ ...delivered, after: 100000, payments })).toEqual({ error: null, payment: { id: "p", amount: 100000 } });
+    expect(checkCodChange({ ...delivered, after: 150000, payments })).toEqual({ error: null, payment: { id: "p", amount: 150000 } });
+    expect(checkCodChange({ ...delivered, after: 0, payments })).toEqual({ error: null, payment: { id: "p", amount: 0 } });
+  });
+  it("changes no payment when the COD stays, or already equals what was collected", () => {
+    expect(checkCodChange({ ...delivered, after: 124000, payments: [payment("p", 6200000)] })).toEqual({ error: null, payment: null });
+    expect(checkCodChange({ ...delivered, after: 130000, payments: [payment("p", 130000)] })).toEqual({ error: null, payment: null });
+  });
+  it("is refused once the money reached the office or the bank", () => {
+    expect(checkCodChange({ ...delivered, after: 100000, payments: [payment("p", 124000, { handoverId: "h" })] }).error).toBe("codSettled");
+    expect(checkCodChange({ ...delivered, after: 150000, payments: [payment("p", 124000, { confirmedAt: new Date() })] }).error).toBe("codSettled");
+  });
+  it("is refused on a delivered order with several payments, or with none to correct", () => {
+    expect(checkCodChange({ ...delivered, after: 100000, payments: [payment("a", 100000), payment("b", 24000)] }).error).toBe("codSeveralPayments");
+    expect(checkCodChange({ status: "DELIVERED", before: 0, after: 50000, payments: [] }).error).toBe("deliveredNeedsCod");
+  });
+  it("stays free before delivery, but never goes below what was already collected", () => {
+    const open = { status: "AT_WAREHOUSE" as ShipmentStatus, before: 124000 };
+    expect(checkCodChange({ ...open, after: 50000, payments: [] })).toEqual({ error: null, payment: null });
+    expect(checkCodChange({ ...open, after: 150000, payments: [payment("p", 124000)] })).toEqual({ error: null, payment: null });
+    expect(checkCodChange({ ...open, after: 100000, payments: [payment("p", 124000)] }).error).toBe("codBelowPaid");
+    expect(checkCodChange({ ...open, before: 50000, after: 60000, payments: [payment("p", 124000)] })).toEqual({ error: null, payment: null });
   });
 });
 

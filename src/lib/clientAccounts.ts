@@ -4,6 +4,8 @@ import { ACCOUNT_STATUSES, applyVolume, awaitingBank, BANK_METHODS, checkPayout,
 import { monthBounds, todayMD } from "./dates";
 import { bookMonth, firstOpenMonth, monthOver, type StatementSummary } from "./statements";
 import { cashHeld, lockCourier } from "./cash";
+import { reverseEntry } from "./clientEntries";
+import { lockClient } from "./locks";
 import { ActionError, keepSend, run } from "./shipments";
 import type { Send } from "./formSend";
 
@@ -116,7 +118,7 @@ export async function setStatementPaid(id: string, paid: boolean, userId: string
 export function recordEntry(e: { clientId: string; kind: EntryKind; amount: number | null; method?: PayoutMethod | null; shipmentId?: string | null; note?: string | null; userId: string }): Promise<string | null> {
   return run(async (tx) => {
     if (e.amount === null || e.amount <= 0) throw new ActionError("invalidAmount");
-    await lockClient(tx, e.clientId);
+    await lockAccount(tx, e.clientId);
     if (e.kind === "COMPENSATION") {
       const s = e.shipmentId ? await tx.shipment.findUnique({ where: { id: e.shipmentId }, select: { clientId: true, status: true } }) : null;
       if (!s || s.clientId !== e.clientId) throw new ActionError("notFound");
@@ -142,12 +144,10 @@ export function cancelEntry(p: { entryId: string; reason: string | null; userId:
     if (!p.reason) throw new ActionError("cancelReasonRequired");
     const found = await tx.clientEntry.findUnique({ where: { id: p.entryId }, select: { clientId: true } });
     if (!found) throw new ActionError("notFound");
-    await lockClient(tx, found.clientId);
+    await lockAccount(tx, found.clientId);
     const o = await tx.clientEntry.findUniqueOrThrow({ where: { id: p.entryId }, include: { reversedBy: { select: { id: true } } } });
     if (o.reversedBy || o.reversalOfId) throw new ActionError("payoutCancelled");
-    await tx.clientEntry.create({
-      data: { clientId: o.clientId, kind: o.kind, amount: -o.amount, method: o.method, shipmentId: o.shipmentId, note: p.reason, recordedById: p.userId, reversalOfId: o.id },
-    });
+    await reverseEntry(tx, o, { note: p.reason, userId: p.userId });
   });
 }
 
@@ -191,10 +191,8 @@ export async function confirmBankPayments(ids: string[], userId: string): Promis
   return r.count;
 }
 
-/** Makes reimbursements of one client wait for each other, so a balance is never paid twice. */
-async function lockClient(tx: Tx, clientId: string) {
-  const rows = await tx.$queryRaw<unknown[]>`SELECT 1 FROM "Client" WHERE id = ${clientId} FOR NO KEY UPDATE`;
-  if (rows.length === 0) throw new ActionError("notFound");
+async function lockAccount(tx: Tx, clientId: string) {
+  if (!(await lockClient(tx, clientId))) throw new ActionError("notFound");
 }
 
 /**
@@ -204,7 +202,7 @@ async function lockClient(tx: Tx, clientId: string) {
  */
 export function recordPayout(p: { clientId: string; amount: number; expected: number; method: PayoutMethod; courierId?: string | null; note?: string | null; userId: string; send?: Send | null }): Promise<string | null> {
   return run(async (tx) => {
-    await lockClient(tx, p.clientId);
+    await lockAccount(tx, p.clientId);
     const [account] = await loadAccounts({ id: p.clientId }, tx);
     const err = checkPayout({ amount: p.amount, payable: account!.payable, expected: p.expected });
     if (err) throw new ActionError(err);
@@ -230,7 +228,7 @@ export function cancelPayout(p: { payoutId: string; reason: string | null; userI
     if (!p.reason) throw new ActionError("cancelReasonRequired");
     const found = await tx.clientPayout.findUnique({ where: { id: p.payoutId }, select: { clientId: true } });
     if (!found) throw new ActionError("notFound");
-    await lockClient(tx, found.clientId);
+    await lockAccount(tx, found.clientId);
     const o = await tx.clientPayout.findUniqueOrThrow({ where: { id: p.payoutId }, include: { reversal: { select: { id: true } } } });
     if (o.reversal || o.reversalOfId) throw new ActionError("payoutCancelled");
     if (o.courierId) await lockCourier(tx, o.courierId);

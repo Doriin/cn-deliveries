@@ -20,6 +20,8 @@ export type ShipmentFormData = {
   localities: { name: string; key: string; zoneId: string }[];
   couriers: { id: string; name: string }[];
   initial?: Record<string, string>;
+  /** A delivered order: its payment changes with the COD, unless `codLock` (an error key) says why the COD stays. */
+  delivered?: { codLock: string | null; payment: { amount: number } | null };
 };
 
 function Line({ label, value, strong, muted }: { label: string; value: string; strong?: boolean; muted?: boolean }) {
@@ -39,9 +41,10 @@ let carried: Record<string, string> = {};
  * An office order, new or changed. `initial.created` is set on the form that follows "Save and add another".
  * `initial.version` (the order's last change, ms) lets the server refuse a save over someone else's newer change.
  */
-export function ShipmentForm({ clients, zones, localities, couriers, initial: given = {} }: ShipmentFormData) {
+export function ShipmentForm({ clients, zones, localities, couriers, initial: given = {}, delivered }: ShipmentFormData) {
   const t = useTranslations("shipments");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
   const [initial] = useState(() => (given.created ? { ...carried, ...given } : given));
   const findLocality = (v: string) => localities.find((l) => l.key === normalizeLocality(v));
   const [clientId, setClientId] = useState(initial.clientId ?? "");
@@ -72,6 +75,13 @@ export function ShipmentForm({ clients, zones, localities, couriers, initial: gi
   const manualFee = feeOverride.trim() ? parseMDL(feeOverride) : null;
   const fee = manualFee ?? price?.total ?? null;
   const codBani = parseMDL(cod) ?? 0;
+  const codHint = () => {
+    if (delivered?.codLock) return te(delivered.codLock);
+    const paid = delivered?.payment;
+    if (!paid || cod === (initial.codAmount ?? "") || codBani === paid.amount) return t("codHint");
+    const values = { from: formatMDL(paid.amount), to: formatMDL(codBani) };
+    return <span className="font-medium text-slate-900" role="status">{t(codBani > 0 ? "codMovesPayment" : "codRemovesPayment", values)}</span>;
+  };
 
   function onLocality(v: string) {
     setLocality(v);
@@ -151,7 +161,7 @@ export function ShipmentForm({ clients, zones, localities, couriers, initial: gi
             </Field>
             <Field label={t("weightKg")}><Input name="weightKg" inputMode="decimal" autoComplete="off" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="0" /></Field>
             <Field label={t("pieces")}><Input name="pieces" type="number" inputMode="numeric" min={1} defaultValue={initial.pieces ?? "1"} /></Field>
-            <Field label={t("codAmount")} hint={t("codHint")}><Input name="codAmount" inputMode="decimal" autoComplete="off" value={cod} onChange={(e) => setCod(e.target.value)} placeholder="0" /></Field>
+            <Field label={t("codAmount")} hint={codHint()}><Input name="codAmount" inputMode="decimal" autoComplete="off" value={cod} onChange={(e) => setCod(e.target.value)} placeholder="0" readOnly={!!delivered?.codLock} className={delivered?.codLock ? "bg-slate-50 text-slate-500" : undefined} /></Field>
             <Field label={t("contents")} className="sm:col-span-2 md:col-span-4"><Input name="contents" autoComplete="off" defaultValue={initial.contents} /></Field>
           </div>
         </Card>

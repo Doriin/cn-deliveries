@@ -35,6 +35,13 @@ describe("courier rules", () => {
     expect(courierPrimaryStatus("RETURNING")).toBe("RETURNED");
     expect(courierPrimaryStatus("DELIVERED")).toBeNull();
   });
+  it("takes a parcel blocked before pickup from its sender first", () => {
+    expect(courierNextStatuses("ON_HOLD", false)).toEqual(["PICKED_UP"]);
+    expect(courierPrimaryStatus("ON_HOLD", false)).toBe("PICKED_UP");
+    expect(courierPrimaryStatus("ON_HOLD", true)).toBe("AT_WAREHOUSE");
+    expect(courierSteps("ON_HOLD", "RETURNED", false)).toBeNull();
+    expect(courierSteps("ON_HOLD", "RETURNED", true)).toEqual(["RETURNED"]);
+  });
   it("only offers a main button that the courier is allowed to press", () => {
     for (const from of ["NEW", "CONFIRMED", "PICKED_UP", "AT_WAREHOUSE", "OUT_FOR_DELIVERY", "FAILED_ATTEMPT", "POSTPONED", "ON_HOLD", "REFUSED", "RETURNING"] as const) {
       expect(courierSteps(from, courierPrimaryStatus(from)!)).not.toBeNull();

@@ -283,6 +283,15 @@ Agreed with the owner: steps on a parcel already with the driver work without si
 - Verified in the browser on a copy of the database with a production build, the server stopped or frozen: opening the app and a parcel, delivering, reopening with unsent steps, automatic sending, slow answer saved once, taking back, amount / status / driver changed meanwhile and both decisions, depot actions with unsent steps, sign-out; ro/ru/en. 426 tests, typecheck and production build pass.
 - Not verified: real phones (Android and iPhone, installed on the home screen).
 
+## Next.js 16 (2026-12-21)
+- [x] Next 15.5.29 → 16.5.3, next-intl 4.17, React 19.3. `src/middleware.ts` is now `src/proxy.ts` (same rules) and `proxyClientMaxBodySize` replaces `middlewareClientMaxBodySize`. Dev and production builds use Turbopack; `npm run dev:webpack` is the fallback.
+- [x] The hydration errors on slow connections are gone: with the page HTML sent in late pieces, Next 15 with the old page frames broke 9 of 96 pages, Next 16 none. `PageSlot` stays, but is no longer needed for this.
+- `next dev` does not write into `AGENTS.md` (`agentRules`, `agentUpgrade` off in `next.config.ts`); this also turns off Next's own security upgrade reminders.
+- Gotchas: a file path built at run time needs `/* turbopackIgnore: true */`, or the build copies the whole project folder (`uploads/`, `secrets/`) into `.next/standalone`. An `<img>` in a not-found page is preloaded on every page unless it is `loading="lazy"`.
+- Verified on a copy of the database, with the code of 2026-12-22 (`33485c2`): 470 tests, typecheck, production build; sign-in for each role, 375 access checks, 64 pages in ro/ru/en, uploads, labels, 400 page loads without hydration errors; driver app with the server stopped, a delivery without signal sent once, nothing kept on the phone after sign-out; the Docker image starts, migrates and passes the same access checks. The dev server was checked in ro on the code of 2026-12-21.
+- Open, was there before the upgrade: when the server accepts the connection but never answers, tapping a parcel or a tab in the driver app loads forever instead of showing the kept screen after 4 seconds. `public/courier-sw.js` takes every change of screen for a refresh: "refetch" is at the top of `next-router-state-tree` only for a refresh.
+- Not verified: real phones.
+
 ## Money fixes from the test round (2026-12-22)
 - [x] Undoing "Pierdut" cancels the order's compensation in the same step (`undoTx()`), also when the driver's version wins in "De verificat". Entries are reversed through `reverseEntry()` (`src/lib/clientEntries.ts`).
 - [x] A COD payment is never raised above the COD (`paymentOverCod`). On a delivered order a corrected COD takes its one payment with it (`checkCodChange()`), unless the cash was handed in or the bank confirmed it; the edit form says so while typing. Before delivery the COD cannot go below what was collected.

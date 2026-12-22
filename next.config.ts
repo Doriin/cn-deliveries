@@ -46,12 +46,15 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // Names the build: the driver app keeps its screens on the phone and loads them again after an update.
   env: { BUILD_STAMP: process.env.BUILD_STAMP },
+  // `next dev` would otherwise write its own instructions into AGENTS.md.
+  agentRules: false,
   serverExternalPackages: ["bwip-js", "googleapis"],
   // Delivery photos, signatures and scanned documents (up to 20 MB) are sent through server actions.
-  // The middleware passes the body on, so it needs the same limit or the upload arrives cut short.
+  // The proxy (src/proxy.ts) passes the body on, so it needs the same limit or the upload arrives cut short.
   experimental: {
     serverActions: { bodySizeLimit: "22mb" },
-    middlewareClientMaxBodySize: "22mb",
+    proxyClientMaxBodySize: "22mb",
+    agentUpgrade: false,
   },
   // Lets couriers test the app from a phone on the office Wi-Fi during development.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.16.*.*", "*.local"],

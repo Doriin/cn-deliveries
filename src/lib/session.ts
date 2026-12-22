@@ -1,7 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import type { Role } from "@prisma/client";
 
-/** The signed cookies. Kept free of the database so the middleware can read them; `currentUser()` checks the session row. */
+/** The signed cookies. Kept free of the database so the proxy can read them; `currentUser()` checks the session row. */
 
 export const SESSION_COOKIE = "cn_session";
 /** Between the password and the code of two-step verification. */

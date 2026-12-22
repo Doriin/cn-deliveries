@@ -69,10 +69,10 @@ export function Logo({ tag, size = 30 }: { light?: boolean; tag?: string | null;
   );
 }
 
-/** The website's full logo (boxes, name and "Livrăm cu pasiune, livrăm încredere!"), for light pages. */
-export function BrandLogo({ width = 180, className }: { width?: number; className?: string }) {
+/** The website's full logo (boxes, name and "Livrăm cu pasiune, livrăm încredere!"), for light pages. `lazy`: fetched only when it is on screen. */
+export function BrandLogo({ width = 180, className, lazy }: { width?: number; className?: string; lazy?: boolean }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src="/brand/cn-deliveries-logo.webp" alt="CN Deliveries" width={width} height={Math.round((width * 254) / 358)} className={className} />
+    <img src="/brand/cn-deliveries-logo.webp" alt="CN Deliveries" width={width} height={Math.round((width * 254) / 358)} className={className} loading={lazy ? "lazy" : undefined} />
   );
 }

@@ -8,7 +8,7 @@ const CLIENT_PAGES = ["/portal", "/statements", "/security", "/api/files", "/api
 
 const under = (pathname: string, pages: string[]) => pages.some((p) => pathname === p || pathname.startsWith(p + "/"));
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const session = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
   if (!session && anonymousBodyRefused(req.method, req.headers.get("content-length"), req.headers.get("transfer-encoding"))) {

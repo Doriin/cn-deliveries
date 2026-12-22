@@ -4,15 +4,15 @@ import crypto from "node:crypto";
 import sharp from "sharp";
 import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_FILES } from "./company";
 
-const ROOT = path.resolve(process.env.UPLOAD_DIR ?? "./uploads");
+const ROOT = path.resolve(/* turbopackIgnore: true */ process.env.UPLOAD_DIR ?? "./uploads");
 const MAX_BYTES = 8 * 1024 * 1024;
 const TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 async function write(buf: Buffer, ext: string, prefix: string): Promise<string> {
   const month = new Date().toISOString().slice(0, 7);
   const rel = path.posix.join(month, `${prefix}-${crypto.randomUUID()}.${ext}`);
-  await fs.mkdir(path.join(ROOT, month), { recursive: true });
-  await fs.writeFile(path.join(ROOT, rel), buf);
+  await fs.mkdir(path.join(/* turbopackIgnore: true */ ROOT, month), { recursive: true });
+  await fs.writeFile(path.join(/* turbopackIgnore: true */ ROOT, rel), buf);
   return rel;
 }
 
@@ -87,7 +87,7 @@ export async function saveDataUrl(dataUrl: FormDataEntryValue | null, prefix: st
 
 /** Resolves a stored relative path safely inside the upload root (null if it escapes). */
 export function resolveUpload(rel: string): string | null {
-  const full = path.resolve(ROOT, rel);
+  const full = path.resolve(/* turbopackIgnore: true */ ROOT, rel);
   return full.startsWith(ROOT + path.sep) ? full : null;
 }
 

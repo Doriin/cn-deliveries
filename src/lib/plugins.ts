@@ -28,7 +28,7 @@ async function walk(root: string, rel = ""): Promise<{ name: string; full: strin
 }
 
 export async function pluginZip(slug: PluginSlug, baseUrl: string): Promise<Buffer> {
-  const root = path.join(process.cwd(), PLUGINS[slug].dir);
+  const root = path.join(/* turbopackIgnore: true */ process.cwd(), PLUGINS[slug].dir);
   const files = await walk(root);
   return zip(
     await Promise.all(

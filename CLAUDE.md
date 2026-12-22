@@ -7,7 +7,7 @@ Transport Management System for CN Deliveries (Chișinău, Moldova).
 - `docs/progress.md`: what is done and what is next. **Update it when you finish a step.**
 
 ## Stack
-Next.js 15 (App Router, TypeScript) · PostgreSQL · Prisma 6 · next-intl (ro/ru/en, cookie-based locale, no locale in URLs) · Tailwind 4 · custom cookie session auth (jose + bcryptjs) · worker process (`node-cron`) for Google Sheets sync · bwip-js barcodes on a printable HTML label page (`/labels`) · Vitest.
+Next.js 16 (App Router, TypeScript) · PostgreSQL · Prisma 6 · next-intl (ro/ru/en, cookie-based locale, no locale in URLs) · Tailwind 4 · custom cookie session auth (jose + bcryptjs) · worker process (`node-cron`) for Google Sheets sync · bwip-js barcodes on a printable HTML label page (`/labels`) · Vitest.
 
 ## Layout
 - `prisma/schema.prisma`, `prisma/seed.ts`

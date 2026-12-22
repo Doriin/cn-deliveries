@@ -17,7 +17,7 @@ export function ProblemView({ icon: Icon, title, text, children, alone }: { icon
   return (
     <div className="grid min-h-dvh place-items-center px-4 py-10">
       <div className="w-full max-w-sm">
-        <div className="mb-8 flex justify-center"><BrandLogo width={170} /></div>
+        <div className="mb-8 flex justify-center"><BrandLogo width={170} lazy /></div>
         {body}
       </div>
     </div>

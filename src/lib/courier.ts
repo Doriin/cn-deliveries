@@ -37,8 +37,15 @@ export const COURIER_ORDER: ShipmentStatus[] = [
 
 export type ProofInput = { to: ShipmentStatus; receivedBy?: string | null; hasPhoto: boolean; hasSignature: boolean };
 
-/** Delivery needs the receiver's name plus a photo or a signature. Returns an error key or null. */
+/** Cash left with a client and a parcel given back need the name and the signature of who took them. Returns an error key or null. */
+export function checkSigned(p: { receivedBy?: string | null; hasSignature: boolean }): string | null {
+  if (!p.receivedBy?.trim()) return "receivedByRequired";
+  return p.hasSignature ? null : "signatureRequired";
+}
+
+/** Delivery needs the receiver's name plus a photo or a signature, a return the name and the signature. Returns an error key or null. */
 export function validateProof(p: ProofInput): string | null {
+  if (p.to === "RETURNED") return checkSigned(p);
   if (p.to !== "DELIVERED") return null;
   if (!p.receivedBy?.trim()) return "receivedByRequired";
   if (!p.hasPhoto && !p.hasSignature) return "proofRequired";

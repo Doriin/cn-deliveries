@@ -1,10 +1,10 @@
 import type { ComponentType, ReactNode } from "react";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { AlertTriangle, ArrowLeftRight, Undo2, Banknote, CalendarClock, ChevronRight, Clock, CloudOff, FileSpreadsheet, Landmark, MapPinOff, PackagePlus, Phone, RefreshCw, Store, Truck, UserPlus } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Undo2, Banknote, CalendarClock, ChevronRight, Clock, CloudOff, FileSpreadsheet, Landmark, MapPinOff, MessageSquare, PackagePlus, Phone, RefreshCw, Store, Truck, UserPlus } from "lucide-react";
 import type { PaymentMethod } from "@prisma/client";
 import type { Day, DayCourier, DayParcel, DayTask } from "@/lib/day";
-import type { TakenParcel } from "@/lib/claims";
+import type { RecipientChanged, TakenParcel } from "@/lib/claims";
 import type { Reminder } from "@/lib/companyData";
 import type { Waiting } from "@/lib/lateSteps";
 import { addDays, fmtDateTime, fmtDayLong, fmtDayShort } from "@/lib/dates";
@@ -26,9 +26,9 @@ const HOUR_TO = 20;
 type Flow = { hours: { today: number[]; typical: number[] }; paid: Record<PaymentMethod, number> };
 
 /** The live half of the homepage: today's progress, money, what needs the office, and each courier. */
-export async function Live({ day, flow, reminders, taken }: { day: Day; flow: Flow; reminders: Reminder[]; taken: TakenParcel[] }) {
-  const [t, tg, tr, ts, tc, locale] = await Promise.all([
-    getTranslations("home"), getTranslations("day.group"), getTranslations("reason"), getTranslations("status"), getTranslations("common"), getLocale(),
+export async function Live({ day, flow, reminders, taken, recipients }: { day: Day; flow: Flow; reminders: Reminder[]; taken: TakenParcel[]; recipients: RecipientChanged[] }) {
+  const [t, tg, tr, ts, tc, tn, locale] = await Promise.all([
+    getTranslations("home"), getTranslations("day.group"), getTranslations("reason"), getTranslations("status"), getTranslations("common"), getTranslations("track.noted"), getLocale(),
   ]);
   const f = formats(locale);
   const parts: Part[] = GROUP_ORDER.map((g) => ({ key: g, label: tg(g), value: day.counts[g], color: groupColor(g), href: GROUP_HREF[g] }));
@@ -53,7 +53,7 @@ export async function Live({ day, flow, reminders, taken }: { day: Day; flow: Fl
       </Tips>
 
       <div className="hm-grid hm-grid-ops">
-        <TaskBoard groups={taskGroups({ day, reminders, taken, t, tr, ts, f, locale })} />
+        <TaskBoard groups={taskGroups({ day, reminders, taken, recipients, t, tr, ts, tn, f, locale })} />
         <Tips className="hm-side">
           <section className="hm-card hm-couriers" aria-labelledby="hm-couriers">
             <h2 id="hm-couriers" className="hm-h">{t("couriers")}</h2>
@@ -142,6 +142,26 @@ function Taken({ taken, t }: { taken: TakenParcel[]; t: T }) {
   );
 }
 
+/** Deliveries their recipients changed today on the tracking page: already saved, but the day's plan may need another look. */
+function Recipients({ changed, t, tn }: { changed: RecipientChanged[]; t: T; tn: T }) {
+  const one = changed.length === 1 ? changed[0] : null;
+  const what = (c: RecipientChanged) => c.fields.map((f) => tn(f)).join(", ");
+  return (
+    <li data-tone="assign">
+      <MessageSquare size={16} aria-hidden />
+      <div className="txt">
+        <b>{one ? t("recipientOne", { name: one.who }) : t("recipientMany", { count: changed.length })}</b>
+        <span>
+          {changed.slice(0, 4).map((c, i) => (
+            <span key={c.shipmentId}>{i > 0 && " · "}<Link href={`/shipments/${c.shipmentId}`} className="underline-offset-2 hover:underline">{one ? c.trackingNo : c.who}</Link>: {what(c)}</span>
+          ))}
+        </span>
+      </div>
+      {one && <div className="acts"><LinkButton href={`/shipments/${one.shipmentId}`} variant="secondary" size="sm">{t("open")}</LinkButton></div>}
+    </li>
+  );
+}
+
 /** One thing to settle: what it is, what the office needs to know to settle it, and the buttons that do. */
 function Task({ tone, icon: Icon, title, href, sub, children }: { tone: string; icon: ComponentType<{ size?: number }>; title: ReactNode; href?: string; sub: ReactNode[]; children?: ReactNode }) {
   const parts = sub.filter(Boolean);
@@ -165,7 +185,7 @@ const Tel = ({ phone, label }: { phone: string; label: string }) => (
 const WHY = ["notYourParcel", "statusChanged", "codChanged"];
 
 /** Everything the office has to settle, by kind; a kind with nothing in it is left out. */
-function taskGroups({ day, reminders, taken, t, tr, ts, f, locale }: { day: Day; reminders: Reminder[]; taken: TakenParcel[]; t: T; tr: Tr; ts: Ts; f: F; locale: string }): TaskGroup[] {
+function taskGroups({ day, reminders, taken, recipients, t, tr, ts, tn, f, locale }: { day: Day; reminders: Reminder[]; taken: TakenParcel[]; recipients: RecipientChanged[]; t: T; tr: Tr; ts: Ts; tn: T; f: F; locale: string }): TaskGroup[] {
   const tomorrow = addDays(day.date, 1);
   const phoneOf = new Map(day.couriers.map((c) => [c.id, c.phone]));
   const place = (p: DayParcel) => `${p.who}${p.city ? `, ${p.city}` : ""}`;
@@ -173,7 +193,7 @@ function taskGroups({ day, reminders, taken, t, tr, ts, f, locale }: { day: Day;
 
   const problem = (p: DayParcel) => (
     <Task key={p.id} tone="bad" icon={AlertTriangle} href={open(p)} title={place(p)}
-      sub={[<em key="r">{reasonOrStatus(p.status, p.reason, tr, ts)}</em>, p.attempts > 0 && t("attempt", { n: p.attempts }), p.client, p.courierName, p.cod > 0 && f.mdl(p.cod)]}>
+      sub={[<em key="r">{reasonOrStatus(p.status, p.reason, tr, ts)}</em>, p.attempts > 0 && t("attempt", { n: p.attempts }), p.recipientNote && <q key="q">{p.recipientNote}</q>, p.client, p.courierName, p.cod > 0 && f.mdl(p.cod)]}>
       <Tel phone={p.phone} label={t("call")} />
       {p.status === "FAILED_ATTEMPT" && <DayButton action={changeStatusAction} name="newDate" fields={{ id: p.id, to: "POSTPONED" }} min={tomorrow} label={t("reschedule")} />}
       {p.status === "REFUSED" && <ReturnToSender parcel={p} variant="secondary" size="sm">{t("returnToSender")}</ReturnToSender>}
@@ -265,6 +285,7 @@ function taskGroups({ day, reminders, taken, t, tr, ts, f, locale }: { day: Day;
     {
       key: "other", label: t("group.other"),
       rows: [
+        recipients.length > 0 && <Recipients key="recipients" changed={recipients} t={t} tn={tn} />,
         taken.length > 0 && <Taken key="taken" taken={taken} t={t} />,
         reminders.length > 0 && <Renewals key="renewals" reminders={reminders} />,
         ...of("sync").map((k) => (

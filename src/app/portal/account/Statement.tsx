@@ -15,6 +15,8 @@ export type StatementRow = {
   balance: number;
   /** A payment that was cancelled later. */
   cancelled?: boolean;
+  /** The signature of who took the cash: the stored file. */
+  signature?: string | null;
   order?: { href: string; returned: boolean; collected: number; /** Before the volume price. */ listFee: number; fee: number; commission: number; invoice: number };
 };
 
@@ -38,6 +40,7 @@ const fee = (value: number, invoice: number) => (value ? `${invoice > 0 ? "" : "
 export function Statement({ rows, month, opening, total }: Props) {
   const ta = useTranslations("account");
   const empty = ta("empty", { month });
+  const signature = (l: StatementRow) => l.signature && <a href={`/api/files/${l.signature}`} target="_blank" rel="noreferrer" className="whitespace-nowrap text-brand-700 hover:underline">{ta("seeSignature")}</a>;
 
   return (
     <div className="mt-6">
@@ -51,7 +54,7 @@ export function Statement({ rows, month, opening, total }: Props) {
                   <span className="truncate">{l.order ? <Tracking className="!text-xs">{l.title}</Tracking> : l.detail}</span>
                   {l.order?.returned && <Badge className="shrink-0 bg-stone-100 text-stone-700">{ta("returned")}</Badge>}
                 </div>
-                <div className="text-xs text-slate-500">{l.at}</div>
+                <div className="text-xs text-slate-500">{l.at}{l.signature && " · "}{signature(l)}</div>
               </div>
               <div>
                 {l.change !== 0 && <div className={cx("font-semibold tabular-nums text-slate-900", l.cancelled && STRUCK)}>{signed(l.change)}</div>}
@@ -84,7 +87,7 @@ export function Statement({ rows, month, opening, total }: Props) {
                   {l.order?.returned && <Badge className="bg-stone-100 text-stone-700">{ta("returned")}</Badge>}
                   {l.order && l.order.invoice > 0 && <Badge className="bg-brand-50 text-brand-800">{ta("onInvoice")}</Badge>}
                 </div>
-                <div className="text-[13px] text-slate-500">{l.detail}</div>
+                <div className="text-[13px] text-slate-500">{l.detail}{l.signature && " · "}{signature(l)}</div>
               </Td>
               <Td className={NUM}>{l.order?.collected ? formatMDL(l.order.collected) : NONE}</Td>
               <Td className={cx(NUM, "text-slate-600")}>

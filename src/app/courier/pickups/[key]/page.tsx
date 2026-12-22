@@ -3,13 +3,14 @@ import { getTranslations } from "next-intl/server";
 import { requireUser, COURIER_APP_ROLES } from "@/lib/auth";
 import type { CourierStop } from "@/lib/courierDay";
 import { formatKg } from "@/lib/money";
+import { lastReceiver } from "@/lib/clientVisit";
 import { LeaveCash } from "@/components/courier/LeaveCash";
 import { getDay } from "../../day";
 import { BatchButton } from "../../BatchButton";
 import { SubTop } from "../../CourierTop";
 import { address, Group, morePieces, None, Place, tail } from "../../parts";
 
-/** At a client: everything is picked up and given back in one tap; a parcel that stays behind is opened by itself. */
+/** At a client: everything is picked up and given back at once, with their signature for what they get back; a parcel that stays behind is opened by itself. */
 export default async function ClientStopPage({ params }: { params: Promise<{ key: string }> }) {
   const user = await requireUser(COURIER_APP_ROLES);
   const [{ key }, t, day] = await Promise.all([params, getTranslations("courier"), getDay(user.id)]);
@@ -26,6 +27,7 @@ export default async function ClientStopPage({ params }: { params: Promise<{ key
     );
   }
   const { pickUp, giveBack } = stop;
+  const receiver = (await lastReceiver(stop.clientId)) ?? "";
   const pieces = (list: CourierStop[]) => (morePieces(list) ? ` · ${t("piecesShort", { count: morePieces(list) })}` : "");
 
   const row = (s: CourierStop) => (
@@ -47,11 +49,11 @@ export default async function ClientStopPage({ params }: { params: Promise<{ key
     <>
       <SubTop title={t(pickUp.length ? "visitPickUp" : "visitReturn")} back="/courier/pickups" backLabel={t("back")} />
       <Place title={stop.client} lines={[stop.address && address(stop.address)]} phone={stop.phone} map={stop.address ? [stop.address] : null} />
-      <LeaveCash client={{ id: stop.clientId, name: stop.client, balance: stop.toLeave }} cash={day.cashHeld} />
+      <LeaveCash client={{ id: stop.clientId, name: stop.client, balance: stop.toLeave, receiver }} cash={day.cashHeld} />
       {pickUp.length > 0 && <Group title={t("toPickUp")} count={`${pickUp.length}${pieces(pickUp)}`}>{pickUp.map(row)}</Group>}
       {giveBack.length > 0 && <Group title={t("toGiveBack")} count={`${giveBack.length}${pieces(giveBack)}`}>{giveBack.map(row)}</Group>}
       <div className="cr-bar">
-        <BatchButton batch="visit" ids={[...pickUp, ...giveBack].map((s) => s.id)} done={t("visitDone", { client: stop.client })} then="/courier/pickups">
+        <BatchButton batch="visit" ids={[...pickUp, ...giveBack].map((s) => s.id)} done={t("visitDone", { client: stop.client })} then="/courier/pickups" sign={giveBack.length ? { title: t("signReturn", { count: giveBack.length }), name: receiver } : undefined}>
           {(pickUp.length && giveBack.length
             ? t("pickedAndReturned", { parcels: pickUp.length, returns: giveBack.length })
             : pickUp.length ? t("picked", { count: pickUp.length }) : t("returned", { count: giveBack.length })) + pieces(pickUp)}

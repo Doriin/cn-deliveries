@@ -5,11 +5,13 @@ import { db } from "@/lib/db";
 import { calendarDate, fmtDateTime, fmtDayShort, todayMD } from "@/lib/dates";
 import { lateness } from "@/lib/late";
 import { formatMDL } from "@/lib/money";
-import { FINAL_STATUSES, STATUS_DOT } from "@/lib/status";
+import { FINAL_STATUSES, STATUS_DOT, wasPickedUp } from "@/lib/status";
 import { PUBLIC_STEPS, publicStep } from "@/lib/tracking-public";
+import { MAX_RECIPIENT_CHANGES, recipientDays, recipientFields, recipientMay } from "@/lib/recipientChange";
 import { sameKey } from "@/lib/trackLink";
 import { RouteLine, type RouteStop } from "@/components/RouteLine";
 import { EmptyState, Tracking, cx } from "@/components/ui";
+import { ChangeDelivery } from "../ChangeDelivery";
 import { TrackForm } from "../TrackForm";
 import { TrackUnlock } from "../TrackUnlock";
 import { parseTracking } from "../trackingQuery";
@@ -24,6 +26,7 @@ const ICON: Record<ShipmentStatus, LucideIcon> = {
  * With the number alone it asks for the recipient's phone ending first (see `src/lib/trackLink.ts`), the same way for
  * numbers that do not exist. Even then it shows no name, phone or street: only status, dates, locality, sender and the cash
  * still to pay (printed on the label too), which is never shown once the parcel is closed or its personal data was removed.
+ * The recipient can change the delivery here (`src/lib/recipientChange.ts`); what they wrote is not shown back, only that we have it.
  */
 export default async function TrackPage({ params, searchParams }: { params: Promise<{ trackingNo: string }>; searchParams: Promise<{ k?: string | string[] }> }) {
   const typed = decodeURIComponent((await params).trackingNo);
@@ -39,7 +42,8 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
       trackingNo: true, trackKey: true, status: true, recipientLocality: true, desiredDate: true, deliveredAt: true, createdAt: true, codAmount: true, personalDataRemovedAt: true,
       client: { select: { name: true } },
       codPayments: { select: { amount: true } },
-      events: { where: { undoneAt: null }, orderBy: { createdAt: "desc" }, select: { toStatus: true, createdAt: true } },
+      events: { where: { undoneAt: null }, orderBy: { createdAt: "desc" }, select: { toStatus: true, createdAt: true, undoneAt: true } },
+      changes: { where: { kind: "RECIPIENT" }, select: { data: true } },
     },
   });
 
@@ -95,6 +99,8 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
   const goingBack = FINAL_STATUSES.includes(s.status) || s.status === "REFUSED" || s.status === "RETURNING";
   const pay = goingBack || s.personalDataRemovedAt ? 0 : Math.max(0, s.codAmount - s.codPayments.reduce((a, p) => a + p.amount, 0));
   const phone = process.env.COMPANY_PHONE;
+  const may = s.changes.length < MAX_RECIPIENT_CHANGES ? recipientMay(s.status) : null;
+  const planned = s.desiredDate && s.desiredDate >= calendarDate(today) ? fmtDayShort(s.desiredDate, locale) : null;
 
   return (
     <div className="space-y-4">
@@ -136,12 +142,25 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
             <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">{t("deliveredAt")}</dt><dd className="text-right font-semibold text-slate-900">{fmtDateTime(s.deliveredAt, locale)}</dd></div>
           ) : s.status === "OUT_FOR_DELIVERY" && !late ? (
             <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">{t("planned")}</dt><dd className="text-right font-semibold text-slate-900">{t("today")}</dd></div>
-          ) : s.desiredDate && s.desiredDate >= calendarDate(today) ? (
-            <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">{t("planned")}</dt><dd className="text-right font-semibold text-slate-900">{fmtDayShort(s.desiredDate, locale)}</dd></div>
+          ) : planned ? (
+            <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">{t("planned")}</dt><dd className="text-right font-semibold text-slate-900">{planned}</dd></div>
           ) : null}
           {pay > 0 && <div className="flex items-center gap-2.5 py-3 font-semibold text-slate-900"><Banknote className="h-[18px] w-[18px] shrink-0 text-slate-500" aria-hidden /><dd>{t("payOnDelivery", { amount: formatMDL(pay) })}</dd></div>}
         </dl>
       </section>
+
+      {(may || (s.changes.length > 0 && recipientMay(s.status))) && (
+        <ChangeDelivery
+          trackingNo={s.trackingNo}
+          trackKey={s.trackKey}
+          may={may}
+          failed={s.status === "FAILED_ATTEMPT"}
+          days={recipientDays({ ...s, pickedUp: wasPickedUp(s.events) }, today).map((d) => ({ value: d, label: fmtDayShort(calendarDate(d), locale) }))}
+          planned={planned}
+          locality={s.recipientLocality}
+          noted={recipientFields(s.changes)}
+        />
+      )}
 
       <section className="rounded-3xl bg-white p-5 shadow-card ring-1 ring-slate-900/5 sm:px-7">
         <h2 className="mb-4 text-[15px] font-semibold text-slate-900">{t("history")}</h2>

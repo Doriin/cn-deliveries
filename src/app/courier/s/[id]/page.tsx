@@ -7,6 +7,8 @@ import { stopKey } from "@/lib/courierDay";
 import { FINAL_STATUSES, wasPickedUp } from "@/lib/status";
 import { loadChecking } from "@/lib/lateSteps";
 import { formatKg, formatMDL } from "@/lib/money";
+import { recipientFields } from "@/lib/recipientChange";
+import { lastReceiver } from "@/lib/clientVisit";
 import { fmtDate, todayMD } from "@/lib/dates";
 import { ForgetDraft } from "@/components/courier/useParcelDraft";
 import { SubTop } from "../../CourierTop";
@@ -29,6 +31,7 @@ export default async function ParcelPage({ params }: { params: Promise<{ id: str
         courier: { select: { name: true } },
         codPayments: { select: { amount: true } },
         events: { where: { undoneAt: null }, orderBy: { createdAt: "desc" }, select: { id: true, note: true, toStatus: true, undoneAt: true } },
+        changes: { where: { kind: "RECIPIENT" }, select: { data: true } },
       },
     }),
   ]);
@@ -102,6 +105,8 @@ export default async function ParcelPage({ params }: { params: Promise<{ id: str
           atSender && { label: t("recipient"), value: s.recipientName },
           atSender && { label: t("goesTo"), value: destination },
           !atSender && !!s.backupPhone && { label: t("backupPhone"), value: <a href={`tel:${s.backupPhone.replace(/[^\d+]/g, "")}`}>{s.backupPhone}</a> },
+          !atSender && { label: t("fromRecipient"), value: s.recipientNote, wide: true },
+          !atSender && !closed && recipientFields(s.changes).includes("recipientAddress") && { label: t("newAddress"), value: t("newAddressHint"), wide: true },
           { label: t("officeNote"), value: s.notes, wide: true },
           { label: t("parcel"), value: [s.pieces > 1 && t("pieces", { count: s.pieces }), s.weightGrams > 0 && formatKg(s.weightGrams), s.contents].filter(Boolean).join(", "), wide: !!s.contents },
           !atSender && { label: t("from"), value: s.client.name },
@@ -121,7 +126,7 @@ export default async function ParcelPage({ params }: { params: Promise<{ id: str
           primary,
           others: courierNextStatuses(s.status, pickedUp).filter((x) => x !== primary),
           cod,
-          recipientName: s.recipientName,
+          receiver: delivering ? s.recipientName : (await lastReceiver(s.clientId)) ?? "",
           address: address(s.recipientAddress),
           home: back,
         }}

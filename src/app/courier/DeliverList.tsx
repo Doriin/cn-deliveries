@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Phone } from "lucide-react";
+import { MessageSquare, Phone } from "lucide-react";
 import { useOutbox } from "@/components/courier/outbox";
 import { formatMDL } from "@/lib/money";
 import { cashNow, dayNow, type Checking, type UnsentStep } from "@/lib/unsent";
@@ -10,7 +10,7 @@ import { TabTop } from "./CourierTop";
 import { Group, None } from "./list";
 import { useStepText } from "./stepText";
 
-export type DeliverRow = { id: string; address: string; cod: number; name: string; place: string | null; pieces: string | null; phone: string | null; /** Why the last try failed. */ why: string | null };
+export type DeliverRow = { id: string; address: string; cod: number; name: string; place: string | null; pieces: string | null; phone: string | null; /** What the recipient asks of the driver. */ note: string | null; /** Why the last try failed. */ why: string | null };
 type Day = { deliver: { locality: string | null; stops: DeliverRow[] }[]; retry: DeliverRow[]; delivered: { id: string; address: string; name?: string }[]; checking: Checking[]; cashHeld: number };
 
 /** The deliveries as the server made them at `rendered`, with what the driver has done since, sent or not. `next`: where to go once all are done. */
@@ -35,6 +35,7 @@ export function DeliverList({ day, rendered, next }: { day: Day; rendered: numbe
               {[retry && s.place, s.name, s.pieces].filter(Boolean).join(" · ")}
               {why && <> · <span className="cr-bad">{why}</span></>}
             </small>
+            {s.note && <small className="cr-ask"><MessageSquare aria-hidden />{s.note}</small>}
             {s.step?.state === "unsent" && <small className="cr-money">{t("unsentTag")}</small>}
           </div>
           {s.cod > 0 && <em>{formatMDL(s.cod)}</em>}

@@ -6,7 +6,8 @@ import { deleteFiles } from "./uploads";
 /**
  * Personal data is kept 12 months after a parcel closes (the owner's decision under Law 133/2011). Then the names, phones
  * and addresses of recipient and sender, the notes, the copy of the sheet row, who received the parcel and the delivery
- * photo and signature are removed. The parcel stays for the accounts: number, dates, locality, weight, money, history.
+ * photo and signature are removed. The parcel stays for the accounts: number, dates, locality, weight, money, history. The same
+ * goes for who signed for cash left with a client, 12 months after it was left.
  */
 export const KEEP_MONTHS = 12;
 
@@ -18,7 +19,7 @@ export function removalCutoff(now: Date): Date {
 }
 
 /** Order fields that name or reach a person: emptied on the order, and their values taken out of its change history. */
-export const PERSONAL_FIELDS = ["senderName", "senderPhone", "senderAddress", "recipientName", "recipientPhone", "backupPhone", "recipientAddress", "notes"] as const;
+export const PERSONAL_FIELDS = ["senderName", "senderPhone", "senderAddress", "recipientName", "recipientPhone", "backupPhone", "recipientAddress", "recipientNote", "notes"] as const;
 
 /** A change record (`{ field: [before, after] }`) without the values of personal fields: that they changed, and when, stays. */
 export function withoutPersonalValues(data: Prisma.JsonValue): Prisma.JsonValue {
@@ -43,7 +44,7 @@ export async function removeOldPersonalData(now = new Date()): Promise<{ parcels
         updatedAt: true,
         events: { select: { photoPath: true, signaturePath: true } },
         lateSteps: { select: { photoPath: true, signaturePath: true } },
-        changes: { where: { kind: { in: ["DETAILS", "SHEET", "SHOP"] } }, select: { id: true, data: true } },
+        changes: { where: { kind: { in: ["DETAILS", "SHEET", "SHOP", "RECIPIENT"] } }, select: { id: true, data: true } },
       },
       orderBy: { createdAt: "asc" },
       take: BATCH,
@@ -63,6 +64,7 @@ export async function removeOldPersonalData(now = new Date()): Promise<{ parcels
             recipientPhone: "",
             backupPhone: null,
             recipientAddress: "",
+            recipientNote: null,
             notes: null,
             sheetInput: Prisma.DbNull,
             sheetPending: Prisma.DbNull,
@@ -85,7 +87,21 @@ export async function removeOldPersonalData(now = new Date()): Promise<{ parcels
     parcels += batch.length;
     files += paths.length;
   }
-  return { parcels, files };
+  return { parcels, files: files + (await removeOldPayoutSignatures(cutoff)) };
+}
+
+/** Clears who took the cash, and their signature. The payment itself stays in the account. Returns how many files went. */
+async function removeOldPayoutSignatures(cutoff: Date): Promise<number> {
+  const old = await db.clientPayout.findMany({ where: { createdAt: { lt: cutoff }, OR: [{ receivedBy: { not: null } }, { signaturePath: { not: null } }] }, select: { id: true, signaturePath: true } });
+  if (!old.length) return 0;
+  await db.clientPayout.updateMany({ where: { id: { in: old.map((p) => p.id) } }, data: { receivedBy: null, signaturePath: null } });
+  const paths = old.flatMap((p) => p.signaturePath ?? []);
+  try {
+    await deleteFiles(paths);
+  } catch (e) {
+    console.error("[retention] could not delete some payout signatures", e);
+  }
+  return paths.length;
 }
 
 /** How long the one-time keys of saved forms are kept: an order kept on a client's device can be sent again weeks later. */

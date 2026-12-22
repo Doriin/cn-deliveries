@@ -78,6 +78,8 @@ export type DayParcel = {
   sheetIssue: SheetIssue | null;
   fromShop: boolean;
   notes: string | null;
+  /** What the recipient wrote for the driver on the tracking page. */
+  recipientNote: string | null;
   pieces: number;
   weightGrams: number;
 };
@@ -194,6 +196,7 @@ export async function loadDay(): Promise<Day> {
       sheetIssue: s.sheetIssue,
       fromShop: s.source === "SHOP",
       notes: s.notes,
+      recipientNote: s.recipientNote,
       pieces: s.pieces,
       weightGrams: s.weightGrams,
     };

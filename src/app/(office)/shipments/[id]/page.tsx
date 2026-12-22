@@ -213,6 +213,7 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
             <dl className="divide-y divide-slate-100 py-1">
               <Row label={t("zone")}>{s.zone ? zoneName(s.zone, locale) : <span className="font-semibold text-red-600">{t("noZone")}</span>}</Row>
               <Row label={t("desiredDate")}>{s.desiredDate && fmtDayShort(s.desiredDate, locale)}</Row>
+              {s.recipientNote && <Row label={t("recipientNote")}>{s.recipientNote}</Row>}
               <Row label={tc("notes")}>{s.notes}</Row>
             </dl>
           </Card>

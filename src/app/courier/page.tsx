@@ -18,6 +18,7 @@ export default async function DeliverPage() {
     place: s.recipientLocality,
     pieces: s.pieces > 1 ? t("piecesShort", { count: s.pieces }) : null,
     phone: s.phone,
+    note: s.recipientNote,
     // The courier's own words say more than "Other".
     why: s.status !== "FAILED_ATTEMPT" ? null : s.reason === "OTHER" && s.note ? s.note : s.reason ? tr(s.reason) : t("retryTitle"),
   });

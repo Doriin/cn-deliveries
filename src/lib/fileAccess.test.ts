@@ -32,6 +32,13 @@ describe("canOpenFile", () => {
     expect(canOpenFile({ ...client, clientId: null }, proof)).toBe(false);
     expect(canOpenFile(client, { ...proof, shown: false })).toBe(false);
   });
+  it("the signature for cash left with a client: the office, the driver who left it, and that client", () => {
+    const signed: FileOwner = { kind: "payout", clientId: "shop", shown: true, driverId: "c" };
+    for (const who of [admin, dispatcher, courier, client]) expect(canOpenFile(who, signed)).toBe(true);
+    expect(canOpenFile({ ...courier, id: "other" }, signed)).toBe(false);
+    expect(canOpenFile({ ...client, clientId: "other" }, signed)).toBe(false);
+    expect(canOpenFile(client, { ...signed, shown: false })).toBe(false);
+  });
   it("a file nothing refers to is closed to everyone", () => {
     for (const who of [admin, dispatcher, courier, client]) expect(canOpenFile(who, null)).toBe(false);
   });

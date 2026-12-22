@@ -233,7 +233,13 @@
     "receiptTooBig": "The amount is more than the client owes in the balance. If they paid an invoice, choose the invoice.",
     "lateDecided": "Someone has already decided about this parcel.",
     "lateNoFit": "The driver's step no longer fits the current status. Bring the parcel back to its status at the delivery, then pick again.",
-    "latePaid": "A payment is already written on the parcel, maybe the same money. Correct or delete it, then pick again."
+    "latePaid": "A payment is already written on the parcel, maybe the same money. Correct or delete it, then pick again.",
+    "signatureRequired": "Ask for a signature.",
+    "recipientTooLate": "This delivery can't be changed here any more. Please call us.",
+    "recipientOnTheWay": "The driver has already set out with the parcel. You can only leave them a message.",
+    "recipientNothing": "Choose another day, or write another address or a message for the driver.",
+    "recipientTooMany": "You have changed this delivery several times. To change it again, please call us.",
+    "addressTooShort": "Write the full address: street and number."
   },
   "sheetErrors": {
     "missing_recipientName": "Recipient name is missing",
@@ -433,7 +439,8 @@
       "desiredDate": "Delivery date",
       "notes": "Notes",
       "courierId": "Driver",
-      "backupPhone": "Backup phone"
+      "backupPhone": "Backup phone",
+      "recipientNote": "Message from the recipient"
     },
     "codPaused": "Not collected now: the delivery failed or is blocked. The COD counts again when the parcel goes out for delivery again.",
     "codNone": "Not collected: the parcel wasn't delivered, so the client gets no COD for it.",
@@ -496,7 +503,9 @@
     "lateNotTaken": "Done without signal, not taken over",
     "lateDecidedBy": "Decided by {name}, {time}",
     "lateArrived": "Done without signal, arrived {time}",
-    "undoneByLate": "what the driver did without signal was kept"
+    "undoneByLate": "what the driver did without signal was kept",
+    "recipientNote": "Message from the recipient",
+    "changeRecipient": "Changed by the recipient on the tracking page"
   },
   "clients": {
     "title": "Clients",
@@ -1030,7 +1039,8 @@
       "nothingSelected": "There are no parcels left here.",
       "undoTooLate": "It can no longer be undone. Call the office.",
       "alreadySaved": "What you sent the first time was already saved. Look at the screen before you send anything else.",
-      "sendFirst": "Some of these parcels have something not sent. Send that first, then try again."
+      "sendFirst": "Some of these parcels have something not sent. Send that first, then try again.",
+      "signatureRequired": "Ask for their signature."
     },
     "security": "Password and security",
     "othersParcel": "The recipient, address and amount appear once you take the parcel.",
@@ -1065,7 +1075,13 @@
     "signOutUnsent": "{count, plural, one {You have # parcel not sent} other {You have # parcels not sent}}. Find signal and send, then you can sign out.",
     "signOutNoSignal": "You cannot sign out without signal.",
     "notKeptTitle": "This screen is not on the phone",
-    "notKeptHint": "It opens when you have signal. Today's deliveries work without it."
+    "notKeptHint": "It opens when you have signal. Today's deliveries work without it.",
+    "signCash": "Who takes the cash?",
+    "signReturn": "{count, plural, one {Who takes the return?} other {Who takes the returns?}}",
+    "needSign": "Ask for their signature.",
+    "fromRecipient": "From the recipient",
+    "newAddress": "New address",
+    "newAddressHint": "Changed by the recipient. The label may show the old one."
   },
   "scan": {
     "title": "Scan parcels",
@@ -1117,7 +1133,7 @@
       "AT_WAREHOUSE": "The parcel is at our warehouse, ready for delivery.",
       "OUT_FOR_DELIVERY": "The driver is on the way to you today.",
       "DELIVERED": "The parcel was delivered. Thank you!",
-      "FAILED_ATTEMPT": "The driver couldn't deliver the parcel. We will contact you to try again.",
+      "FAILED_ATTEMPT": "The driver couldn't deliver the parcel. Choose below when we should come back, or we will contact you.",
       "POSTPONED": "Delivery was moved to another date.",
       "ON_HOLD": "The parcel is on hold. We will contact you.",
       "REFUSED": "The parcel was refused and will be returned to the sender.",
@@ -1140,7 +1156,30 @@
     "checkNoMatch": "These digits do not match this parcel number. Check the number and the phone.",
     "checkTooMany": "Too many tries. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
     "checkLink": "The link from the shop and the QR code on the parcel open the page directly.",
-    "today": "Today"
+    "today": "Today",
+    "changeOpen": "Change the day or the address",
+    "changeNoteOpen": "Leave the driver a message",
+    "changeTitle": "Change the delivery",
+    "changeRetry": "When should we come back?",
+    "changeDay": "Delivery day",
+    "changeDayKeep": "Keep {day}",
+    "changeDayAny": "As soon as possible",
+    "changeAddress": "Another address ({locality})",
+    "changeAddressPlaceholder": "Street, number, apartment",
+    "changeAddressHint": "Leave empty if the address stays the same. For another town, please call us.",
+    "changeNote": "Message for the driver",
+    "changeNotePlaceholder": "For example: intercom 24, call first",
+    "changeNoteAgain": "A new message replaces the one you sent.",
+    "changeSend": "Send",
+    "changeCancel": "Cancel",
+    "changeSaved": "Noted. Thank you!",
+    "changeNoted": "Noted from you: {what}.",
+    "changeLimit": "You have changed this delivery several times. To change it again, please call us.",
+    "noted": {
+      "desiredDate": "another day",
+      "recipientAddress": "another address",
+      "recipientNote": "a message for the driver"
+    }
   },
   "export": {
     "tracking": "Tracking no.",
@@ -1330,7 +1369,9 @@
       "statusChanged": "The status changed meanwhile",
       "codChanged": "The cash on delivery changed meanwhile",
       "other": "It could not be saved by itself"
-    }
+    },
+    "recipientOne": "{name} changed the delivery",
+    "recipientMany": "{count, plural, one {# delivery} other {# deliveries}} changed by recipients today"
   },
   "account": {
     "title": "{name} account",
@@ -1417,7 +1458,9 @@
     "receiptInvoiceButton": "The invoice is paid",
     "receiptInvoiceHint": "The invoice is marked as paid. The client's balance stays the same.",
     "receiptNothing": "The client has no unpaid invoices and owes us nothing. A month's invoice appears once the month is closed.",
-    "receiptInvoices": "Unpaid invoices"
+    "receiptInvoices": "Unpaid invoices",
+    "signedBy": "signed by {name}",
+    "seeSignature": "See the signature"
   },
   "portal": {
     "personalDataRemoved": "The recipient's details were removed on {date}: we keep them for 12 months after the order closes.",
@@ -1553,7 +1596,9 @@
           "Paste the key, set the price for buyers, set Status to Enabled and save."
         ]
       }
-    }
+    },
+    "recipientChanged": "Changed by the recipient",
+    "returnProof": "Proof of return"
   },
   "company": {
     "title": "Company",

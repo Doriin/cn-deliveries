@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  batchTarget, checkCod, codAtDoor, courierNextStatuses, courierPrimaryStatus, courierSection, courierSteps, courierTab, extractTracking, isBatch, laterDays,
+  batchTarget, checkCod, checkSigned, codAtDoor, courierNextStatuses, courierPrimaryStatus, courierSection, courierSteps, courierTab, extractTracking, isBatch, laterDays,
   matchesParcel, parseQuery, validateProof,
 } from "./courier";
 
@@ -19,6 +19,15 @@ describe("courier rules", () => {
     expect(validateProof({ to: "DELIVERED", receivedBy: "Ana", hasPhoto: false, hasSignature: false })).toBe("proofRequired");
     expect(validateProof({ to: "DELIVERED", receivedBy: "Ana", hasPhoto: false, hasSignature: true })).toBeNull();
     expect(validateProof({ to: "FAILED_ATTEMPT", hasPhoto: false, hasSignature: false })).toBeNull();
+  });
+  it("requires the name and the signature of who takes a return or cash", () => {
+    expect(validateProof({ to: "RETURNED", receivedBy: " ", hasPhoto: true, hasSignature: true })).toBe("receivedByRequired");
+    expect(validateProof({ to: "RETURNED", receivedBy: "Ana", hasPhoto: true, hasSignature: false })).toBe("signatureRequired");
+    expect(validateProof({ to: "RETURNED", receivedBy: "Ana", hasPhoto: false, hasSignature: true })).toBeNull();
+    expect(validateProof({ to: "RETURNING", hasPhoto: false, hasSignature: false })).toBeNull();
+    expect(checkSigned({ receivedBy: null, hasSignature: true })).toBe("receivedByRequired");
+    expect(checkSigned({ receivedBy: "Ana", hasSignature: false })).toBe("signatureRequired");
+    expect(checkSigned({ receivedBy: "Ana", hasSignature: true })).toBeNull();
   });
   it("extracts tracking numbers from scans", () => {
     expect(extractTracking("https://cn-deliveries.com/track/CN-261117-0001")).toBe("CN-261117-0001");

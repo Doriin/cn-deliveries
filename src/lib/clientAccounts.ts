@@ -32,7 +32,7 @@ export async function loadAccounts(where?: Prisma.ClientWhereInput, tx: Tx = db)
       },
       payouts: {
         select: {
-          id: true, amount: true, method: true, fromCash: true, note: true, createdAt: true, reversalOfId: true,
+          id: true, amount: true, method: true, fromCash: true, note: true, createdAt: true, reversalOfId: true, receivedBy: true, signaturePath: true,
           courier: { select: { name: true } }, recordedBy: { select: { name: true } }, reversal: { select: { id: true } },
         },
       },
@@ -197,10 +197,10 @@ async function lockAccount(tx: Tx, clientId: string) {
 
 /**
  * Records money given to a client. With a `courierId` it comes out of the cash that courier collected, and the missing part
- * from the office. `expected` is the payable amount the person saw; `send` the form it came from, so that it is recorded
- * once. Returns an error key or null.
+ * from the office; `receivedBy` and `signaturePath`: who took it. `expected` is the payable amount the person saw; `send` the
+ * form it came from, so that it is recorded once. Returns an error key or null.
  */
-export function recordPayout(p: { clientId: string; amount: number; expected: number; method: PayoutMethod; courierId?: string | null; note?: string | null; userId: string; send?: Send | null }): Promise<string | null> {
+export function recordPayout(p: { clientId: string; amount: number; expected: number; method: PayoutMethod; courierId?: string | null; note?: string | null; userId: string; receivedBy?: string | null; signaturePath?: string | null; send?: Send | null }): Promise<string | null> {
   return run(async (tx) => {
     await lockAccount(tx, p.clientId);
     const [account] = await loadAccounts({ id: p.clientId }, tx);
@@ -213,7 +213,7 @@ export function recordPayout(p: { clientId: string; amount: number; expected: nu
       fromCash = splitPayout(p.amount, held).fromCash;
     }
     const payout = await tx.clientPayout.create({
-      data: { clientId: p.clientId, amount: p.amount, method: p.method, courierId: p.courierId ?? null, fromCash, note: p.note || null, recordedById: p.userId },
+      data: { clientId: p.clientId, amount: p.amount, method: p.method, courierId: p.courierId ?? null, fromCash, note: p.note || null, recordedById: p.userId, receivedBy: p.receivedBy || null, signaturePath: p.signaturePath || null },
     });
     await keepSend(tx, p.send, payout.id);
   });

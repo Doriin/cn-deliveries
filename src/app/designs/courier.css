@@ -100,6 +100,9 @@
   .cr-row em span { display: block; }
   .cr .cr-bad { color: var(--stop); }
   .cr-row small.cr-money { color: var(--money); font-weight: 500; }
+  /* what the recipient asks of the driver */
+  .cr-row small.cr-ask { color: var(--ink); overflow-wrap: anywhere; }
+  .cr-ask svg { display: inline; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; color: var(--blue); }
   .cr-none { padding: 72px 32px; text-align: center; color: var(--ink-3); }
   .cr-none b { display: block; margin-bottom: 4px; font-size: 1.25rem; font-weight: 600; color: var(--ink); }
   .cr-none .cr-btn { margin-top: 20px; }

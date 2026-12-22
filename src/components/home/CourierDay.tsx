@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { Banknote, ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock, MapPin, PackageCheck, Phone, StickyNote, Undo2 } from "lucide-react";
+import { Banknote, ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock, MapPin, MessageSquare, PackageCheck, Phone, StickyNote, Undo2 } from "lucide-react";
 import type { CourierRoute, RouteStep } from "@/lib/courierRoute";
 import { dayLinePos, LINE_FROM, LINE_TO } from "@/lib/courierRoute";
 import type { CourierStop } from "@/lib/courierDay";
@@ -106,6 +106,7 @@ export async function CourierDay({ route: r }: { route: CourierRoute }) {
                       <span className="tags">
                         <span className="tag" data-section={x.section}>{reason(x) ?? ts(x.status)}</span>
                         {x.codLeft > 0 && <span className="tag pay"><Banknote size={12} aria-hidden />{f.mdl(x.codLeft)}</span>}
+                        {!x.atPickup && x.recipientNote && <span className="tag note"><MessageSquare size={12} aria-hidden />{x.recipientNote}</span>}
                         {x.notes && <span className="tag note"><StickyNote size={12} aria-hidden />{x.notes}</span>}
                       </span>
                     </div>

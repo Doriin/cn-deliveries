@@ -316,7 +316,8 @@ async function PayoutEntry({ payout: p }: { payout: Payout }) {
         {p.reversal && <Badge className="bg-slate-100 text-slate-600">{t("cancelled")}</Badge>}
       </div>
       <div className="text-[13px] text-slate-500">
-        {[who, p.courier && office > 0 && t("fromOffice", { amount: formatMDL(office) }), !p.courier && p.recordedBy?.name, p.note].filter(Boolean).join(" · ")}
+        {[who, p.courier && office > 0 && t("fromOffice", { amount: formatMDL(office) }), !p.courier && p.recordedBy?.name, p.receivedBy && t("signedBy", { name: p.receivedBy }), p.note].filter(Boolean).join(" · ")}
+        {p.signaturePath && <> · <a href={`/api/files/${p.signaturePath}`} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">{t("seeSignature")}</a></>}
       </div>
       {!p.reversal && (
         <details className="mt-1">

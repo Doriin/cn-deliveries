@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Drawer } from "vaul";
 import { X } from "lucide-react";
-import { leaving } from "./history";
+import { leaving, sheetStep } from "./history";
 
 /**
  * Bottom sheet for the courier app. Only the handle drags it, so scrolling a form or signing never moves the sheet.
@@ -31,31 +31,35 @@ export function Sheet({
 }) {
   const content = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  /** The history step this sheet added and has not taken back yet. */
-  const step = useRef(false);
+  /** The step in the phone's history is this sheet's: a screen can hold several sheets. */
+  const mine = useRef(false);
   const latest = useRef({ onOpenChange, locked });
   latest.current = { onOpenChange, locked };
 
   useEffect(() => {
+    const own = (on: boolean) => { mine.current = sheetStep.now = on; };
     if (open) {
       opener.current = document.activeElement as HTMLElement | null;
-      history.pushState({ crSheet: true }, "");
-      step.current = true;
+      history.pushState(null, "");
+      own(true);
       const back = () => {
-        if (!step.current) return;
-        if (latest.current.locked) return history.pushState({ crSheet: true }, "");
-        step.current = false;
+        if (!mine.current) return;
+        // Not when the app itself goes back to the list after the save.
+        if (latest.current.locked && !leaving.now) return history.pushState(null, "");
+        own(false);
         latest.current.onOpenChange(false);
       };
       window.addEventListener("popstate", back);
       return () => window.removeEventListener("popstate", back);
     }
     // Closed from the sheet itself: its history step goes too.
-    if (step.current) {
-      step.current = false;
-      if (history.state?.crSheet && !leaving.now) history.back();
+    if (mine.current) {
+      own(false);
+      if (!leaving.now) history.back();
     }
   }, [open]);
+  // Left with the sheet open: its step belongs to a screen that is gone.
+  useEffect(() => () => { if (mine.current) sheetStep.now = false; }, []);
 
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange} handleOnly dismissible={!locked}>

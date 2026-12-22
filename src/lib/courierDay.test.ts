@@ -10,7 +10,7 @@ const stop = (status: ShipmentStatus, over: Partial<CourierStop> = {}): CourierS
     id: `s${++n}`, trackingNo: `CN-261117-${n}`, status, section, reason: null, note: null, atPickup: section === "pickup", inVan: isInVan(status, null), later: false, leftToday: false,
     address: "str. Decebal 1", locality: "Chișinău",
     name: "Ana", phone: null, backupPhone: null, recipientName: "Ana", recipientAddress: "str. Decebal 1", recipientLocality: "Chișinău",
-    clientId: "c1", client: "Magazin", sender: { address: "str. Columna 5", phone: null }, toLeave: 0, codLeft: 0, codAtDoor: codAtDoor(status, 0, 0), notes: null, pieces: 1, weightGrams: 0, ...over,
+    clientId: "c1", client: "Magazin", sender: { address: "str. Columna 5", phone: null }, toLeave: 0, codLeft: 0, codAtDoor: codAtDoor(status, 0, 0), notes: null, recipientNote: null, pieces: 1, weightGrams: 0, ...over,
   };
 };
 

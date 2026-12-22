@@ -53,6 +53,7 @@ export default async function ManifestPage({ searchParams }: { searchParams: Pro
         name: sender ? s.senderName ?? s.client.name : s.recipientName,
         phone: sender ? s.senderPhone ?? s.client.phone : s.recipientPhone,
         backup: sender ? null : s.backupPhone,
+        ask: sender ? null : s.recipientNote,
         address: sender ? s.senderAddress ?? s.client.address : s.recipientAddress,
         locality: sender ? null : s.recipientLocality,
         // Nothing is collected when picking up from the sender; the COD is taken later, at the recipient's door.
@@ -132,7 +133,7 @@ export default async function ManifestPage({ searchParams }: { searchParams: Pro
                       <td className={TD + " break-words font-semibold"}>{t(s.task)}</td>
                       <td className={TD + " text-right tabular-nums"}>{s.pieces}</td>
                       <td className={TD + " whitespace-nowrap text-right font-semibold tabular-nums"}>{colMDL(s.cod)}</td>
-                      <td className={TD + WIDE + " whitespace-pre-line break-words text-xs print:text-[10px]"}>{s.notes}</td>
+                      <td className={TD + WIDE + " whitespace-pre-line break-words text-xs print:text-[10px]"}>{[s.ask, s.notes].filter(Boolean).join("\n")}</td>
                       <td className={TD + WIDE} />
                     </>
                   ),

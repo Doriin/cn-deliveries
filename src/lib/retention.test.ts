@@ -10,8 +10,8 @@ describe("removalCutoff", () => {
 
 describe("withoutPersonalValues", () => {
   it("drops what was typed for a person, keeps that it changed and everything else", () => {
-    const data = { recipientPhone: ["+37369111222", "+37369333444"], recipientAddress: ["str. Ismail 1", "str. Ismail 2"], notes: [null, "code 12"], weightGrams: [1000, 1500], codAmount: [0, 85000] };
-    expect(withoutPersonalValues(data)).toEqual({ recipientPhone: [null, null], recipientAddress: [null, null], notes: [null, null], weightGrams: [1000, 1500], codAmount: [0, 85000] });
+    const data = { recipientPhone: ["+37369111222", "+37369333444"], recipientAddress: ["str. Ismail 1", "str. Ismail 2"], notes: [null, "code 12"], recipientNote: ["interfon 24", "interfon 25"], weightGrams: [1000, 1500], codAmount: [0, 85000] };
+    expect(withoutPersonalValues(data)).toEqual({ recipientPhone: [null, null], recipientAddress: [null, null], notes: [null, null], recipientNote: [null, null], weightGrams: [1000, 1500], codAmount: [0, 85000] });
   });
   it("leaves payment records alone", () => {
     const payment = { before: { amount: 85000, method: "CASH", receiptNo: null } };

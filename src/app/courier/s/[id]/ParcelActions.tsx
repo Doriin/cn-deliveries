@@ -14,6 +14,7 @@ import { reloadUnderSheet } from "@/components/courier/history";
 import { outbox, sendNow } from "@/components/courier/outbox";
 import { toKept } from "@/components/courier/phoneDb";
 import { Sheet } from "@/components/courier/Sheet";
+import { SignFields, useMissing, type Signed } from "@/components/courier/SignFields";
 import { useParcelDraft } from "@/components/courier/useParcelDraft";
 import { Spinner } from "@/components/ui";
 import { CASH_METHODS, courierSection, laterDays } from "@/lib/courier";
@@ -29,7 +30,7 @@ import { leaveFor } from "../../BackLink";
 
 type Fields = { photo?: File | null } & Record<string, string | File | null | undefined>;
 /** The sheet on screen: delivering, why it cannot be delivered and its details, or the other steps of a parcel. */
-type View = "money" | "proof" | "cant" | "refuse" | "later" | "failed" | "others" | "hold";
+type View = "money" | "proof" | "giveBack" | "cant" | "refuse" | "later" | "failed" | "others" | "hold";
 
 const METHODS = ["CASH_RECEIPT", "CASH_NO_RECEIPT", "CARD", "TRANSFER"] as const;
 /** The payment method the courier used last, kept on the phone. */
@@ -51,7 +52,8 @@ export type ParcelProps = {
   others: ShipmentStatus[];
   /** What there is to collect, bani. */
   cod: number;
-  recipientName: string;
+  /** Offered as the name of who takes the parcel: the recipient, or for a return whoever signed last for its client. */
+  receiver: string;
   /** Names the parcel in the message that confirms a step. */
   address: string;
   /** The list the driver goes back to once a step is saved. */
@@ -63,7 +65,7 @@ export type ParcelProps = {
  * step that closes the visit works without signal: it waits on the phone and goes out by itself (`outbox.ts`). Give it a `key`
  * of step and `cod`. `onBusy`: true from the tap until the step is refused or the driver has left.
  */
-export function ParcelActions({ id, step: lastStep, user, status, primary, others, cod, recipientName, address, home, onBusy }: ParcelProps & { onBusy: (busy: boolean) => void }) {
+export function ParcelActions({ id, step: lastStep, user, status, primary, others, cod, receiver, address, home, onBusy }: ParcelProps & { onBusy: (busy: boolean) => void }) {
   const t = useTranslations("courier");
   const errorText = useErrorText();
   const router = useRouter();
@@ -78,7 +80,7 @@ export function ParcelActions({ id, step: lastStep, user, status, primary, other
   const [picked, setPicked] = useState<string | null>(null);
   const draft = useParcelDraft({ parcel: id, user, step: lastStep, cod }, {
     money: { amount: baniToInput(cod), method: METHODS[0], receiptNo: "" },
-    proof: { receivedBy: recipientName, photo: null, signing: false, signature: null },
+    proof: { receivedBy: receiver, photo: null, signing: false, signature: null },
     failed: { note: "", photo: null },
     hold: { reason: null, note: "", photo: null },
   });
@@ -182,7 +184,7 @@ export function ParcelActions({ id, step: lastStep, user, status, primary, other
     }
     done(made, r);
   };
-  const step = (to: ShipmentStatus) => (to === "ON_HOLD" ? show("hold") : to === "POSTPONED" ? show("later") : send(to, {}, `action.${to}`));
+  const step = (to: ShipmentStatus) => (to === "ON_HOLD" ? show("hold") : to === "POSTPONED" ? show("later") : to === "RETURNED" ? show("giveBack") : send(to, {}, `action.${to}`));
   const deliver = () =>
     send("DELIVERED", {
       receivedBy: proof.receivedBy.trim(),
@@ -194,9 +196,10 @@ export function ParcelActions({ id, step: lastStep, user, status, primary, other
 
   const back: Partial<Record<View, View>> = {
     proof: cod > 0 ? "money" : undefined, refuse: "cant", failed: "cant", later: delivering ? "cant" : "others", hold: others.length > 1 ? "others" : undefined,
+    giveBack: primary !== "RETURNED" && others.length > 1 ? "others" : undefined,
   };
   const title: Record<View, string> = {
-    money: t("howPaid"), proof: t("whoReceived"), cant: t("cantTitle"), refuse: t("refuseTitle"), later: t("laterTitle"), failed: t("failedTitle"), others: t("othersTitle"), hold: t("holdTitle"),
+    money: t("howPaid"), proof: t("whoReceived"), giveBack: t("signReturn", { count: 1 }), cant: t("cantTitle"), refuse: t("refuseTitle"), later: t("laterTitle"), failed: t("failedTitle"), others: t("othersTitle"), hold: t("holdTitle"),
   };
   const err = error && errorText(error);
   const body: Record<View, () => ReactNode> = {
@@ -212,6 +215,15 @@ export function ParcelActions({ id, step: lastStep, user, status, primary, other
       />
     ),
     proof: () => <Proof cod={cod} money={money} value={proof} onChange={(proof) => draft.change({ proof })} pending={pending} error={err} onDone={deliver} />,
+    giveBack: () => (
+      <GiveBack
+        value={proof}
+        onChange={(v) => draft.change({ proof: { ...proof, ...v } })}
+        pending={pending}
+        error={err}
+        onDone={() => send("RETURNED", { receivedBy: proof.receivedBy.trim(), signature: proof.signature })}
+      />
+    ),
     cant: () => (
       <Choices
         pending={pending}
@@ -234,7 +246,7 @@ export function ParcelActions({ id, step: lastStep, user, status, primary, other
         pending={pending}
         picked={picked}
         error={err}
-        rows={others.map((s) => ({ key: `action.${s}`, label: t(`action.${s}`), run: () => step(s), more: s === "ON_HOLD" || s === "POSTPONED" }))}
+        rows={others.map((s) => ({ key: `action.${s}`, label: t(`action.${s}`), run: () => step(s), more: s === "ON_HOLD" || s === "POSTPONED" || s === "RETURNED" }))}
       />
     ),
     hold: () => <Explain value={hold} onChange={(v) => draft.change({ hold: { ...hold, ...v } })} pending={pending} error={err} reasons={HOLD_REASONS} onDone={(f) => send("ON_HOLD", f)} />,
@@ -251,7 +263,7 @@ export function ParcelActions({ id, step: lastStep, user, status, primary, other
             {t(others.length === 1 ? "problem" : "others")}
           </button>
         )}
-        <button type="button" className="cr-btn" data-go disabled={pending} aria-busy={pending} onClick={() => (delivering ? show(cod > 0 ? "money" : "proof") : send(primary))}>
+        <button type="button" className="cr-btn" data-go disabled={pending} aria-busy={pending} onClick={() => (delivering ? show(cod > 0 ? "money" : "proof") : primary === "RETURNED" ? show("giveBack") : send(primary))}>
           {pending && !open && <Spinner className="h-5 w-5" />}
           {t(`action.${primary}`)}
         </button>
@@ -382,6 +394,20 @@ function Proof({ cod, money, value, onChange, pending, error, onDone }: {
       {value.signing && <SignaturePad initial={value.signature} onChange={(signature) => set({ signature })} clearLabel={t("clear")} hint={t("signHere")} />}
       {error && <p className="cr-error" role="alert">{error}</p>}
       <Go pending={pending} disabled={!!missing}>{t("action.DELIVERED")}</Go>
+      {missing && <p className="cr-hint" aria-live="polite">{missing}</p>}
+    </form>
+  );
+}
+
+/** The client who gets a parcel back: their name and signature. */
+function GiveBack({ value, onChange, pending, error, onDone }: { value: Signed; onChange: (v: Signed) => void; pending: boolean; error?: string | null; onDone: () => void }) {
+  const t = useTranslations("courier");
+  const missing = useMissing()(value);
+  return (
+    <form className="cr-form" noValidate onSubmit={submit(() => !missing && onDone())}>
+      <SignFields value={value} onChange={onChange} pending={pending} />
+      {error && <p className="cr-error" role="alert">{error}</p>}
+      <Go pending={pending} disabled={!!missing}>{t("action.RETURNED")}</Go>
       {missing && <p className="cr-hint" aria-live="polite">{missing}</p>}
     </form>
   );

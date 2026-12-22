@@ -141,13 +141,17 @@ describe.skipIf(!url)("a form sent twice", async () => {
     const payable = async () => String((await loadAccounts({ id: client.id }))[0]!.payable);
     const paid = () => db.clientPayout.count({ where: { clientId: client.id } });
     const sendKey = newSendKey();
-    expect(await payClient({}, form({ clientId: client.id, amount: "100", expected: await payable(), sendKey }))).toEqual({ ok: true });
+    const signature = `data:image/png;base64,${(await sharp({ create: { width: 8, height: 8, channels: 3, background: "#fff" } }).png().toBuffer()).toString("base64")}`;
+    const signed = { clientId: client.id, receivedBy: "Ion Client", signature };
+    const before = files();
+    expect(await payClient({}, form({ ...signed, amount: "100", expected: await payable(), sendKey }))).toEqual({ ok: true });
     // The screen shows the new balance already, but the driver was told it was not saved and taps again.
-    expect(await payClient({}, form({ clientId: client.id, amount: "100", expected: await payable(), sendKey }))).toEqual({ ok: true });
+    expect(await payClient({}, form({ ...signed, amount: "100", expected: await payable(), sendKey }))).toEqual({ ok: true });
     expect(await paid()).toBe(1);
-    expect(await payClient({}, form({ clientId: client.id, amount: "120", expected: await payable(), sendKey }))).toEqual({ error: "alreadySaved" });
-    expect(await payClient({}, form({ clientId: client.id, amount: "100", expected: await payable(), sendKey: newSendKey() }))).toEqual({ ok: true });
+    expect(await payClient({}, form({ ...signed, amount: "120", expected: await payable(), sendKey }))).toEqual({ error: "alreadySaved" });
+    expect(await payClient({}, form({ ...signed, amount: "100", expected: await payable(), sendKey: newSendKey() }))).toEqual({ ok: true });
     expect(await paid()).toBe(2);
+    expect(files()).toBe(before + 2);
   });
 
   it("records one refuel, also when both sends arrive together", async () => {

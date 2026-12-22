@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { leaving } from "@/components/courier/history";
+import { leaving, sheetStep } from "@/components/courier/history";
 import { opensWithoutSignal } from "@/components/courier/keptPages";
 
 type Router = ReturnType<typeof useRouter>;
@@ -64,7 +64,7 @@ export function leaveFor(router: Router, to: string, reload = true): boolean {
   leaving.now = true;
   if (prev) {
     if (reload) reloadOn = prev;
-    history.go(history.state?.crSheet ? -2 : -1);
+    history.go(sheetStep.now ? -2 : -1);
   } else router.replace(to);
   return true;
 }

@@ -51,7 +51,7 @@ export default async function PortalAccountPage({ searchParams }: { searchParams
 
   const rows = s.lines.toReversed().map((l): StatementRow => {
     const line = { id: l.id, at: fmtDateTime(l.at, locale), change: l.change, balance: l.balance };
-    if (l.kind === "payout") return { ...line, title: t(l.payout.reversalOfId ? "payoutCancelled" : "payout"), detail: t(`methods.${l.payout.method}`) };
+    if (l.kind === "payout") return { ...line, title: t(l.payout.reversalOfId ? "payoutCancelled" : "payout"), detail: [t(`methods.${l.payout.method}`), l.payout.receivedBy && ta("signedBy", { name: l.payout.receivedBy })].filter(Boolean).join(" · "), signature: l.payout.signaturePath };
     if (l.kind === "entry") {
       const cancelled = !!l.entry.reversalOfId;
       const title = l.entry.kind === "RECEIPT" ? (cancelled ? t("receiptCancelled") : ta("receiptFromYou")) : ta(cancelled ? "compensationCancelled" : "compensation");

@@ -8,6 +8,8 @@ import { nextTrackingNo } from "./tracking";
 import { checkCodChange, checkPaymentChange, DETAIL_FIELDS, deliveryPayments, diffDetails, keepsFees, LATE_UNDO_REASON, undoTarget, type PaymentValues } from "./corrections";
 import { reverseEntry } from "./clientEntries";
 import { lockClient, lockCourier, lockShipment } from "./locks";
+import { planRecipientChange, RECIPIENT_FIELDS, type RecipientInput } from "./recipientChange";
+import { sameKey } from "./trackLink";
 import type { Send } from "./formSend";
 
 type Tx = Prisma.TransactionClient;
@@ -190,6 +192,31 @@ export async function setBackupPhone(c: { shipmentId: string; clientId: string; 
     if (current.backupPhone === c.phone) return;
     await tx.shipment.update({ where: { id: current.id }, data: { backupPhone: c.phone } });
     await tx.shipmentChange.create({ data: { shipmentId: current.id, kind: "DETAILS", data: { backupPhone: [current.backupPhone, c.phone] }, userId: c.userId } });
+  });
+}
+
+/**
+ * The recipient changes the delivery from the tracking page (rules in `src/lib/recipientChange.ts`): at once, without the
+ * office, and with a line in the order's history. A failed delivery goes to the day they chose. `key`: the parcel's `trackKey`.
+ * Returns an error key or null.
+ */
+export function changeByRecipient(c: RecipientInput & { trackingNo: string; key: string | null }): Promise<string | null> {
+  return run(async (tx) => {
+    const found = await tx.shipment.findUnique({ where: { trackingNo: c.trackingNo }, select: { id: true, trackKey: true } });
+    if (!found || !sameKey(c.key, found.trackKey)) throw new ActionError("notFound");
+    await lockShipment(tx, found.id);
+    const s = await tx.shipment.findUniqueOrThrow({
+      where: { id: found.id },
+      include: { events: { select: { toStatus: true, undoneAt: true } }, _count: { select: { changes: { where: { kind: "RECIPIENT" } } } } },
+    });
+    const plan = planRecipientChange({ ...s, pickedUp: wasPickedUp(s.events), changes: s._count.changes }, c, todayMD());
+    if (plan.error !== undefined) throw new ActionError(plan.error);
+    const { changed, postpone } = plan;
+    // The same form sent twice.
+    if (!Object.keys(changed).length) return;
+    await tx.shipment.update({ where: { id: s.id }, data: { ...changed, sheetNeedsSync: s.source === "SHEET" ? true : undefined } });
+    await tx.shipmentChange.create({ data: { shipmentId: s.id, kind: "RECIPIENT", data: diffDetails(s, { ...s, ...changed }, RECIPIENT_FIELDS) } });
+    if (postpone) await changeStatusTx(tx, { shipmentId: s.id, to: "POSTPONED", newDate: changed.desiredDate, onlyFrom: ["FAILED_ATTEMPT"] });
   });
 }
 

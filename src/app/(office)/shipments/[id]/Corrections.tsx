@@ -96,7 +96,8 @@ export function ChangeLines({ change, t, tc, zoneLabel, dayLabel }: { change: Sh
     const d = change.data as { before: Pay };
     return { title: t("changePaymentDeleted"), lines: [<s key="p">{pay(d.before)}</s>] };
   }
-  return { title: t(change.kind === "SHEET" ? "changeSheet" : change.kind === "SHOP" ? "changeShop" : "changeDetails"), lines: DetailLines({ data: change.data as Record<string, [Val, Val]>, t, tc, zoneLabel, dayLabel }) };
+  const title = change.kind === "SHEET" ? "changeSheet" : change.kind === "SHOP" ? "changeShop" : change.kind === "RECIPIENT" ? "changeRecipient" : "changeDetails";
+  return { title: t(title), lines: DetailLines({ data: change.data as Record<string, [Val, Val]>, t, tc, zoneLabel, dayLabel }) };
 }
 
 /** Changed order fields, one line each: "Field: before → after". */

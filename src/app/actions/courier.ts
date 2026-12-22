@@ -6,7 +6,8 @@ import { requireUser, COURIER_APP_ROLES, OFFICE_ROLES } from "@/lib/auth";
 import { receiveCash } from "@/lib/cash";
 import { int, str } from "@/lib/form";
 import { parseMDL } from "@/lib/money";
-import { batchTarget, isBatch, parseQuery } from "@/lib/courier";
+import { visitBatch } from "@/lib/clientVisit";
+import { isBatch, parseQuery } from "@/lib/courier";
 import { findOwnParcels } from "@/lib/courierDay";
 import { FINAL_STATUSES } from "@/lib/status";
 import { ActionError, changeStatus, run } from "@/lib/shipments";
@@ -17,6 +18,7 @@ export type BatchState = FormState & { changed?: boolean };
 /**
  * Several parcels in one tap: everything from a client, loading the van, unloading it. Only the parcels that were on the
  * screen are touched, each with the step its own status asks for; one that changed meanwhile is left alone and reported.
+ * Returns given back to a client come with the name and signature of who took them (`src/lib/clientVisit.ts`).
  * At the warehouse the screen stays and is refreshed with the answer; a client visit ends on the list, which refreshes itself.
  */
 export async function courierBatch(_: BatchState, form: FormData): Promise<BatchState> {
@@ -24,16 +26,9 @@ export async function courierBatch(_: BatchState, form: FormData): Promise<Batch
   const batch = str(form, "batch");
   const ids = form.getAll("ids").map(String);
   if (!isBatch(batch) || ids.length === 0) return { error: "nothingSelected" };
-  const parcels = await db.shipment.findMany({ where: { id: { in: ids }, courierId: user.id }, select: { id: true, status: true } });
-  let saved = 0;
-  for (const p of parcels) {
-    const to = batchTarget(batch, p.status);
-    // A return taken along keeps its status.
-    if (to === p.status) saved += 1;
-    else if (to && !(await changeStatus({ shipmentId: p.id, to, userId: user.id, onlyFrom: [p.status] }))) saved += 1;
-  }
+  const answer = await visitBatch(user.id, batch, ids, form);
   if (batch !== "visit") revalidatePath("/courier", "layout");
-  return { ok: true, changed: saved < ids.length };
+  return answer;
 }
 
 /**

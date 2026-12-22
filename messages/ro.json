@@ -233,7 +233,13 @@
     "receiptTooBig": "Suma este mai mare decât datoria clientului din sold. Dacă a plătit o factură, alegeți factura.",
     "lateDecided": "Altcineva a hotărât deja pentru acest colet.",
     "lateNoFit": "Pasul șoferului nu se mai potrivește cu statusul de acum. Aduceți coletul la statusul de la livrare, apoi alegeți din nou.",
-    "latePaid": "Pe colet e scrisă deja o încasare, poate chiar aceiași bani. Corectați sau ștergeți încasarea, apoi alegeți din nou."
+    "latePaid": "Pe colet e scrisă deja o încasare, poate chiar aceiași bani. Corectați sau ștergeți încasarea, apoi alegeți din nou.",
+    "signatureRequired": "Cereți semnătura.",
+    "recipientTooLate": "Livrarea nu se mai poate schimba de aici. Sunați-ne.",
+    "recipientOnTheWay": "Șoferul a pornit deja cu coletul. Îi puteți lăsa doar un mesaj.",
+    "recipientNothing": "Alegeți altă zi, scrieți altă adresă sau un mesaj pentru șofer.",
+    "recipientTooMany": "Ați schimbat livrarea de mai multe ori. Pentru altă schimbare sunați-ne.",
+    "addressTooShort": "Scrieți adresa întreagă: strada și numărul."
   },
   "sheetErrors": {
     "missing_recipientName": "Lipsește numele destinatarului",
@@ -433,7 +439,8 @@
       "desiredDate": "Data livrării",
       "notes": "Note",
       "courierId": "Șofer",
-      "backupPhone": "Telefon de rezervă"
+      "backupPhone": "Telefon de rezervă",
+      "recipientNote": "Mesaj de la destinatar"
     },
     "codPaused": "Nu se încasează acum: livrarea a eșuat sau e blocată. Rambursul contează din nou când coletul pleacă iar în livrare.",
     "codNone": "Nu se încasează: coletul nu a fost livrat, deci clientul nu primește ramburs pentru el.",
@@ -496,7 +503,9 @@
     "lateNotTaken": "Făcut fără semnal, nepreluat",
     "lateDecidedBy": "A hotărât {name}, {time}",
     "lateArrived": "Făcut fără semnal, ajuns {time}",
-    "undoneByLate": "a rămas ce a făcut șoferul fără semnal"
+    "undoneByLate": "a rămas ce a făcut șoferul fără semnal",
+    "recipientNote": "Mesaj de la destinatar",
+    "changeRecipient": "Schimbat de destinatar pe pagina de urmărire"
   },
   "clients": {
     "title": "Clienți",
@@ -1030,7 +1039,8 @@
       "nothingSelected": "Aici nu mai e niciun colet.",
       "undoTooLate": "Nu se mai poate anula. Sunați la oficiu.",
       "alreadySaved": "Ce ai trimis prima dată s-a salvat deja. Uită-te pe ecran înainte să trimiți altceva.",
-      "sendFirst": "La unele colete ai ceva netrimis. Trimite întâi, apoi încearcă din nou."
+      "sendFirst": "La unele colete ai ceva netrimis. Trimite întâi, apoi încearcă din nou.",
+      "signatureRequired": "Cere semnătura."
     },
     "security": "Parolă și securitate",
     "othersParcel": "Destinatarul, adresa și suma apar după ce iei coletul.",
@@ -1065,7 +1075,13 @@
     "signOutUnsent": "{count, plural, one {Ai un colet netrimis} few {Ai # colete netrimise} other {Ai # de colete netrimise}}. Găsește semnal și trimite, apoi poți ieși.",
     "signOutNoSignal": "Fără semnal nu se poate ieși din cont.",
     "notKeptTitle": "Ecranul acesta nu e pe telefon",
-    "notKeptHint": "Se deschide când ai semnal. Livrările de azi merg și fără."
+    "notKeptHint": "Se deschide când ai semnal. Livrările de azi merg și fără.",
+    "signCash": "Cine ia banii?",
+    "signReturn": "{count, plural, one {Cine ia returul?} other {Cine ia retururile?}}",
+    "needSign": "Cere semnătura.",
+    "fromRecipient": "De la destinatar",
+    "newAddress": "Adresă nouă",
+    "newAddressHint": "Schimbată de destinatar. Pe etichetă poate fi cea veche."
   },
   "scan": {
     "title": "Scanare colete",
@@ -1117,7 +1133,7 @@
       "AT_WAREHOUSE": "Coletul este în depozitul nostru, gata de livrare.",
       "OUT_FOR_DELIVERY": "Șoferul este azi în drum spre dvs.",
       "DELIVERED": "Coletul a fost livrat. Vă mulțumim!",
-      "FAILED_ATTEMPT": "Șoferul nu a putut livra coletul. Vă vom contacta pentru o nouă încercare.",
+      "FAILED_ATTEMPT": "Șoferul nu a putut livra coletul. Alegeți mai jos când să revenim sau vă contactăm noi.",
       "POSTPONED": "Livrarea a fost mutată pe altă dată.",
       "ON_HOLD": "Coletul este în așteptare. Vă vom contacta.",
       "REFUSED": "Coletul a fost refuzat și va fi returnat expeditorului.",
@@ -1140,7 +1156,30 @@
     "checkNoMatch": "Cifrele nu se potrivesc cu acest număr de colet. Verificați numărul și telefonul.",
     "checkTooMany": "Prea multe încercări. Încercați din nou peste {minutes, plural, one {# minut} few {# minute} other {# de minute}}.",
     "checkLink": "Linkul primit de la magazin și codul QR de pe colet deschid pagina direct.",
-    "today": "Azi"
+    "today": "Azi",
+    "changeOpen": "Schimbați ziua sau adresa",
+    "changeNoteOpen": "Lăsați un mesaj șoferului",
+    "changeTitle": "Schimbați livrarea",
+    "changeRetry": "Când să revenim?",
+    "changeDay": "Ziua livrării",
+    "changeDayKeep": "Rămâne {day}",
+    "changeDayAny": "Cât mai curând",
+    "changeAddress": "Altă adresă ({locality})",
+    "changeAddressPlaceholder": "Stradă, număr, bloc, apartament",
+    "changeAddressHint": "Lăsați gol dacă adresa rămâne aceeași. Pentru altă localitate sunați-ne.",
+    "changeNote": "Mesaj pentru șofer",
+    "changeNotePlaceholder": "De exemplu: interfon 24, sunați înainte",
+    "changeNoteAgain": "Un mesaj nou îl înlocuiește pe cel trimis.",
+    "changeSend": "Trimiteți",
+    "changeCancel": "Renunțați",
+    "changeSaved": "Am notat. Mulțumim!",
+    "changeNoted": "Am notat de la dvs.: {what}.",
+    "changeLimit": "Ați schimbat livrarea de mai multe ori. Pentru altă schimbare sunați-ne.",
+    "noted": {
+      "desiredDate": "altă zi",
+      "recipientAddress": "altă adresă",
+      "recipientNote": "mesaj pentru șofer"
+    }
   },
   "export": {
     "tracking": "Nr. urmărire",
@@ -1330,7 +1369,9 @@
       "statusChanged": "Statusul s-a schimbat între timp",
       "codChanged": "Rambursul s-a schimbat între timp",
       "other": "Nu s-a putut salva singur"
-    }
+    },
+    "recipientOne": "{name} a schimbat livrarea",
+    "recipientMany": "{count, plural, one {# livrare schimbată} few {# livrări schimbate} other {# de livrări schimbate}} de destinatari azi"
   },
   "account": {
     "title": "Cont {name}",
@@ -1417,7 +1458,9 @@
     "receiptInvoiceButton": "Factura e plătită",
     "receiptInvoiceHint": "Factura se marchează plătită. Soldul clientului rămâne același.",
     "receiptNothing": "Clientul nu are facturi neplătite și nu ne datorează nimic. Factura unei luni apare după închiderea lunii.",
-    "receiptInvoices": "Facturi neplătite"
+    "receiptInvoices": "Facturi neplătite",
+    "signedBy": "semnat de {name}",
+    "seeSignature": "Vezi semnătura"
   },
   "portal": {
     "personalDataRemoved": "Datele destinatarului au fost șterse pe {date}: le păstrăm 12 luni după închiderea comenzii.",
@@ -1553,7 +1596,9 @@
           "Lipiți cheia, puneți prețul pentru cumpărători, alegeți Status activ și salvați."
         ]
       }
-    }
+    },
+    "recipientChanged": "Schimbat de destinatar",
+    "returnProof": "Dovada returului"
   },
   "company": {
     "title": "Firma",

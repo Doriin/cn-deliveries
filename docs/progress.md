@@ -313,6 +313,16 @@ Agreed with the owner: steps on a parcel already with the driver work without si
 - [x] Amounts over 10.000.000 MDL are refused by `parseMDL()`; a new client and its zone prices are saved together or not at all.
 - Verified on a copy of the database: 470 tests, typecheck, production build, each point in the browser; the plugins against a simulated shop, not a real one.
 
+## The recipient changes the delivery, signatures for cash and returns (2026-12-22)
+- [x] Tracking page: the recipient picks another day (the next 10 working days, Monday to Friday), another address in the same locality, or leaves the driver a message of up to 200 characters. Rules in `src/lib/recipientChange.ts`, saved at once by `changeByRecipient()`. Another locality goes through the office, since it can change the price.
+- [x] Once the driver has set out only a message is taken; blocked, refused, returning and closed parcels take nothing. At most 5 changes. After a failed attempt the page asks when to come back, and the chosen day makes the order "Amânat".
+- [x] The page never shows the address or the message back, only that they were noted. The office sees them under "Azi" and in the order's history, the driver on the list and on the parcel (with a warning that the label may have the old address), the client on the order. The route sheet has the message.
+- [x] Cash left with a client and returns need the name and signature of who takes them (`src/lib/clientVisit.ts`, `checkSigned()`); one signature covers all the returns of a visit. The name from last time is filled in. Signatures are in the client's account, in the portal and on the returned order. They need signal, like before.
+- [x] The signature and name for cash are removed 12 months after the payment (`src/lib/retention.ts`).
+- [x] Driver app: an open sheet's step in the phone's history is kept in `sheetStep` (`src/components/courier/history.ts`), because Next's router writes over `history.state` after a save. Before, going back after "Lasă bani" took two taps.
+- Not asked for a signature: cash paid from the office and "Returnat" set by the office. Public holidays are not left out of the days offered.
+- Verified on a copy of the database: 506 tests, typecheck, production build; each point in the browser, phone and desktop width, tracking page in ro/ru/en, the driver app also without signal.
+
 ## Phase 3 — Clients & recipients
 - [x] Public tracking page (built early, see design pass)
 - [x] COD payouts & monthly statements (office side, see Client accounts)

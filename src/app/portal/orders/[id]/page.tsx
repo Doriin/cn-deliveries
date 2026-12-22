@@ -15,6 +15,7 @@ import { fmtDate, fmtDateTime, fmtDayShort } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { formatKg, formatMDL } from "@/lib/money";
 import { canChange, canSetBackupPhone } from "@/lib/portal";
+import { recipientFields } from "@/lib/recipientChange";
 import { FINAL_STATUSES, STATUS_DOT } from "@/lib/status";
 import { PUBLIC_STEPS, publicStep } from "@/lib/tracking-public";
 import { zoneName } from "@/lib/zones";
@@ -50,6 +51,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       zone: true,
       codPayments: { select: { amount: true } },
       // Only the steps still in force, and nothing the staff wrote for themselves.
+      changes: { where: { kind: "RECIPIENT" }, orderBy: { createdAt: "desc" }, select: { data: true, createdAt: true } },
       events: { where: { undoneAt: null }, orderBy: { createdAt: "desc" }, select: { id: true, toStatus: true, reason: true, createdAt: true, receivedBy: true, photoPath: true, signaturePath: true } },
     },
   });
@@ -61,7 +63,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const change = canChange(s.status);
   // Before pickup the whole order can be changed; after it, the backup phone still can.
   const backupForm = !change && canSetBackupPhone(s.status);
-  const delivery = s.status === "DELIVERED" ? s.events.find((e) => e.toStatus === "DELIVERED") : undefined;
+  // Who got the parcel: the recipient, or the client themself when it came back.
+  const delivery = s.status === "DELIVERED" || s.status === "RETURNED" ? s.events.find((e) => e.toStatus === s.status && (s.status === "DELIVERED" || e.receivedBy)) : undefined;
   const files = delivery ? ([["photo", delivery.photoPath], ["signature", delivery.signaturePath]] as const).filter(([, path]) => path) : [];
 
   // Off the normal journey (refused, returned, cancelled) the line shows how far the parcel got.
@@ -143,6 +146,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               )}
               <Row label={ts("zone")}>{s.zone && zoneName(s.zone, locale)}</Row>
               <Row label={ts("desiredDate")}>{s.desiredDate && fmtDayShort(s.desiredDate, locale)}</Row>
+              {s.recipientNote && <Row label={ts("recipientNote")}>{s.recipientNote}</Row>}
+              {s.changes[0] && <Row label={t("recipientChanged")}>{recipientFields(s.changes).map((f) => tk(`noted.${f}`)).join(", ")} · {fmtDateTime(s.changes[0].createdAt, locale)}</Row>}
             </dl>
             {backupForm && (
               <PortalForm action={saveBackupPhone} phone={phone} className="border-t border-slate-100 py-4">
@@ -171,10 +176,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
         <div className="space-y-8">
           {delivery && (
-            <Card flush title={t("proof")}>
+            <Card flush title={t(done ? "proof" : "returnProof")}>
               <dl className="pt-dl">
                 <Row label={ts("receivedBy")}>{delivery.receivedBy}</Row>
-                <Row label={tst("DELIVERED")}>{fmtDateTime(delivery.createdAt, locale)}</Row>
+                <Row label={tst(s.status)}>{fmtDateTime(delivery.createdAt, locale)}</Row>
               </dl>
               {files.length > 0 && (
                 <div className="grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">

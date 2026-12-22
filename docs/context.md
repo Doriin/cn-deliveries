@@ -65,6 +65,8 @@ Zones and prices are editable in settings, and individual clients can have their
 - Mobile web app at `/courier`, installable on the phone home screen. Its look is fixed and does not follow the office's design choice.
 - Stops go by address; the office can change the order for a day on the route sheet (Foaie de parcurs), and the courier sees the same order.
 - Proof of delivery: receiver name **plus** a photo or an on-screen signature (at least one).
+- Cash left with a client and returns given back: name **and** signature of who takes them.
+- The recipient can change the day or the address (same locality) and leave the driver a message on the tracking page, until the driver sets out; then only a message.
 - Couriers set only field statuses (picked up, at warehouse, out for delivery, delivered, failed attempt, postponed, on hold, refused, returning, returned). Confirming and cancelling are office-only.
 - Cash handover: the courier sees cash in hand; the office confirms receipt on the COD page. Card and transfer payments go straight to the bank and are not handed over.
 

@@ -48,6 +48,8 @@ export type CourierStop = {
   /** bani the courier takes if it is delivered now, also on a second try */
   codAtDoor: number;
   notes: string | null;
+  /** What the recipient wrote for the driver on the tracking page. */
+  recipientNote: string | null;
   pieces: number;
   weightGrams: number;
 };
@@ -227,6 +229,7 @@ export async function loadCourierDay(courierId: string): Promise<CourierDay> {
         codLeft: codDue(s.status, s.codAmount, paid),
         codAtDoor: codAtDoor(s.status, s.codAmount, paid),
         notes: s.notes,
+        recipientNote: s.recipientNote,
         pieces: s.pieces,
         weightGrams: s.weightGrams,
       };

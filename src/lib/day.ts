@@ -74,8 +74,9 @@ export type DayParcel = {
   /** Same moment as a position on the 09–18 line (0–100). */
   at: number;
   noZone: boolean;
-  /** Something in the client's sheet the office has to look at. */
+  /** Something in the client's sheet or shop the office has to look at. */
   sheetIssue: SheetIssue | null;
+  fromShop: boolean;
   notes: string | null;
   pieces: number;
   weightGrams: number;
@@ -191,6 +192,7 @@ export async function loadDay(): Promise<Day> {
       // Without a zone and without a fee typed by hand, the order is charged nothing.
       noZone: !s.zoneId && !s.feeOverridden,
       sheetIssue: s.sheetIssue,
+      fromShop: s.source === "SHOP",
       notes: s.notes,
       pieces: s.pieces,
       weightGrams: s.weightGrams,

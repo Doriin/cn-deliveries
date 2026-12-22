@@ -22,6 +22,7 @@ class CnDeliveriesOrderStore
         'reason_label' => 0,
         'updated_at' => 40,
         'error' => 0,
+        'sent_hash' => 32,
     ];
 
     /**
@@ -39,6 +40,7 @@ class CnDeliveriesOrderStore
             `reason_label` TEXT NULL,
             `updated_at` VARCHAR(40) NOT NULL DEFAULT \'\',
             `error` TEXT NULL,
+            `sent_hash` VARCHAR(32) NOT NULL DEFAULT \'\',
             `date_add` DATETIME NOT NULL,
             `date_upd` DATETIME NOT NULL,
             PRIMARY KEY (`id_cndeliveries_order`),
@@ -47,6 +49,21 @@ class CnDeliveriesOrderStore
         ) ENGINE=' . _MYSQL_ENGINE_ . ' DEFAULT CHARSET=utf8mb4';
 
         return (bool) Db::getInstance()->execute($sql);
+    }
+
+    /**
+     * The fingerprint of what CN Deliveries was last told about an order, for tables made before 1.1.0.
+     *
+     * @return bool
+     */
+    public static function addSentHash()
+    {
+        $table = '`' . _DB_PREFIX_ . self::TABLE . '`';
+        if (Db::getInstance()->executeS('SHOW COLUMNS FROM ' . $table . ' LIKE \'sent_hash\'')) {
+            return true;
+        }
+
+        return (bool) Db::getInstance()->execute('ALTER TABLE ' . $table . ' ADD `sent_hash` VARCHAR(32) NOT NULL DEFAULT \'\' AFTER `error`');
     }
 
     /**

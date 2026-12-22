@@ -6,9 +6,10 @@ import { chargedFees } from "@/lib/clientAccounts";
 import { canChange } from "@/lib/portal";
 import { createShipment, updateShipment } from "@/lib/shipments";
 import { headersFor, OUTPUT_FIELDS, type SheetField } from "@/lib/sheetColumns";
+import { changedFields, snapshot, sourceAction, withSourceChanges, type SourceSnapshot } from "@/lib/sourceChanges";
 import { FINAL_STATUSES } from "@/lib/status";
 import ro from "../../../messages/ro.json";
-import { changedFields, rowMatch, sheetAction, snapshot, withSheetChanges } from "./changes";
+import { rowMatch } from "./changes";
 import { buildHeaderIndex, colLetter, parseRow, sheetRepeats, type HeaderIndex } from "./map";
 
 export type SyncResult = { imported: number; updated: number; errors: number; message?: string };
@@ -70,7 +71,9 @@ async function followSheet(clientId: string, idx: HeaderIndex, rows: Map<string,
       continue;
     }
     const loc = rows.get(s.trackingNo);
-    const parsed = loc ? parseRow(loc.row, idx, loc.rowNumber) : null;
+    // Imported before phones were checked, or corrected here by the office: the row's other changes still count.
+    const kept = s.sheetInput as SourceSnapshot | null;
+    const parsed = loc ? parseRow(loc.row, idx, loc.rowNumber, (phone) => !kept || kept.recipientPhone === phone) : null;
     if (!loc || !parsed || parsed.kind === "empty") {
       if (canChange(s.status) && !issue) await keep(s, { sheetIssue: "REMOVED" });
       else if (!canChange(s.status) && issue === "REMOVED") await keep(s, { sheetIssue: null });
@@ -91,7 +94,7 @@ async function followSheet(clientId: string, idx: HeaderIndex, rows: Map<string,
       continue;
     }
     const changed = changedFields(s.sheetInput, snap);
-    const action = sheetAction(s.status, changed);
+    const action = sourceAction(s.status, changed);
     if (action === "none") {
       if (issue === "CHANGED") await keep(s, { sheetIssue: null, sheetPending: Prisma.DbNull });
       continue;
@@ -102,7 +105,7 @@ async function followSheet(clientId: string, idx: HeaderIndex, rows: Map<string,
           s.id,
           (current) => {
             if (!canChange(current.status)) throw new Error("picked up meanwhile");
-            return withSheetChanges(current, parsed.row.input, changed);
+            return withSourceChanges(current, parsed.row.input, changed);
           },
           null,
           null,

@@ -21,6 +21,7 @@ final class CN_Deliveries_Orders {
 	const META_UPDATED_AT    = '_cn_updated_at';
 	const META_ERROR         = '_cn_error';
 	const META_PICKUP_MAPPED = '_cn_pickup_mapped';
+	const META_SENT_HASH     = '_cn_sent_hash';
 
 	/**
 	 * Order statuses that are never sent.
@@ -197,7 +198,8 @@ final class CN_Deliveries_Orders {
 		}
 
 		$api    = new CN_Deliveries_API();
-		$result = $api->create_shipment( CN_Deliveries_Request_Builder::build( self::order_values( $order ) ) );
+		$body   = CN_Deliveries_Request_Builder::build( self::order_values( $order ) );
+		$result = $api->create_shipment( $body );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
@@ -216,12 +218,87 @@ final class CN_Deliveries_Orders {
 
 		$order->delete_meta_data( self::META_ERROR );
 		$order->delete_meta_data( self::META_UPDATED_AT );
+		$order->update_meta_data( self::META_SENT_HASH, self::hash( $body ) );
 		self::apply_shipment( $order, $shipment, false );
 		$order->add_order_note(
 			/* translators: %s: tracking number */
 			sprintf( __( 'Sent to CN Deliveries. Tracking number: %s', 'cn-deliveries' ), sanitize_text_field( (string) $shipment['trackingNo'] ) )
 		);
 		return true;
+	}
+
+	/**
+	 * True when a sent order differs from what CN Deliveries was last told about it.
+	 *
+	 * @param WC_Order $order Order.
+	 * @return bool
+	 */
+	public static function has_changes( WC_Order $order ) {
+		return self::is_sent( $order ) && self::can_send( $order )
+			&& ! CN_Deliveries_Status_Map::is_final( (string) $order->get_meta( self::META_STATUS ) )
+			&& self::hash( CN_Deliveries_Request_Builder::build( self::order_values( $order ) ) ) !== (string) $order->get_meta( self::META_SENT_HASH );
+	}
+
+	/**
+	 * Tells CN Deliveries how a sent order looks now. Until pickup the shipment follows it; after that their office decides.
+	 *
+	 * @param WC_Order $order Order.
+	 * @return true|WP_Error
+	 */
+	public static function update( WC_Order $order ) {
+		$api    = new CN_Deliveries_API();
+		$body   = CN_Deliveries_Request_Builder::build( self::order_values( $order ) );
+		$result = $api->update_shipment( self::tracking_no( $order ), $body );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		$order->update_meta_data( self::META_SENT_HASH, self::hash( $body ) );
+		$order->delete_meta_data( self::META_ERROR );
+		$order->save();
+
+		$change = isset( $result['change'] ) ? $result['change'] : '';
+		if ( 'applied' === $change ) {
+			$order->add_order_note( __( 'The change was sent to CN Deliveries.', 'cn-deliveries' ) );
+		} elseif ( 'review' === $change ) {
+			$order->add_order_note( __( 'The parcel is already with the courier, so the change was not applied by itself. CN Deliveries was told about it; call them if it is urgent.', 'cn-deliveries' ) );
+		}
+		return true;
+	}
+
+	/**
+	 * Keeps an error about a change on the order (meta and private note). Without a next try, the same version of the
+	 * order is not sent again: the next change to it is.
+	 *
+	 * @param WC_Order $order    Order.
+	 * @param WP_Error $error    Error.
+	 * @param int      $retry_in Seconds until the next automatic try, 0 when none.
+	 */
+	public static function record_update_error( WC_Order $order, WP_Error $error, $retry_in = 0 ) {
+		$message = self::error_text( $error );
+		if ( $retry_in <= 0 ) {
+			$order->update_meta_data( self::META_SENT_HASH, self::hash( CN_Deliveries_Request_Builder::build( self::order_values( $order ) ) ) );
+		}
+		/* translators: %s: error message */
+		$note = sprintf( __( 'Could not send the change to CN Deliveries: %s', 'cn-deliveries' ), $message );
+		if ( $retry_in > 0 ) {
+			/* translators: %s: time such as "5 mins" */
+			$note .= ' ' . sprintf( __( 'Trying again in %s.', 'cn-deliveries' ), human_time_diff( 0, $retry_in ) );
+		}
+		$order->update_meta_data( self::META_ERROR, $message );
+		$order->save();
+		$order->add_order_note( $note );
+		self::log( sprintf( 'Order %d change not sent: %s', $order->get_id(), $message ) );
+	}
+
+	/**
+	 * Fingerprint of a request body.
+	 *
+	 * @param array $body Request body.
+	 * @return string
+	 */
+	private static function hash( array $body ) {
+		return md5( (string) wp_json_encode( $body ) );
 	}
 
 	/**

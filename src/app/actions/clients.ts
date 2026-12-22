@@ -67,19 +67,15 @@ export async function saveClient(_: FormState, form: FormData): Promise<FormStat
     columnMap,
   };
 
-  const client = id ? await db.client.update({ where: { id }, data }) : await db.client.create({ data });
-
-  for (const p of prices) {
-    if (p.price === null) {
-      await db.clientZonePrice.deleteMany({ where: { clientId: client.id, zoneId: p.zoneId } });
-    } else {
-      await db.clientZonePrice.upsert({
-        where: { clientId_zoneId: { clientId: client.id, zoneId: p.zoneId } },
-        create: { clientId: client.id, zoneId: p.zoneId, price: p.price },
-        update: { price: p.price },
-      });
+  const client = await db.$transaction(async (tx) => {
+    const c = id ? await tx.client.update({ where: { id }, data }) : await tx.client.create({ data });
+    for (const p of prices) {
+      const key = { clientId: c.id, zoneId: p.zoneId };
+      if (p.price === null) await tx.clientZonePrice.deleteMany({ where: key });
+      else await tx.clientZonePrice.upsert({ where: { clientId_zoneId: key }, create: { ...key, price: p.price }, update: { price: p.price } });
     }
-  }
+    return c;
+  });
   revalidatePath("/clients");
   if (!id) redirect(`/clients/${client.id}`);
   revalidatePath(`/clients/${client.id}`);

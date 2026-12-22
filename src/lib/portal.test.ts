@@ -78,8 +78,8 @@ describe("checkOrder", () => {
   });
 
   it("refuses numbers and texts that cannot be real", () => {
-    expect(check({ codAmount: 100_000_001 })).toBe("invalidAmount");
-    expect(check({ weightGrams: 1_000_001 })).toBe("invalidWeight");
+    expect(check({ codAmount: 100_000_001 })).toBe("codTooHigh");
+    expect(check({ weightGrams: 1_000_001 })).toBe("weightTooHigh");
     expect(check({ pieces: 1000 })).toBe("invalidPieces");
     expect(check({ notes: "x".repeat(501) })).toBe("textTooLong");
     expect(check({ type: "BOX" as PortalOrder["type"] })).toBe("requiredFields");

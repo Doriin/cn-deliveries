@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import type { FeeMode, PaymentMethod, ShipmentStatus, ShipmentType } from "@prisma/client";
 import { requireUser, OFFICE_ROLES } from "@/lib/auth";
+import { dayPassed, todayMD } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { date, int, str } from "@/lib/form";
 import { parseKg, parseMDL } from "@/lib/money";
@@ -32,11 +33,11 @@ function parseShipment(form: FormData): ShipmentInput | string {
   const weightGrams = parseKg(str(form, "weightKg") ?? "");
   if (weightGrams === null) return "invalidWeight";
   if (weightGrams > MAX.weight) return "weightTooHigh";
-  const codAmount = parseMDL(str(form, "codAmount") ?? "");
+  const codAmount = parseMDL(str(form, "codAmount") ?? "", Infinity);
   if (codAmount === null) return "invalidAmount";
   if (codAmount > MAX.cod) return "codTooHigh";
   const feeRaw = str(form, "feeOverride");
-  const feeOverride = feeRaw === null ? null : parseMDL(feeRaw);
+  const feeOverride = feeRaw === null ? null : parseMDL(feeRaw, Infinity);
   if (feeRaw !== null && feeOverride === null) return "invalidAmount";
   if (feeOverride !== null && feeOverride > MAX.fee) return "feeTooHigh";
   const pieces = int(form, "pieces", 1);
@@ -74,6 +75,8 @@ export async function saveShipment(_: FormState, form: FormData): Promise<FormSt
   const id = str(form, "id");
   // The order's updatedAt (ms) when the form was opened, so a save over someone else's changes is refused.
   const version = str(form, "version") ? int(form, "version", NaN) : null;
+  const before = id ? await db.shipment.findUnique({ where: { id }, select: { desiredDate: true } }) : null;
+  if (dayPassed(input.desiredDate, todayMD(), before?.desiredDate)) return { error: "invalidDate" };
   let s;
   try {
     s = id ? await updateShipment(id, input, user.id, Number.isFinite(version) ? version : null) : await createShipment(input, { userId: user.id });

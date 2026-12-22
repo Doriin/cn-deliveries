@@ -15,6 +15,9 @@ import { statementNumber } from "@/lib/statements";
 const money = (bani: number) => formatMDL(bani, { fixed: true });
 const signed = (bani: number) => (bani ? `${bani < 0 ? "−" : "+"}${money(Math.abs(bani))}` : money(0));
 const NUM = "whitespace-nowrap py-1.5 pl-3 text-right tabular-nums";
+/** On a phone the date goes under the entry and the balance under the amount; wider screens and paper have four columns. */
+const PHONE = "block sm:hidden print:hidden";
+const WIDE = "hidden sm:table-cell print:table-cell";
 
 async function load(id: string) {
   const user = await requireUser();
@@ -80,8 +83,8 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
         <PrintButton label={t("print")} />
       </div>
 
-      <article className="mx-auto max-w-[210mm] bg-white px-[14mm] py-[12mm] text-[10pt] leading-snug text-slate-900 shadow-card ring-1 ring-slate-900/5 print:max-w-none print:p-0 print:shadow-none print:ring-0">
-        <header className="flex items-start justify-between gap-6 border-b-2 border-slate-900 pb-3">
+      <article className="mx-auto max-w-[210mm] bg-white px-4 py-6 text-[10pt] leading-snug text-slate-900 shadow-card ring-1 ring-slate-900/5 sm:px-[14mm] sm:py-[12mm] print:max-w-none print:p-0 print:shadow-none print:ring-0">
+        <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b-2 border-slate-900 pb-3">
           <div className="flex items-center gap-2.5">
             <LogoMark size={30} className="h-8 w-8" />
             <div>
@@ -89,13 +92,13 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
               <div className="text-[8.5pt] text-slate-600">{[process.env.COMPANY_PHONE, "cn-deliveries.com"].filter(Boolean).join(" · ")}</div>
             </div>
           </div>
-          <div className="text-right">
+          <div className="sm:text-right print:text-right">
             <h1 className="text-[14pt] font-bold tracking-tight">{t("title", { number })}</h1>
             <div className="text-[9pt] text-slate-600 first-letter:uppercase">{fmtMonth(st.month, locale)}</div>
           </div>
         </header>
 
-        <section className="mt-4 grid grid-cols-2 gap-6">
+        <section className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-4 sm:gap-6">
           <div>
             <div className="text-[8pt] font-semibold uppercase tracking-wide text-slate-500">{t("client")}</div>
             <div className="text-[11pt] font-semibold">{st.client.name}</div>
@@ -127,10 +130,10 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
         <table className="mt-6 w-full">
           <thead>
             <tr className="border-b border-slate-900 text-left text-[8pt] font-semibold uppercase tracking-wide text-slate-500">
-              <th className="py-1.5 pr-3 font-semibold">{ta("date")}</th>
+              <th className={cx("py-1.5 pr-3 font-semibold", WIDE)}>{ta("date")}</th>
               <th className="py-1.5 pr-3 font-semibold">{ta("entry")}</th>
-              <th className="py-1.5 pl-3 text-right font-semibold">{t("change")}</th>
-              <th className="py-1.5 pl-3 text-right font-semibold">{ta("balance")}</th>
+              <th className="py-1.5 pl-3 text-right font-semibold">{t("change")}<span className={PHONE}>{ta("balance")}</span></th>
+              <th className={cx("py-1.5 pl-3 text-right font-semibold", WIDE)}>{ta("balance")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200">
@@ -138,10 +141,13 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
               const d = describe(l);
               return (
                 <tr key={l.id} className="break-inside-avoid">
-                  <td className="whitespace-nowrap py-1.5 pr-3 tabular-nums text-slate-600">{fmtDate(l.at)}</td>
-                  <td className="py-1.5 pr-3"><span className="font-medium">{d.title}</span>{d.detail && <span className="text-slate-500"> · {d.detail}</span>}</td>
-                  <td className={NUM}>{signed(l.change)}</td>
-                  <td className={cx(NUM, "font-medium")}>{money(l.balance)}</td>
+                  <td className={cx("whitespace-nowrap py-1.5 pr-3 tabular-nums text-slate-600", WIDE)}>{fmtDate(l.at)}</td>
+                  <td className="py-1.5 pr-3">
+                    <span className="font-medium">{d.title}</span>{d.detail && <span className="text-slate-500"> · {d.detail}</span>}
+                    <span className={cx(PHONE, "tabular-nums text-slate-500")}>{fmtDate(l.at)}</span>
+                  </td>
+                  <td className={cx(NUM, "align-top")}>{signed(l.change)}<span className={cx(PHONE, "text-slate-500")}>{money(l.balance)}</span></td>
+                  <td className={cx(NUM, "font-medium", WIDE)}>{money(l.balance)}</td>
                 </tr>
               );
             })}

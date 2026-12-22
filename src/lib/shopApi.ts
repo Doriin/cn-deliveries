@@ -80,10 +80,11 @@ function bani(v: unknown): number | null {
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null;
 }
 
-export type ShopOrder = { order: PortalOrder; externalRef: string; externalNumber: string | null; pickupAddress: string | null };
+/** `at`: when the shop last changed it (ISO), where messages can arrive in another order than they were sent. */
+export type ShopOrder = { order: PortalOrder; externalRef: string; externalNumber: string | null; pickupAddress: string | null; at?: string };
 
-/** A shop's order (`POST /api/v1/shipments`), checked the way a client's own order is. */
-export function parseShopOrder(body: unknown, today: string): ShopOrder | ApiError {
+/** A shop's order (`/api/v1/shipments`), checked the way a client's own order is. `before`: the delivery date it already had. */
+export function parseShopOrder(body: unknown, today: string, before: Date | null = null): ShopOrder | ApiError {
   if (typeof body !== "object" || body === null) return { code: "invalidJson" };
   const b = body as Record<string, unknown>;
   const r = (typeof b.recipient === "object" && b.recipient ? b.recipient : {}) as Record<string, unknown>;
@@ -138,15 +139,15 @@ export function parseShopOrder(body: unknown, today: string): ShopOrder | ApiErr
     desiredDate,
     notes: f.notes,
   };
-  const err = checkOrder(order, today);
+  const err = checkOrder(order, today, before);
   if (err) return { code: err, field: FIELD_OF[err] };
   return { order, externalRef: f.externalRef!, externalNumber: f.externalNumber, pickupAddress: f.pickupAddress };
 }
 
 const FIELD_OF: Record<string, string> = {
   invalidPhone: "recipient.phone",
-  invalidWeight: "parcel.weightKg",
-  invalidAmount: "codAmount",
+  weightTooHigh: "parcel.weightKg",
+  codTooHigh: "codAmount",
   invalidPieces: "parcel.pieces",
   invalidDate: "desiredDate",
 };

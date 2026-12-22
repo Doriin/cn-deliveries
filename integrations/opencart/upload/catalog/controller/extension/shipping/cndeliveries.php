@@ -5,7 +5,7 @@ use Cndeliveries\Signature;
 use Cndeliveries\Store;
 
 class ControllerExtensionShippingCndeliveries extends Controller {
-	/** order_id => 'send' | 'cancel', handled once the storefront answer has been sent. */
+	/** order_id => 'send' | 'update' | 'cancel', handled once the storefront answer has been sent. */
 	private static $queue = array();
 	private static $deferred = false;
 
@@ -93,7 +93,7 @@ class ControllerExtensionShippingCndeliveries extends Controller {
 	}
 
 	/**
-	 * Event catalog/model/checkout/order/addOrderHistory/after.
+	 * Event catalog/model/checkout/order/addOrderHistory/after, which also follows every edit of an order.
 	 * Only notes the order here; the API is called after the answer has gone to the browser.
 	 */
 	public function eventOrderHistory($route, $args, $output) {
@@ -120,6 +120,8 @@ class ControllerExtensionShippingCndeliveries extends Controller {
 				if ($service->store()->getPreviousStatusId($order_id) !== $order_status_id) {
 					$this->defer($order_id, 'cancel');
 				}
+			} elseif (($row = $service->store()->getRow($order_id)) && trim((string)$row['tracking_no']) !== '') {
+				$this->defer($order_id, 'update');
 			} elseif ($service->isSendStatus($order_status_id)) {
 				$this->defer($order_id, 'send');
 			}
@@ -170,6 +172,8 @@ class ControllerExtensionShippingCndeliveries extends Controller {
 			try {
 				if ($action === 'cancel') {
 					$this->cancelOrder($order_id, $timeout);
+				} elseif ($action === 'update') {
+					$this->updateOrder($order_id, $timeout);
 				} else {
 					$this->sendOrder($order_id, $timeout);
 				}
@@ -202,6 +206,28 @@ class ControllerExtensionShippingCndeliveries extends Controller {
 		}
 
 		$this->addHistory($service, $result['order'], $result['shipment'], $result['decision']);
+	}
+
+	private function updateOrder($order_id, $timeout) {
+		$service = $this->service();
+		$result = $service->update($order_id, $timeout);
+
+		if ($result['result'] === 'none' || $result['repeated']) {
+			return;
+		}
+
+		$order = $service->store()->getOrder($order_id);
+		$texts = $this->texts($this->config->get('config_admin_language'));
+
+		if ($result['result'] === 'applied') {
+			$note = $texts['text_note_change_sent'];
+		} elseif ($result['result'] === 'review') {
+			$note = sprintf($texts['text_note_change_review'], $result['tracking']);
+		} else {
+			$note = sprintf($texts['text_note_change_failed'], $result['message']);
+		}
+
+		$this->writeHistory((int)$order['order_id'], (int)$order['order_status_id'], $note, 0);
 	}
 
 	private function cancelOrder($order_id, $timeout) {
@@ -263,7 +289,7 @@ class ControllerExtensionShippingCndeliveries extends Controller {
 
 		$texts = array();
 
-		foreach (array('text_comment_created', 'text_comment_status', 'text_comment_track', 'text_note_cancelled', 'text_note_too_late', 'text_note_cancel_failed') as $key) {
+		foreach (array('text_comment_created', 'text_comment_status', 'text_comment_track', 'text_note_cancelled', 'text_note_too_late', 'text_note_cancel_failed', 'text_note_change_sent', 'text_note_change_review', 'text_note_change_failed') as $key) {
 			$texts[$key] = $language->get($key);
 		}
 

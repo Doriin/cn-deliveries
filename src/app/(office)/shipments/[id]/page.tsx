@@ -3,7 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { AlertTriangle, CalendarDays, CloudOff, ExternalLink, FileSpreadsheet, MapPin, Pencil, PencilLine, Phone, Printer, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CalendarDays, CloudOff, ExternalLink, FileSpreadsheet, MapPin, Pencil, PencilLine, Phone, Printer, ShieldCheck, Store } from "lucide-react";
 import { db } from "@/lib/db";
 import { ActionForm } from "@/components/ActionForm";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -12,7 +12,7 @@ import { RouteLine, type RouteStop } from "@/components/RouteLine";
 import { BackLink, Card, Field, Input, LinkButton, Select, btnClass, colMDL, cx } from "@/components/ui";
 import { recordCodAction, resolveSheetAction } from "@/app/actions/shipments";
 import { recordCompensationAction } from "@/app/actions/accounts";
-import { changedFields, snapshot, type SheetSnapshot } from "@/worker/sheets/changes";
+import { changedFields, snapshot, type SourceSnapshot } from "@/lib/sourceChanges";
 import { allowedNext, codDue, COD_NOT_DUE, MAIN_FLOW, STATUS_TONE, wasPickedUp } from "@/lib/status";
 import { needsBankCheck } from "@/lib/accounts";
 import { chargedFees } from "@/lib/clientAccounts";
@@ -79,8 +79,9 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
   /** What the client was given for a lost parcel, bani: goes away if the parcel turns out not to be lost. */
   const compensation = s.status === "LOST" ? s.entries[0]?.amount ?? 0 : 0;
   const codPaid = s.codPayments.reduce((a, p) => a + p.amount, 0);
-  // What the client's sheet says now against the order, while a change made after pickup waits for the office: field → [order, sheet].
-  const sheetNow = s.sheetIssue === "CHANGED" && s.sheetPending ? (s.sheetPending as SheetSnapshot) : null;
+  const fromShop = s.source === "SHOP";
+  // What the client's sheet or shop says now against the order, while a change made after pickup waits for the office: field → [order, there].
+  const sheetNow = s.sheetIssue === "CHANGED" && s.sheetPending ? (s.sheetPending as SourceSnapshot) : null;
   const sheetDiff = sheetNow && Object.fromEntries(changedFields(snapshot(s), sheetNow).map((f) => [f, [snapshot(s)[f], sheetNow[f]] as [string | number | null, string | number | null]]));
   const codLeft = codDue(s.status, s.codAmount, codPaid);
   const fixed = (bani: number) => formatMDL(bani, { fixed: true });
@@ -154,18 +155,18 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
 
       {(s.sheetIssue === "CHANGED" || s.sheetIssue === "REMOVED") && (
         <div className="ui-alert ui-alert-error mb-5">
-          <FileSpreadsheet className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          {fromShop ? <Store className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> : <FileSpreadsheet className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}
           <div className="min-w-0 flex-1">
-            <div className="font-semibold">{t(s.sheetIssue === "CHANGED" ? "sheetChangedTitle" : "sheetRemovedTitle")}</div>
+            <div className="font-semibold">{t(fromShop ? "shopChangedTitle" : s.sheetIssue === "CHANGED" ? "sheetChangedTitle" : "sheetRemovedTitle")}</div>
             <p className="mt-0.5 font-normal">{t(s.sheetIssue === "CHANGED" ? "sheetChangedHint" : "sheetRemovedHint")}</p>
             {sheetDiff && (
               Object.keys(sheetDiff).length > 0 ? (
                 <div className="mt-2 font-normal">
-                  <div className="text-xs font-medium opacity-80">{t("sheetCompare")}</div>
+                  <div className="text-xs font-medium opacity-80">{t(fromShop ? "shopCompare" : "sheetCompare")}</div>
                   {DetailLines({ data: sheetDiff, t, tc, zoneLabel: (code) => code, dayLabel: (iso) => fmtDayShort(new Date(`${iso}T00:00:00Z`), locale) }).map((l, i) => <div key={i}>{l}</div>)}
                 </div>
               ) : (
-                <p className="mt-2 font-normal">{t("sheetSame")}</p>
+                <p className="mt-2 font-normal">{t(fromShop ? "shopSame" : "sheetSame")}</p>
               )
             )}
             <ActionForm action={resolveSheetAction} className="mt-3 flex flex-wrap gap-2">

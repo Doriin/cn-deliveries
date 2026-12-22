@@ -293,6 +293,17 @@ Agreed with the owner: steps on a parcel already with the driver work without si
 - Database tests: `src/lib/corrections.db.test.ts` (with `TEST_DATABASE_URL`, like the others).
 - Verified on a copy of the database: 452 tests, typecheck, production build; each fix in the browser, ro/ru/en, desktop and phone width.
 
+## Client portal, shops and forms from the test round (2026-12-22)
+- [x] Monthly statement: the client can open it (`/statements` in `CLIENT_PAGES`), from the list (now on wide screens too) and beside the month shown. On phones the date sits under the entry and the balance under the amount; paper is unchanged.
+- [x] A lost parcel is under "Probleme" in the portal until its compensation is recorded (`portalTabWhere()`).
+- [x] Sheets: a wrong phone stops the row with `invalid_phone` in the status column; an order that already has that phone keeps following its row.
+- [x] An order corrected in the shop: `PUT /api/v1/shipments/<trackingNo>` and the same `externalRef` sent again (`updateFromShop()`), Shopify's `orders/updated`. Applied until pickup, then shown to the office as "changed", like the sheet; the shared rules are in `src/lib/sourceChanges.ts`. An order cancelled here is not made again.
+- [x] Plugins 1.1.0 (WooCommerce, PrestaShop, OpenCart) send changes of orders already sent and show a refused one on the order. Shops must install the new version; Shopify stores must be connected again to get the new webhook.
+- [x] No page break after the last label. "Comandă nouă" keeps its words from 1180px (Russian from 1280px).
+- [x] A delivery day in the past is refused on every form and in "Amânat"; an order whose day has passed can keep it (`dayPassed()`).
+- [x] Amounts over 10.000.000 MDL are refused by `parseMDL()`; a new client and its zone prices are saved together or not at all.
+- Verified on a copy of the database: 470 tests, typecheck, production build, each point in the browser; the plugins against a simulated shop, not a real one.
+
 ## Phase 3 — Clients & recipients
 - [x] Public tracking page (built early, see design pass)
 - [x] COD payouts & monthly statements (office side, see Client accounts)

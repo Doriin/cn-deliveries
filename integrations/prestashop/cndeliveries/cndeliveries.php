@@ -49,7 +49,7 @@ class CnDeliveries extends CarrierModule
     /** @var bool */
     private static $computingCost = false;
 
-    /** @var array order ids to send at the end of the request */
+    /** @var array order ids to send, or whose change to send, at the end of the request */
     private static $pendingSends = [];
 
     /** @var bool */
@@ -59,7 +59,7 @@ class CnDeliveries extends CarrierModule
     {
         $this->name = 'cndeliveries';
         $this->tab = 'shipping_logistics';
-        $this->version = '1.0.0';
+        $this->version = '1.1.0';
         $this->author = 'CN Deliveries';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -95,6 +95,7 @@ class CnDeliveries extends CarrierModule
 
         return $this->registerHook([
             'actionOrderStatusPostUpdate',
+            'actionObjectOrderUpdateAfter',
             'actionCarrierUpdate',
             'displayAdminOrderMain',
             'displayAdminOrder',
@@ -814,18 +815,54 @@ class CnDeliveries extends CarrierModule
                 return;
             }
             // Only remembered here: this hook also runs while the customer's order is being created.
-            self::$pendingSends[$idOrder] = true;
-            if (!self::$shutdownRegistered) {
-                self::$shutdownRegistered = true;
-                register_shutdown_function([$this, 'runPendingSends']);
-            }
+            $this->sendAfterRequest($idOrder);
         } catch (Throwable $e) {
             $this->writeLog('order status hook failed: ' . $e->getMessage(), isset($idOrder) ? $idOrder : 0, 3);
         }
     }
 
     /**
-     * Shutdown function: sends the orders remembered by the status hook, after the response was sent to the
+     * An order was saved: when it was already sent, its change is sent too.
+     */
+    public function hookActionObjectOrderUpdateAfter($params)
+    {
+        $order = isset($params['object']) ? $params['object'] : null;
+        if (!($order instanceof Order) || (int) $order->id <= 0) {
+            return;
+        }
+        try {
+            if ($this->isOnItsWay(CnDeliveriesOrderStore::get($order->id))) {
+                $this->sendAfterRequest((int) $order->id);
+            }
+        } catch (Throwable $e) {
+            $this->writeLog('order update hook failed: ' . $e->getMessage(), (int) $order->id, 3);
+        }
+    }
+
+    /**
+     * @param int $idOrder
+     */
+    private function sendAfterRequest($idOrder)
+    {
+        self::$pendingSends[(int) $idOrder] = true;
+        if (!self::$shutdownRegistered) {
+            self::$shutdownRegistered = true;
+            register_shutdown_function([$this, 'runPendingSends']);
+        }
+    }
+
+    /**
+     * @param array|null $row
+     *
+     * @return bool true for an order that was sent and is not finished
+     */
+    private function isOnItsWay($row)
+    {
+        return $row && $row['tracking_no'] !== '' && !in_array($row['status'], CnDeliveriesStatus::FINAL_STATUSES, true);
+    }
+
+    /**
+     * Shutdown function: sends the orders and changes remembered by the hooks, after the response was sent to the
      * browser when PHP-FPM allows it (fastcgi_finish_request), else with a short timeout. Never throws.
      */
     public function runPendingSends()
@@ -851,7 +888,12 @@ class CnDeliveries extends CarrierModule
                 try {
                     $order = new Order((int) $idOrder);
                     $row = CnDeliveriesOrderStore::get((int) $idOrder);
-                    if (Validate::isLoadedObject($order) && !($row && $row['tracking_no'] !== '')) {
+                    if (!Validate::isLoadedObject($order)) {
+                        continue;
+                    }
+                    if ($row && $row['tracking_no'] !== '') {
+                        $this->sendChange($order, $timeout);
+                    } else {
                         $this->sendOrder($order, $timeout);
                     }
                 } catch (Throwable $e) {
@@ -895,8 +937,10 @@ class CnDeliveries extends CarrierModule
             return 'config';
         }
         try {
-            $answer = $client->createShipment(CnDeliveriesRequestBuilder::build($this->collectOrderData($order)));
+            $body = CnDeliveriesRequestBuilder::build($this->collectOrderData($order));
+            $answer = $client->createShipment($body);
             $this->applyShipment($order, $this->extractShipment($answer), true);
+            CnDeliveriesOrderStore::save($order->id, ['sent_hash' => $this->bodyHash($body)]);
 
             return 'sent';
         } catch (CnDeliveriesApiException $e) {
@@ -911,7 +955,66 @@ class CnDeliveries extends CarrierModule
     }
 
     /**
-     * GET /shipments/{trackingNo} and apply it. Never throws.
+     * Tells CN Deliveries how a sent order looks now, when it differs from what was last sent. Until pickup the shipment
+     * follows the order; after that their office decides. Never throws.
+     *
+     * @param Order $order
+     * @param int $timeout seconds
+     *
+     * @return string none (nothing new), sent, error or config
+     */
+    private function sendChange(Order $order, $timeout)
+    {
+        $row = CnDeliveriesOrderStore::get($order->id);
+        if (!$this->isOnItsWay($row) || (int) $order->current_state === (int) Configuration::get('PS_OS_CANCELED')) {
+            return 'none';
+        }
+        try {
+            $body = CnDeliveriesRequestBuilder::build($this->collectOrderData($order));
+            $hash = $this->bodyHash($body);
+            if (isset($row['sent_hash']) && $row['sent_hash'] === $hash) {
+                return 'none';
+            }
+            $client = $this->buildApiClient((int) $order->id_shop, (int) $timeout);
+            if (!$client) {
+                return 'config';
+            }
+            $answer = $client->updateShipment($row['tracking_no'], $body);
+            CnDeliveriesOrderStore::save($order->id, ['sent_hash' => $hash, 'error' => '']);
+            $change = isset($answer['change']) ? $answer['change'] : '';
+            if ($change === 'applied') {
+                $this->addOrderNote($order, $this->plainText($this->l('CN Deliveries: the change to the order was sent.')));
+            } elseif ($change === 'review') {
+                $this->addOrderNote($order, sprintf($this->plainText($this->l('CN Deliveries: the parcel %s is already with the courier, so the change was not applied by itself. CN Deliveries was told about it; call them if it is urgent.')), $row['tracking_no']));
+            }
+
+            return 'sent';
+        } catch (CnDeliveriesApiException $e) {
+            $message = $this->describeApiError($e);
+        } catch (Throwable $e) {
+            $message = $e->getMessage();
+        }
+        $note = sprintf($this->plainText($this->l('CN Deliveries: the change to the order could not be sent: %s')), $message);
+        // Tried again at the next change or with the button, and said once.
+        if ((string) $row['error'] !== $note) {
+            CnDeliveriesOrderStore::save($order->id, ['error' => $note]);
+            $this->addOrderNote($order, $note);
+        }
+        $this->writeLog('sending a change failed: ' . $message, (int) $order->id, 2);
+
+        return 'error';
+    }
+
+    /**
+     * @return string
+     */
+    private function bodyHash(array $body)
+    {
+        return md5(CnDeliveriesApiClient::encodeJson($body));
+    }
+
+    /**
+     * Sends a change that could not be sent before, then GET /shipments/{trackingNo} and apply it. Never throws.
      *
      * @param int $idOrder
      *
@@ -927,6 +1030,9 @@ class CnDeliveries extends CarrierModule
         $client = $this->buildApiClient((int) $order->id_shop, self::MANUAL_TIMEOUT);
         if (!$client) {
             return 'config';
+        }
+        if ($this->sendChange($order, self::MANUAL_TIMEOUT) === 'error') {
+            return 'error';
         }
         try {
             $this->applyShipment($order, $this->extractShipment($client->getShipment($row['tracking_no'])), true);

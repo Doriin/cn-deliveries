@@ -32,6 +32,15 @@ export function statusWhere(status: string | undefined): Prisma.ShipmentWhereInp
   }
 }
 
+/** Quick tabs on a client's own orders. */
+export const PORTAL_TABS = ["ACTIVE", "PROBLEMS", "DELIVERED", "RETURNED", "ALL"] as const;
+
+/** For a client a parcel on its way back is a problem too, and so is a lost one until its compensation is in their account. */
+export function portalTabWhere(tab: (typeof PORTAL_TABS)[number]): Prisma.ShipmentWhereInput {
+  if (tab !== "PROBLEMS") return statusWhere(tab);
+  return { OR: [{ status: { in: [...PROBLEM_STATUSES, "RETURNING"] } }, { status: "LOST", entries: { none: { kind: "COMPENSATION", reversalOfId: null, reversedBy: null } } }] };
+}
+
 /** Romanian letters with and without diacritics are searched alike; the database columns are folded with the same pairs. */
 const RO_FROM = "ȘșŞşȚțŢţĂăÂâÎî";
 const RO_TO = "ssssttttaaaaii";

@@ -28,7 +28,17 @@ describe("sheet mapping", () => {
     const idx = buildHeaderIndex(header, DEFAULT_HEADERS);
     expect(parseRow(["", "", "", "", "", "", "", "", ""], idx, 3)).toEqual({ kind: "empty" });
     expect(parseRow(["", "Ion", "", "addr", "", "", "", "", ""], idx, 3)).toEqual({ kind: "error", error: "missing_recipientPhone" });
-    expect(parseRow(["", "Ion", "1", "addr", "", "abc", "", "", ""], idx, 3)).toEqual({ kind: "error", error: "invalid_weight" });
+    expect(parseRow(["", "Ion", "069123456", "addr", "", "abc", "", "", ""], idx, 3)).toEqual({ kind: "error", error: "invalid_weight" });
+  });
+  const idx = buildHeaderIndex(header, headersFor(null));
+  it("refuses a phone nobody can call", () => {
+    const phone = (p: string, known?: (phone: string) => boolean) => parseRow(["", "Ion", p, "addr", "", "1", "", "", ""], idx, 3, known);
+    for (const p of ["nu are", "06912345", "069123456 / 079111222", "069 123 456 (după 17:00)"]) expect(phone(p)).toEqual({ kind: "error", error: "invalid_phone" });
+    for (const p of ["069 123 456", "+373 69 123 456", "+40 721 000 000"]) expect(phone(p)).toMatchObject({ kind: "ok" });
+  });
+  it("leaves alone the phone an order was imported with", () => {
+    const row = ["", "Ion", "06912345", "addr", "", "1", "", "", ""];
+    expect(parseRow(row, idx, 3, (p) => p === "06912345")).toMatchObject({ kind: "ok", row: { input: { recipientPhone: "06912345" } } });
   });
   it("parses dates and column letters", () => {
     expect(parseSheetDate("17.11.2026")?.toISOString().slice(0, 10)).toBe("2026-11-17");

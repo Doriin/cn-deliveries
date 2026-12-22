@@ -7,7 +7,7 @@ namespace Cndeliveries;
 class Client {
 	/** Replaced with the real address when the extension is downloaded from CN Deliveries. */
 	const DEFAULT_URL = '__CN_API_URL__';
-	const VERSION = '1.0.0';
+	const VERSION = '1.1.0';
 
 	private $base;
 	private $key;
@@ -51,6 +51,11 @@ class Client {
 
 	public function createShipment(array $body) {
 		return $this->request('POST', '/shipments', $body);
+	}
+
+	/** The order as it is now. */
+	public function updateShipment($trackingNo, array $body) {
+		return $this->request('PUT', '/shipments/' . rawurlencode((string)$trackingNo), $body);
 	}
 
 	public function getShipment($trackingNo) {

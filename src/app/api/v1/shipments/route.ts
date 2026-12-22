@@ -4,7 +4,7 @@ import { authenticate, createFromShop, findByRef, shipmentJson } from "@/lib/sho
 import { baseUrl, parseShopOrder } from "@/lib/shopApi";
 import { apiError, isApiError, jsonBody } from "../respond";
 
-/** A shop sends an order. The same `externalRef` again returns the order already made. */
+/** A shop sends an order. The same `externalRef` again is the same order: what the shop changed is taken over (`change`). */
 export async function POST(req: Request) {
   const caller = await authenticate(req);
   if (isApiError(caller)) return apiError(caller);
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   if (isApiError(order)) return apiError(order);
   const result = await createFromShop(caller, order);
   if (isApiError(result)) return apiError(result);
-  return Response.json({ shipment: shipmentJson(result.shipment, baseUrl(await headers())) }, { status: result.created ? 201 : 200 });
+  return Response.json({ shipment: shipmentJson(result.shipment, baseUrl(await headers())), change: result.change }, { status: result.created ? 201 : 200 });
 }
 
 /** `?externalRef=`: the order the shop sent under its own id. */

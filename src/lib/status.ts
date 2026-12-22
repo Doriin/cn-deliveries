@@ -1,4 +1,5 @@
 import type { ShipmentStatus } from "@prisma/client";
+import { dayPassed } from "./dates";
 
 export const STATUSES: ShipmentStatus[] = [
   "NEW",
@@ -149,6 +150,8 @@ export type TransitionInput = {
   codAmount: number;
   codPaid: number;
   newDate?: Date | null;
+  /** The day of the step (YYYY-MM-DD): a parcel is not postponed to a day before it. */
+  today?: string;
   /** The parcel was picked up at some point (see wasPickedUp). */
   pickedUp?: boolean;
 };
@@ -163,6 +166,7 @@ export function validateTransition(i: TransitionInput): string | null {
   const reasons = reasonsFor(i.to);
   if (reasons.length > 0 && (!i.reason || !reasons.includes(i.reason))) return "reasonRequired";
   if (i.to === "POSTPONED" && !i.newDate) return "dateRequired";
+  if (i.to === "POSTPONED" && i.today && dayPassed(i.newDate, i.today)) return "invalidDate";
   if (i.to === "DELIVERED" && i.codAmount > 0 && i.codPaid < i.codAmount) return "codNotCollected";
   return null;
 }

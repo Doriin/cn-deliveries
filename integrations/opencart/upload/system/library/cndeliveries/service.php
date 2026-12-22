@@ -163,7 +163,8 @@ class Service {
 		}
 
 		try {
-			$shipment = self::shipmentFrom($this->client($timeout)->createShipment($this->payload($order_id)));
+			$body = $this->payload($order_id);
+			$shipment = self::shipmentFrom($this->client($timeout)->createShipment($body));
 		} catch (ApiError $e) {
 			$this->store->saveError($order_id, $e->getMessage());
 
@@ -174,15 +175,65 @@ class Service {
 			throw new ApiError($e->getMessage(), 0, 'internal');
 		}
 
+		$decision = $this->apply($order_id, $shipment, (int)$order['order_status_id']);
+		$this->store->saveSent($order_id, self::hash($body));
+
 		return array(
 			'order'    => $order,
 			'shipment' => $shipment,
-			'decision' => $this->apply($order_id, $shipment, (int)$order['order_status_id'])
+			'decision' => $decision
 		);
 	}
 
 	/**
-	 * Reads the shipment again (by tracking number, else by order id) and stores it.
+	 * Tells CN Deliveries how a sent order looks now, when it differs from what was last sent. Until pickup the shipment
+	 * follows the order; after that their office decides. A failure is kept on the order and tried again at the next change
+	 * or with "Refresh".
+	 *
+	 * @return array result: none (nothing new), applied, review (already picked up), failed; tracking; message; repeated
+	 */
+	public function update($order_id, $timeout = 15) {
+		$row = $this->store->getRow($order_id);
+		$tracking = $row ? trim((string)$row['tracking_no']) : '';
+		$answer = array('result' => 'none', 'tracking' => $tracking, 'message' => '', 'repeated' => false);
+		$order = $tracking === '' || Sync::isFinal($row['status']) ? null : $this->store->getOrder($order_id);
+
+		if (!$order || $this->isCancelStatus($order['order_status_id'])) {
+			return $answer;
+		}
+
+		try {
+			$body = $this->payload($order_id);
+			$hash = self::hash($body);
+
+			if (isset($row['sent_hash']) && $row['sent_hash'] === $hash) {
+				return $answer;
+			}
+
+			$result = $this->client($timeout)->updateShipment($tracking, $body);
+			$this->store->saveSent($order_id, $hash);
+
+			if (isset($result['change']) && in_array($result['change'], array('applied', 'review'), true)) {
+				$answer['result'] = $result['change'];
+			}
+		} catch (\Exception $e) {
+			$this->store->saveError($order_id, $e->getMessage());
+
+			$answer['result'] = 'failed';
+			$answer['message'] = $e->getMessage();
+			$answer['repeated'] = (string)$row['error'] === $e->getMessage();
+		}
+
+		return $answer;
+	}
+
+	private static function hash(array $body) {
+		return md5((string)json_encode($body));
+	}
+
+	/**
+	 * Sends a change that could not be sent before, then reads the shipment again (by tracking number, else by order id)
+	 * and stores it.
 	 *
 	 * @return array order, shipment, decision
 	 */
@@ -194,8 +245,13 @@ class Service {
 			throw new ApiError('Order not found.', 0, 'orderNotFound');
 		}
 
-		$row = $this->store->getRow($order_id);
-		$tracking = $row ? trim((string)$row['tracking_no']) : '';
+		$change = $this->update($order_id, $timeout);
+
+		if ($change['result'] === 'failed') {
+			throw new ApiError($change['message'], 0, 'changeNotSent');
+		}
+
+		$tracking = $change['tracking'];
 		$client = $this->client($timeout);
 
 		$answer = $tracking !== '' ? $client->getShipment($tracking) : $client->findShipment((string)$order_id);

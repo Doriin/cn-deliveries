@@ -65,9 +65,9 @@ enum PaymentMethod {
   TRANSFER
 }
 
-/// Something in a client's sheet the office has to look at.
+/// Something in a client's sheet, or in their online shop, the office has to look at.
 enum SheetIssue {
-  /// The client changed the order in the sheet after it was picked up; the change was not applied.
+  /// The client changed the order there after it was picked up; the change was not applied.
   CHANGED
   /// The order's row is gone from the sheet before pickup.
   REMOVED
@@ -363,9 +363,9 @@ model Shipment {
   courier      User?          @relation("ShipmentCourier", fields: [courierId], references: [id])
 
   sheetNeedsSync        Boolean     @default(false)
-  /// The order as last taken from the client's sheet, to notice what the client changes there later.
+  /// The order as last taken from the client's sheet or shop, to notice what the client changes there later.
   sheetInput            Json?
-  /// The sheet's new values while `sheetIssue` is CHANGED: what the office still has to look at.
+  /// The sheet's or shop's new values while `sheetIssue` is CHANGED: what the office still has to look at.
   sheetPending          Json?
   sheetIssue            SheetIssue?
   deliveredAt           DateTime?
@@ -564,6 +564,8 @@ enum ChangeKind {
   PAYMENT_DELETED
   /// Details the client changed in their Google Sheet, applied before pickup.
   SHEET
+  /// Details the client changed in their online shop, applied before pickup.
+  SHOP
 }
 
 /// Corrections made after an order was entered (edited details, edited or deleted payments), kept for the order's history.

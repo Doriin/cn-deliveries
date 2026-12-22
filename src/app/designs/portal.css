@@ -23,9 +23,12 @@
   .pt-item { display: flex; gap: 0.75rem; justify-content: space-between; padding: 0.8rem 1rem; }
   a.pt-item:active { background: var(--d-dock); }
   .pt-item > :first-child { min-width: 0; }
-  .pt-item > :last-child { flex: none; text-align: right; }
+  .pt-item > :last-child:not(:first-child) { flex: none; text-align: right; }
   @media (min-width: 640px) { .pt-list { margin: 0 -1.5rem; } .pt-item { padding-inline: 1.5rem; } }
   @media (min-width: 768px) { .pt-list { display: none; } }
+  /* a list with no table for wider screens stays a list there */
+  @media (min-width: 768px) { .pt-list-wide { display: block; margin: 0; } .pt-list-wide .pt-item { align-items: center; padding: 0.6rem 0.5rem; } }
+  @media (min-width: 768px) and (hover: hover) { .pt-list-wide a.pt-item:hover { background: var(--d-dock); } }
 
   /* the month's figures, two by two under the balance */
   @media (max-width: 639px) { .pt-stats > .ui-stat .ui-stat-value { font-size: 1.125rem; } }

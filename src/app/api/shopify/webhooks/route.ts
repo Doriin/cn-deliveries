@@ -1,10 +1,11 @@
 import { db } from "@/lib/db";
 import { todayMD } from "@/lib/dates";
 import { errorMessage } from "@/lib/shopApi";
-import { cancelFromShop, createFromShop, findByRef } from "@/lib/shopConnections";
-import { fromShopifyOrder, isShopDomain, unseal, usesCnDelivery, validWebhookHmac, type ShopifyOrderPayload } from "@/lib/shopify";
+import { FINAL_STATUSES } from "@/lib/status";
+import { cancelFromShop, createFromShop, findByRef, updateFromShop } from "@/lib/shopConnections";
+import { fromShopifyOrder, isShopDomain, missedOrder, unseal, usesCnDelivery, validWebhookHmac, type ShopifyOrderPayload } from "@/lib/shopify";
 
-/** Shopify tells us about new and cancelled orders and about the app being removed. Answered within Shopify's 5 seconds. */
+/** Shopify tells us about new, changed and cancelled orders and about the app being removed. Answered within Shopify's 5 seconds. */
 export async function POST(req: Request) {
   const raw = Buffer.from(await req.arrayBuffer());
   const shop = req.headers.get("x-shopify-shop-domain");
@@ -28,10 +29,12 @@ export async function POST(req: Request) {
     return new Response("Bad request", { status: 400 });
   }
 
-  if (topic === "orders/create") {
-    if (!usesCnDelivery(order)) return new Response("ok");
+  if (topic === "orders/create" || topic === "orders/updated") {
+    const existing = await findByRef(conn, String(order.id));
+    // Shopify sends every change of an order, most of which are not about the delivery.
+    if (existing ? FINAL_STATUSES.includes(existing.status) : topic === "orders/create" ? !usesCnDelivery(order) : !missedOrder(order, conn.createdAt)) return new Response("ok");
     const parsed = fromShopifyOrder(order, todayMD());
-    const result = "code" in parsed ? parsed : await createFromShop(conn, parsed);
+    const result = "code" in parsed ? parsed : existing ? await updateFromShop(conn, existing.trackingNo, parsed) : await createFromShop(conn, parsed);
     if ("code" in result) {
       const what = result.field ? `${errorMessage(result.code)} (${result.field})` : errorMessage(result.code);
       await db.shopConnection.update({ where: { id: conn.id }, data: { lastPushError: `${order.name ?? order.id}: ${what}`.slice(0, 300) } });

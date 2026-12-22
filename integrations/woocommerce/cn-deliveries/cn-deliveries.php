@@ -2,7 +2,7 @@
 /**
  * Plugin Name:          CN Deliveries
  * Description:          Sends WooCommerce orders to the CN Deliveries courier and shows the parcel tracking to the shop and its customers.
- * Version:              1.0.0
+ * Version:              1.1.0
  * Author:               CN Deliveries
  * Text Domain:          cn-deliveries
  * Domain Path:          /languages
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CN_DELIVERIES_VERSION', '1.0.0' );
+define( 'CN_DELIVERIES_VERSION', '1.1.0' );
 define( 'CN_DELIVERIES_FILE', __FILE__ );
 define( 'CN_DELIVERIES_DIR', plugin_dir_path( __FILE__ ) );
 define( 'CN_DELIVERIES_URL', plugin_dir_url( __FILE__ ) );

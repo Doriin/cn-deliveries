@@ -18,7 +18,7 @@ Next.js 15 (App Router, TypeScript) · PostgreSQL · Prisma 6 · next-intl (ro/r
 - `src/app/(office)/planning`: planning board (week per driver, the day's board, "Împarte automat"); rules in `src/lib/planning.ts`, saving via `planCouriers()` in `src/lib/shipments.ts`
 - `src/app/(office)/scan`: warehouse scan mode; `src/lib/shipmentFilters.ts`: list tabs/filters shared with CSV export (`src/app/api/export/shipments`)
 - `src/app/login/`, `src/app/labels/` (print page), `src/app/actions/` (server actions), `src/app/api/health`
-- `src/worker/`: background jobs (`sheets/map.ts` pure row parsing, `sheets/sync.ts` import + write-back)
+- `src/worker/`: background jobs (`sheets/map.ts` pure row parsing, `sheets/sync.ts` import + write-back); what a changed sheet row or shop order does: `src/lib/sourceChanges.ts`
 - `messages/{ro,ru,en}.json`: all UI strings, keep the 3 files in sync
 
 ## Rules

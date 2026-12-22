@@ -12,7 +12,7 @@ export { seal, unseal };
 
 export const SHOPIFY_API_VERSION = "2026-10";
 export const SHOPIFY_SCOPES = "read_orders,write_merchant_managed_fulfillment_orders,write_fulfillments";
-export const SHOPIFY_TOPICS = ["ORDERS_CREATE", "ORDERS_CANCELLED", "APP_UNINSTALLED"] as const;
+export const SHOPIFY_TOPICS = ["ORDERS_CREATE", "ORDERS_UPDATED", "ORDERS_CANCELLED", "APP_UNINSTALLED"] as const;
 
 export const isShopDomain = (shop: string | null | undefined): shop is string => !!shop && /^[a-zA-Z0-9][a-zA-Z0-9-]*\.myshopify\.com$/.test(shop);
 
@@ -104,7 +104,7 @@ const failIf = (r: UserErrors) => {
   if (r.userErrors.length) throw new Error(r.userErrors.map((e) => e.message).join("; ").slice(0, 200));
 };
 
-/** Asks Shopify to tell us about new and cancelled orders and about the app being removed. */
+/** Asks Shopify to tell us about new, changed and cancelled orders and about the app being removed. */
 export async function subscribeWebhooks(conn: ShopConnection, callbackUrl: string) {
   const existing = await graphql<{ webhookSubscriptions: { nodes: { topic: string; endpoint: { callbackUrl?: string } }[] } }>(
     conn,
@@ -136,12 +136,24 @@ export type ShopifyOrderPayload = {
   shipping_lines?: { title?: string; code?: string | null }[];
   shipping_address?: Address | null;
   billing_address?: Address | null;
-  line_items?: { name?: string; title?: string; quantity?: number; requires_shipping?: boolean }[];
+  /** `current_quantity`: what is left of the line after the order was edited; `quantity` stays as ordered. */
+  line_items?: { name?: string; title?: string; quantity?: number; current_quantity?: number; grams?: number; requires_shipping?: boolean }[];
+  created_at?: string;
+  updated_at?: string;
+  cancelled_at?: string | null;
+  fulfillment_status?: string | null;
 };
 
 /** Whether the buyer picked our delivery: a shipping rate whose name mentions CN Deliveries. */
 export const usesCnDelivery = (o: ShopifyOrderPayload): boolean =>
   (o.shipping_lines ?? []).some((l) => /cn[\s-]*deliver/i.test(`${l.title ?? ""} ${l.code ?? ""}`));
+
+/**
+ * An order that should be here and is not, found when the shop changed it: refused at first (a wrong phone) and corrected since.
+ * Only orders placed after the shop was connected (`since`) and not yet sent another way.
+ */
+export const missedOrder = (o: ShopifyOrderPayload, since: Date): boolean =>
+  usesCnDelivery(o) && !o.cancelled_at && !o.fulfillment_status && !!o.created_at && new Date(o.created_at) >= since;
 
 /** "authorized": the buyer's card is held and the shop captures it, so nothing is collected at the door. */
 const UNPAID = ["pending", "partially_paid"];
@@ -155,7 +167,11 @@ export function fromShopifyOrder(o: ShopifyOrderPayload, today: string): ShopOrd
   const due = UNPAID.includes(o.financial_status ?? "") ? Math.round(Number(o.total_outstanding ?? 0) * 100) : 0;
   const codAmount = Number.isFinite(due) && due > 0 ? due : 0;
   if (codAmount > 0 && (o.currency ?? "MDL").toUpperCase() !== "MDL") return { code: "currencyNotMdl", field: "currency" };
-  const contents = (o.line_items ?? []).filter((l) => l.requires_shipping !== false).map((l) => `${l.quantity ?? 1} x ${l.name ?? l.title ?? ""}`.trim()).join(", ");
+  const lines = (o.line_items ?? []).map((l) => ({ ...l, left: l.current_quantity ?? l.quantity ?? 1 }));
+  const contents = lines.filter((l) => l.requires_shipping !== false && l.left > 0).map((l) => `${l.left} x ${l.name ?? l.title ?? ""}`.trim()).join(", ");
+  // Shopify does not take removed items out of the order's weight.
+  const edited = lines.some((l) => l.left !== (l.quantity ?? 1)) && lines.every((l) => l.grams !== undefined);
+  const grams = edited ? lines.reduce((a, l) => a + l.grams! * l.left, 0) : (o.total_weight ?? 0);
   const order = {
     senderAddress: null,
     recipientName: name,
@@ -163,7 +179,7 @@ export function fromShopifyOrder(o: ShopifyOrderPayload, today: string): ShopOrd
     backupPhone: null,
     recipientAddress: address,
     recipientLocality: a.city?.trim() || null,
-    weightGrams: Math.max(0, Math.round(o.total_weight ?? 0)),
+    weightGrams: Math.max(0, Math.round(grams)),
     pieces: 1,
     type: "PARCEL" as const,
     contents: contents ? contents.slice(0, 500) : null,
@@ -173,7 +189,8 @@ export function fromShopifyOrder(o: ShopifyOrderPayload, today: string): ShopOrd
   };
   const err = checkOrder(order, today);
   if (err) return { code: err };
-  return { order, externalRef: String(o.id), externalNumber: o.name ?? null, pickupAddress: null };
+  const at = o.updated_at ? new Date(o.updated_at) : null;
+  return { order, externalRef: String(o.id), externalNumber: o.name ?? null, pickupAddress: null, ...(at && !Number.isNaN(at.getTime()) && { at: at.toISOString() }) };
 }
 
 /** Shopify's delivery step for our status, when there is one. */

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Prisma, ShipmentStatus } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ChevronLeft, ChevronRight, PackageSearch, Search, SearchX } from "lucide-react";
 import { FilterBar } from "@/app/(office)/shipments/FilterBar";
@@ -11,15 +11,10 @@ import { chargedFees } from "@/lib/clientAccounts";
 import { fmtDate, fmtDayShort } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { formatMDL } from "@/lib/money";
-import { shipmentWhere, statusWhere } from "@/lib/shipmentFilters";
-import { PROBLEM_STATUSES } from "@/lib/status";
+import { PORTAL_TABS as TABS, portalTabWhere as tabWhere, shipmentWhere } from "@/lib/shipmentFilters";
 import { StatusTabs } from "@/components/StatusTabs";
 
-const TABS = ["ACTIVE", "PROBLEMS", "DELIVERED", "RETURNED", "ALL"] as const;
 const PAGE = 50;
-/** For a client a parcel on its way back is a problem too. */
-const PROBLEMS: ShipmentStatus[] = [...PROBLEM_STATUSES, "RETURNING"];
-const tabWhere = (tab: string): Prisma.ShipmentWhereInput => (tab === "PROBLEMS" ? { status: { in: PROBLEMS } } : statusWhere(tab));
 
 /** A client's own orders. */
 export default async function PortalPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; page?: string }> }) {

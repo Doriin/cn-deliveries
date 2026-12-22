@@ -118,7 +118,7 @@ final class CN_Deliveries_Admin_Order {
 			echo '<p>' . esc_html__( 'Not sent to CN Deliveries yet.', 'cn-deliveries' ) . '</p>';
 		}
 
-		if ( '' !== $error && '' === $tracking_no ) {
+		if ( '' !== $error ) {
 			?>
 			<p style="color:#b32d2e;">
 				<?php

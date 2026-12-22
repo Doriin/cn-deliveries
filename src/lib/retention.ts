@@ -43,7 +43,7 @@ export async function removeOldPersonalData(now = new Date()): Promise<{ parcels
         updatedAt: true,
         events: { select: { photoPath: true, signaturePath: true } },
         lateSteps: { select: { photoPath: true, signaturePath: true } },
-        changes: { where: { kind: { in: ["DETAILS", "SHEET"] } }, select: { id: true, data: true } },
+        changes: { where: { kind: { in: ["DETAILS", "SHEET", "SHOP"] } }, select: { id: true, data: true } },
       },
       orderBy: { createdAt: "asc" },
       take: BATCH,

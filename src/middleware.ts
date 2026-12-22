@@ -4,7 +4,7 @@ import { anonymousBodyRefused } from "@/lib/requestLimits";
 
 const PUBLIC = ["/login", "/track", "/api/health", "/api/v1", "/api/shopify", "/manifest.webmanifest", "/courier-sw.js", "/icons", "/brand"];
 /** All a client can open. Guarded here as well as in the pages: a page can be fetched without the layout that checks its user. */
-const CLIENT_PAGES = ["/portal", "/security", "/api/files", "/api/recipient", "/forbidden"];
+const CLIENT_PAGES = ["/portal", "/statements", "/security", "/api/files", "/api/recipient", "/forbidden"];
 
 const under = (pathname: string, pages: string[]) => pages.some((p) => pathname === p || pathname.startsWith(p + "/"));
 

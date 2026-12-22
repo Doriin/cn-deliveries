@@ -11,3 +11,6 @@ $_['text_comment_track']        = 'Track your parcel: %s';
 $_['text_note_cancelled']       = 'CN Deliveries: shipment %s cancelled.';
 $_['text_note_too_late']        = 'CN Deliveries: parcel %s is already with the courier and can no longer be cancelled. Contact CN Deliveries.';
 $_['text_note_cancel_failed']   = 'CN Deliveries: shipment %s could not be cancelled: %s';
+$_['text_note_change_sent']     = 'CN Deliveries: the change to the order was sent.';
+$_['text_note_change_review']   = 'CN Deliveries: the parcel %s is already with the courier, so the change was not applied by itself. CN Deliveries was told about it; call them if it is urgent.';
+$_['text_note_change_failed']   = 'CN Deliveries: the change to the order could not be sent: %s';

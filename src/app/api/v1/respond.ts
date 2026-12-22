@@ -1,6 +1,6 @@
 import { errorMessage, type ApiError } from "@/lib/shopApi";
 
-const STATUS: Record<string, number> = { invalidKey: 401, notFound: 404, tooLateToChange: 409, keyInUse: 409, tooManyRequests: 429, invalidJson: 400 };
+const STATUS: Record<string, number> = { invalidKey: 401, notFound: 404, tooLateToChange: 409, orderCancelled: 409, keyInUse: 409, tooManyRequests: 429, invalidJson: 400 };
 
 /** An API error as `{ error: { code, message, field? } }`. */
 export function apiError(e: ApiError): Response {

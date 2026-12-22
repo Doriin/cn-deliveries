@@ -63,3 +63,6 @@ $_MODULE['<{cndeliveries}prestashop>configure_f64c3eff660be40bf988eed3179b2236']
 $_MODULE['<{cndeliveries}prestashop>configure_73555e3bbc3f2424517040023dce450c'] = 'Transportatorul CN Deliveries nu a fost găsit. Resetați modulul pentru a-l crea din nou.';
 $_MODULE['<{cndeliveries}prestashop>order_detail_52ef7f74a2b72f875d3752845169309a'] = 'Urmăriți coletul';
 $_MODULE['<{cndeliveries}prestashop>order_detail_5068c162a60b5859f973f701333f45c5'] = 'Număr de urmărire';
+$_MODULE['<{cndeliveries}prestashop>cndeliveries_affe89ec55787339010c9a7873a77b7e'] = 'CN Deliveries: modificarea comenzii a fost trimisă.';
+$_MODULE['<{cndeliveries}prestashop>cndeliveries_1b80a03321aa9de322c8a9d7001b4d97'] = 'CN Deliveries: coletul %s este deja la curier, așa că modificarea nu s-a aplicat automat. CN Deliveries a fost anunțat; dacă este urgent, sunați-i.';
+$_MODULE['<{cndeliveries}prestashop>cndeliveries_561c106689ebd7a0f670b548cf5f9771'] = 'CN Deliveries: modificarea comenzii nu a putut fi trimisă: %s';

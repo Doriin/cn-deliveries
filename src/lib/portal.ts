@@ -1,4 +1,5 @@
 import type { FeeMode, ShipmentSource, ShipmentStatus, ShipmentType } from "@prisma/client";
+import { dayPassed } from "./dates";
 import { FINAL_STATUSES } from "./status";
 import { normalizeLocality, normalizePhone } from "./text";
 import type { ShipmentInput } from "./shipments";
@@ -84,10 +85,9 @@ export function checkOrder(o: PortalOrder, today: string, before: Date | null = 
   if (o.type !== "PARCEL" && o.type !== "DOCUMENTS") return "requiredFields";
   if (!looksLikePhone(o.recipientPhone) || (o.backupPhone && !looksLikePhone(o.backupPhone))) return "invalidPhone";
   if (Object.values(o).some((v) => typeof v === "string" && v.length > MAX.text)) return "textTooLong";
-  if (o.weightGrams > MAX.weight) return "invalidWeight";
-  if (o.codAmount > MAX.cod) return "invalidAmount";
+  if (o.weightGrams > MAX.weight) return "weightTooHigh";
+  if (o.codAmount > MAX.cod) return "codTooHigh";
   if (o.pieces < 1 || o.pieces > MAX.pieces) return "invalidPieces";
-  const day = o.desiredDate?.toISOString().slice(0, 10);
-  if (day && day < today && day !== before?.toISOString().slice(0, 10)) return "invalidDate";
+  if (dayPassed(o.desiredDate, today, before)) return "invalidDate";
   return null;
 }

@@ -80,6 +80,17 @@ final class CN_Deliveries_API {
 	}
 
 	/**
+	 * PUT /shipments/{trackingNo}: the order as it is now.
+	 *
+	 * @param string $tracking_no Tracking number.
+	 * @param array  $body        Request body from CN_Deliveries_Request_Builder.
+	 * @return array|WP_Error
+	 */
+	public function update_shipment( $tracking_no, array $body ) {
+		return $this->request( 'PUT', '/shipments/' . rawurlencode( (string) $tracking_no ), $body );
+	}
+
+	/**
 	 * GET /shipments/{trackingNo}.
 	 *
 	 * @param string $tracking_no Tracking number.

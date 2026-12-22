@@ -30,7 +30,7 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
   });
   return (
     <div className="min-h-dvh bg-slate-200 pb-10 print:min-h-0 print:bg-white print:pb-0">
-      <style>{`@page { size: 100mm 150mm; margin: 0; } @media print { .label { break-after: page; box-shadow: none !important; margin: 0 !important; } }`}</style>
+      <style>{`@page { size: 100mm 150mm; margin: 0; } @media print { .label { box-shadow: none !important; margin: 0 !important; } .label + .label { break-before: page; } }`}</style>
       <div className="no-print sticky top-0 z-10 mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-900/10 bg-white/90 px-4 py-3 backdrop-blur-md sm:px-6">
         <BackLink href="/shipments" className="">{t("back")}</BackLink>
         <span className="flex-1 text-sm text-slate-600">{rows.length > 0 && t("hint")}</span>

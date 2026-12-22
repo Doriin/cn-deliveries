@@ -33,10 +33,14 @@ describe("shop orders", () => {
     expect(parseShopOrder(order({ externalRef: "" }), "2026-12-10")).toEqual({ code: "requiredFields", field: "externalRef" });
     expect(parseShopOrder(order({ codAmount: -1 }), "2026-12-10")).toEqual({ code: "invalidAmount", field: "codAmount" });
     expect(parseShopOrder(order({ parcel: { weightKg: "heavy" } }), "2026-12-10")).toEqual({ code: "invalidWeight", field: "parcel.weightKg" });
+    expect(parseShopOrder(order({ codAmount: 5_000_000 }), "2026-12-10")).toEqual({ code: "codTooHigh", field: "codAmount" });
+    expect(parseShopOrder(order({ parcel: { weightKg: 5000 } }), "2026-12-10")).toEqual({ code: "weightTooHigh", field: "parcel.weightKg" });
     expect(parseShopOrder(order({ parcel: { pieces: 0 } }), "2026-12-10")).toEqual({ code: "invalidPieces", field: "parcel.pieces" });
     expect(parseShopOrder(order({ desiredDate: "2026-12-01" }), "2026-12-10")).toEqual({ code: "invalidDate", field: "desiredDate" });
     expect(parseShopOrder(order({ recipient: { ...order().recipient, phone: "abc" } }), "2026-12-10")).toEqual({ code: "invalidPhone", field: "recipient.phone" });
     expect(parseShopOrder(order({ notes: "x".repeat(501) }), "2026-12-10")).toEqual({ code: "textTooLong", field: "notes" });
+    // Sent again later: the day the order already had may have passed.
+    expect(parseShopOrder(order({ desiredDate: "2026-12-01" }), "2026-12-10", new Date("2026-12-01T00:00:00Z"))).toMatchObject({ externalRef: "1234" });
     expect(parseShopOrder("nope", "2026-12-10")).toEqual({ code: "invalidJson" });
   });
 

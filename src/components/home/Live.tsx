@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { AlertTriangle, ArrowLeftRight, Undo2, Banknote, CalendarClock, ChevronRight, Clock, CloudOff, FileSpreadsheet, Landmark, MapPinOff, PackagePlus, Phone, RefreshCw, Truck, UserPlus } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Undo2, Banknote, CalendarClock, ChevronRight, Clock, CloudOff, FileSpreadsheet, Landmark, MapPinOff, PackagePlus, Phone, RefreshCw, Store, Truck, UserPlus } from "lucide-react";
 import type { PaymentMethod } from "@prisma/client";
 import type { Day, DayCourier, DayParcel, DayTask } from "@/lib/day";
 import type { TakenParcel } from "@/lib/claims";
@@ -187,7 +187,7 @@ function taskGroups({ day, reminders, taken, t, tr, ts, f, locale }: { day: Day;
     </Task>
   );
   const sheet = (p: DayParcel) => (
-    <Task key={p.id} tone="bad" icon={FileSpreadsheet} href={open(p)} title={t(p.sheetIssue === "CHANGED" ? "sheetChanged" : "sheetRemoved", { name: p.who })} sub={[p.client, ts(p.status)]}>
+    <Task key={p.id} tone="bad" icon={p.fromShop ? Store : FileSpreadsheet} href={open(p)} title={t(p.fromShop ? "shopChanged" : p.sheetIssue === "CHANGED" ? "sheetChanged" : "sheetRemoved", { name: p.who })} sub={[p.client, ts(p.status)]}>
       <LinkButton href={open(p)} variant="secondary" size="sm">{t("open")}</LinkButton>
     </Task>
   );

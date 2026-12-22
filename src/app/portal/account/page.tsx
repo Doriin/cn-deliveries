@@ -29,16 +29,17 @@ export default async function PortalAccountPage({ searchParams }: { searchParams
   const ta = await getTranslations("account");
   const tc = await getTranslations("common");
   const locale = await getLocale();
-  const [[account], volumeZones, statements] = await Promise.all([
+  const thisMonth = todayMD().slice(0, 7);
+  const month = isMonth(m) && m < thisMonth ? m : thisMonth;
+  const [[account], volumeZones, statements, statement] = await Promise.all([
     loadAccounts({ id: client.id }),
     db.zone.findMany({ where: { volumePrice: { not: null } }, orderBy: { sortOrder: "asc" }, include: { clientPrices: { where: { clientId: client.id } } } }),
     db.statement.findMany({ where: { clientId: client.id }, orderBy: { month: "desc" }, take: 12, select: { id: true, month: true, year: true, seq: true, invoice: true, paidAt: true } }),
+    db.statement.findFirst({ where: { clientId: client.id, month }, select: { id: true, year: true, seq: true } }),
   ]);
   const { balance, pending } = account!;
   const ledger = withoutCancelled(account!.ledger);
 
-  const thisMonth = todayMD().slice(0, 7);
-  const month = isMonth(m) && m < thisMonth ? m : thisMonth;
   const past = month < thisMonth;
   const { start, end } = monthBounds(month);
   const s = summarize(ledger, start, end);
@@ -76,6 +77,12 @@ export default async function PortalAccountPage({ searchParams }: { searchParams
           <span className="min-w-36 text-center text-sm font-semibold text-slate-900 first-letter:uppercase">{monthName}</span>
           {month < thisMonth && <Link href={`/portal/account?m=${shiftMonth(month, 1)}`} aria-label={ta("nextMonth")} className={step}><ChevronRight className="h-4 w-4" aria-hidden /></Link>}
         </nav>
+        {statement && (
+          <Link href={`/statements/${statement.id}`} prefetch={false} className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">
+            <FileText className="h-4 w-4" aria-hidden />
+            {ta("closedWith", { number: statementNumber(statement) })}
+          </Link>
+        )}
         {volumeZones.length > 0 && volumeSaves && (
           <p className="text-sm text-slate-600">{s.volumeOrders < VOLUME_ORDERS ? ta("volumeToGo", volume) : s.discount > 0 ? ta("volumeApplied", volume) : t("volumeOwnPrice", volume)}</p>
         )}
@@ -104,7 +111,7 @@ export default async function PortalAccountPage({ searchParams }: { searchParams
       {statements.length > 0 && (
         <section className="mt-8">
           <h2 className="mb-2 text-sm font-semibold text-slate-900">{ta("statements")}</h2>
-          <ul className="pt-list">
+          <ul className="pt-list pt-list-wide">
             {statements.map((st) => (
               <li key={st.id}>
                 <Link href={`/statements/${st.id}`} prefetch={false} className="pt-item">

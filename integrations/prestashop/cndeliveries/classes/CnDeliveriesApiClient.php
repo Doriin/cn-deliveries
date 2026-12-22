@@ -94,6 +94,19 @@ class CnDeliveriesApiClient
     }
 
     /**
+     * The order as it is now.
+     *
+     * @param string $trackingNo
+     * @param array $body
+     *
+     * @return array
+     */
+    public function updateShipment($trackingNo, array $body)
+    {
+        return $this->request('PUT', '/shipments/' . rawurlencode((string) $trackingNo), $body);
+    }
+
+    /**
      * @param string $trackingNo
      *
      * @return array

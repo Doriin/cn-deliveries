@@ -15,6 +15,12 @@ final class CN_Deliveries_Queue {
 	const GROUP       = 'cn-deliveries';
 	const HOOK_SEND   = 'cn_deliveries_send_order';
 	const HOOK_CANCEL = 'cn_deliveries_cancel_order';
+	const HOOK_UPDATE = 'cn_deliveries_update_order';
+
+	/**
+	 * Seconds a change waits, so an order edited in several steps is sent once.
+	 */
+	const UPDATE_DELAY = MINUTE_IN_SECONDS;
 
 	/**
 	 * Delay before the next try, by the number of the try that failed. No entry: stop trying.
@@ -35,6 +41,8 @@ final class CN_Deliveries_Queue {
 	public static function init() {
 		add_action( 'woocommerce_order_status_changed', array( __CLASS__, 'on_status_changed' ), 20, 4 );
 		add_action( 'woocommerce_order_status_cancelled', array( __CLASS__, 'on_cancelled' ), 20, 2 );
+		add_action( 'woocommerce_update_order', array( __CLASS__, 'on_updated' ), 20, 2 );
+		add_action( self::HOOK_UPDATE, array( __CLASS__, 'run_update' ), 10, 2 );
 		add_action( self::HOOK_SEND, array( __CLASS__, 'run_send' ), 10, 2 );
 		add_action( self::HOOK_CANCEL, array( __CLASS__, 'run_cancel' ), 10, 2 );
 	}
@@ -85,6 +93,25 @@ final class CN_Deliveries_Queue {
 	}
 
 	/**
+	 * Queues the change of an order that was already sent. Runs on every save of an order, most of which change nothing
+	 * about the delivery.
+	 *
+	 * @param int           $order_id Order id.
+	 * @param WC_Order|null $order    Order.
+	 */
+	public static function on_updated( $order_id, $order = null ) {
+		try {
+			$order = $order instanceof WC_Order ? $order : CN_Deliveries_Orders::get_order( $order_id );
+			if ( ! $order || ! function_exists( 'as_schedule_single_action' ) || ! CN_Deliveries_Orders::has_changes( $order ) || self::is_waiting( self::HOOK_UPDATE, $order->get_id() ) ) {
+				return;
+			}
+			as_schedule_single_action( time() + self::UPDATE_DELAY, self::HOOK_UPDATE, self::args( $order->get_id(), 1 ), self::GROUP );
+		} catch ( \Throwable $e ) {
+			CN_Deliveries_Orders::log( sprintf( 'Order %d change not queued: %s', (int) $order_id, $e->getMessage() ) );
+		}
+	}
+
+	/**
 	 * Queues sending of one order (no-op when it is already queued).
 	 *
 	 * @param int $order_id Order id.
@@ -119,6 +146,45 @@ final class CN_Deliveries_Queue {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * True when a job of this kind has yet to start: one already running may have read the order before its last change.
+	 *
+	 * @param string $hook     Job hook.
+	 * @param int    $order_id Order id.
+	 * @return bool
+	 */
+	private static function is_waiting( $hook, $order_id ) {
+		$attempts = count( self::retry_delays() ) + 1;
+		for ( $attempt = 1; $attempt <= $attempts; $attempt++ ) {
+			if ( is_int( as_next_scheduled_action( $hook, self::args( $order_id, $attempt ), self::GROUP ) ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Job: tell CN Deliveries about a change to a sent order (first try and retries).
+	 *
+	 * @param int $order_id Order id.
+	 * @param int $attempt  Number of this try, from 1.
+	 */
+	public static function run_update( $order_id, $attempt = 1 ) {
+		$order   = CN_Deliveries_Orders::get_order( $order_id );
+		$attempt = max( 1, (int) $attempt );
+		if ( ! $order || ! CN_Deliveries_Orders::has_changes( $order ) ) {
+			return;
+		}
+		try {
+			$result = CN_Deliveries_Orders::update( $order );
+		} catch ( \Throwable $e ) {
+			$result = new WP_Error( 'cn_deliveries_exception', $e->getMessage(), array( 'retryable' => false ) );
+		}
+		if ( true !== $result ) {
+			CN_Deliveries_Orders::record_update_error( $order, $result, self::schedule_retry( self::HOOK_UPDATE, $order->get_id(), $attempt, $result ) );
+		}
 	}
 
 	/**

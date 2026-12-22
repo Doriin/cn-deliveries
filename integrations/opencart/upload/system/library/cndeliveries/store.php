@@ -26,6 +26,7 @@ class Store {
 			`status_label` TEXT NULL,
 			`updated_at` VARCHAR(40) NOT NULL DEFAULT '',
 			`error` TEXT NULL,
+			`sent_hash` VARCHAR(32) NOT NULL DEFAULT '',
 			`date_added` DATETIME NOT NULL,
 			`date_modified` DATETIME NOT NULL,
 			PRIMARY KEY (`order_id`),
@@ -189,6 +190,18 @@ class Store {
 		$error = $this->db->escape($this->cut($message, 1000));
 
 		$this->db->query("INSERT INTO `" . $this->table() . "` SET order_id = '" . (int)$order_id . "', status_label = '', error = '" . $error . "', date_added = NOW(), date_modified = NOW() ON DUPLICATE KEY UPDATE error = '" . $error . "', date_modified = NOW()");
+	}
+
+	/**
+	 * Keeps the fingerprint of what CN Deliveries was last told about an order, and clears the last error.
+	 * Tables made before 1.1.0 get the column the first time.
+	 */
+	public function saveSent($order_id, $hash) {
+		if (!$this->db->query("SHOW COLUMNS FROM `" . $this->table() . "` LIKE 'sent_hash'")->num_rows) {
+			$this->db->query("ALTER TABLE `" . $this->table() . "` ADD `sent_hash` VARCHAR(32) NOT NULL DEFAULT '' AFTER `error`");
+		}
+
+		$this->db->query("UPDATE `" . $this->table() . "` SET sent_hash = '" . $this->db->escape((string)$hash) . "', error = '' WHERE order_id = '" . (int)$order_id . "'");
 	}
 
 	/**

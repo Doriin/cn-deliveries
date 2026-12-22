@@ -2,6 +2,7 @@ import { Prisma, type ChangeKind, type CodPayment, type FeeMode, type LateDecisi
 import { db } from "./db";
 import { calculateFee, volumeFee } from "./pricing";
 import { checkCodPayment, FINAL_STATUSES, TRANSITIONS, validateTransition, wasPickedUp } from "./status";
+import { dayPassed, todayMD } from "./dates";
 import { normalizeLocality } from "./text";
 import { nextTrackingNo } from "./tracking";
 import { checkCodChange, checkPaymentChange, DETAIL_FIELDS, deliveryPayments, diffDetails, keepsFees, LATE_UNDO_REASON, undoTarget, type PaymentValues } from "./corrections";
@@ -94,7 +95,7 @@ async function checkCourier(tx: Tx, courierId: string | null) {
 
 export async function createShipment(
   input: ShipmentInput,
-  opts: { userId?: string | null; source?: ShipmentSource; sheetRowKey?: string | null; shop?: { connectionId: string; externalRef: string; externalNumber: string | null }; send?: Send | null } = {},
+  opts: { userId?: string | null; source?: ShipmentSource; sheetRowKey?: string | null; shop?: { connectionId: string; externalRef: string; externalNumber: string | null; sheetInput: Prisma.InputJsonValue }; send?: Send | null } = {},
 ) {
   return db.$transaction(async (tx) => {
     const data = await buildData(input, tx);
@@ -122,7 +123,7 @@ export async function createShipment(
  * `version` is the order's `updatedAt` (ms) as the person saw it: a save over changes made meanwhile is refused.
  * The order keeps the fee it was charged unless the client, zone or weight changed or another fee was typed. A new COD on a
  * delivered order corrects its payment too (`checkCodChange()`).
- * `also`: how the history names the change (a client's sheet), and more fields to save with it.
+ * `also`: how the history names the change (a client's sheet or shop), and more fields to save with it.
  */
 export async function updateShipment(
   id: string,
@@ -275,7 +276,7 @@ async function stepTx(tx: Tx, c: Omit<StatusChange, "via" | "madeAt" | "arrivedA
   if (!s) throw new ActionError("notFound");
   if (c.onlyFrom && !c.onlyFrom.includes(s.status)) throw new ActionError("tooLateToChange");
   const codPaid = s.codPayments.reduce((a, p) => a + p.amount, 0);
-  const err = validateTransition({ from: s.status, to: c.to, reason: c.reason, codAmount: s.codAmount, codPaid, newDate: c.newDate, pickedUp: wasPickedUp(s.events) });
+  const err = validateTransition({ from: s.status, to: c.to, reason: c.reason, codAmount: s.codAmount, codPaid, newDate: c.newDate, today: todayMD(at), pickedUp: wasPickedUp(s.events) });
   if (err) throw new ActionError(err);
   await tx.shipment.update({
     where: { id: s.id },
@@ -444,6 +445,7 @@ export function scheduleShipment(id: string, data: { desiredDate: Date | null; c
     const current = await tx.shipment.findUnique({ where: { id }, select: { desiredDate: true, courierId: true } });
     if (!current) throw new ActionError("notFound");
     if (seen && (seen.courierId !== current.courierId || seen.desiredDate?.getTime() !== current.desiredDate?.getTime())) throw new ActionError("scheduleChanged");
+    if (dayPassed(data.desiredDate, todayMD(), current.desiredDate)) throw new ActionError("invalidDate");
     const changed = diffDetails(current, data, ["desiredDate", "courierId"]);
     if (!Object.keys(changed).length) return;
     if (data.courierId !== current.courierId) await checkCourier(tx, data.courierId);
@@ -478,7 +480,7 @@ export function fixPayment(p: { paymentId: string; next: PaymentValues | null; u
 }
 
 /**
- * The office looked at what the client's sheet says: a change made after pickup is settled (the sheet's values become the
+ * The office looked at what the client's sheet or shop says: a change made after pickup is settled (its values become the
  * ones to compare with), and an order whose row is gone is kept. Its updatedAt stays: the order itself did not change.
  */
 export async function resolveSheetIssue(id: string): Promise<void> {

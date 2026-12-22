@@ -63,7 +63,11 @@ describe("validateTransition", () => {
   });
   it("requires a new date when postponing", () => {
     expect(validateTransition({ ...base, from: "AT_WAREHOUSE", to: "POSTPONED" })).toBe("dateRequired");
-    expect(validateTransition({ ...base, from: "AT_WAREHOUSE", to: "POSTPONED", newDate: new Date() })).toBeNull();
+    const postpone = (day: string, today = "2026-12-22") => validateTransition({ ...base, from: "AT_WAREHOUSE", to: "POSTPONED", newDate: new Date(`${day}T00:00:00Z`), today });
+    expect(postpone("2026-12-22")).toBeNull();
+    expect(postpone("2026-12-23")).toBeNull();
+    expect(postpone("2026-12-21")).toBe("invalidDate");
+    expect(postpone("2000-01-02")).toBe("invalidDate");
   });
   it("cancels or confirms a blocked order only if it was never picked up", () => {
     expect(validateTransition({ ...base, from: "ON_HOLD", to: "CANCELLED", reason: null })).toBeNull();

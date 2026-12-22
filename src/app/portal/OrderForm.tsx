@@ -199,7 +199,7 @@ function Fields({ address, zones, localities, initial, draftKey, phone, fields: 
           <Card title={t("pickupAndDelivery")}>
             <div className="grid gap-4 md:grid-cols-2">
               {/* An order that already has an earlier date may keep it. */}
-              <DeliveryDateField defaultValue={f.desiredDate} min={f.desiredDate && f.desiredDate < todayMD() ? f.desiredDate : todayMD()} />
+              <DeliveryDateField defaultValue={f.desiredDate} />
               <Field label={t("pickupAddress") + (address ? "" : " *")} hint={address && t("pickupHint", { address })}>
                 <Input name="senderAddress" required={!address} maxLength={500} autoComplete="off" enterKeyHint="next" defaultValue={f.senderAddress} />
               </Field>

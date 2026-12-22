@@ -1,6 +1,7 @@
 import type { ShipmentType } from "@prisma/client";
 import { parseKg, parseMDL } from "@/lib/money";
-import { MAX } from "@/lib/portal";
+import { looksLikePhone, MAX } from "@/lib/portal";
+import type { SourceInput } from "@/lib/sourceChanges";
 import { normalizeLocality, normalizePhone } from "@/lib/text";
 import { INPUT_FIELDS, OUTPUT_FIELDS, REQUIRED_FIELDS, type SheetField } from "@/lib/sheetColumns";
 
@@ -41,7 +42,7 @@ export function parseSheetDate(v: string): Date | null {
 }
 
 /** A phone number typed into the COD column ("069123456", "+373 69 123 456"). */
-const looksLikePhone = (v: string) => /^(\+|0)[\d\s()-]{7,}$/.test(v.trim()) && v.replace(/\D/g, "").length >= 8;
+const isPhone = (v: string) => /^(\+|0)[\d\s()-]{7,}$/.test(v.trim()) && v.replace(/\D/g, "").length >= 8;
 
 function parseType(v: string): ShipmentType {
   return /^(doc|документ)/i.test(v.trim()) ? "DOCUMENTS" : "PARCEL";
@@ -49,19 +50,7 @@ function parseType(v: string): ShipmentType {
 
 export type ParsedRow = {
   rowKey: string;
-  input: {
-    recipientName: string;
-    recipientPhone: string;
-    recipientAddress: string;
-    recipientLocality: string | null;
-    weightGrams: number;
-    pieces: number;
-    codAmount: number;
-    type: ShipmentType;
-    contents: string | null;
-    desiredDate: Date | null;
-    notes: string | null;
-  };
+  input: SourceInput;
 };
 
 /** Error keys are under `sheetErrors.` in messages. */
@@ -73,17 +62,19 @@ function hash(s: string): string {
   return (h >>> 0).toString(36);
 }
 
-/** `rowNumber` is 1-based sheet row. */
-export function parseRow(row: string[], idx: HeaderIndex, rowNumber: number): RowResult {
+/** `rowNumber` is 1-based sheet row. `known`: a phone nobody can call that the row's order already has, so it is not refused again. */
+export function parseRow(row: string[], idx: HeaderIndex, rowNumber: number, known: (phone: string) => boolean = () => false): RowResult {
   const get = (f: SheetField) => (idx[f] === undefined ? "" : String(row[idx[f]!] ?? "").trim());
   const inputs = INPUT_FIELDS.map(get);
   if (inputs.every((v) => v === "")) return { kind: "empty" };
   for (const f of REQUIRED_FIELDS) if (!get(f)) return { kind: "error", error: `missing_${f}` };
   if (INPUT_FIELDS.some((f) => get(f).length > MAX.text)) return { kind: "error", error: "text_too_long" };
+  const recipientPhone = normalizePhone(get("recipientPhone"));
+  if (!looksLikePhone(recipientPhone) && !known(recipientPhone)) return { kind: "error", error: "invalid_phone" };
   const weightGrams = parseKg(get("weightKg"));
   if (weightGrams === null || weightGrams > MAX.weight) return { kind: "error", error: "invalid_weight" };
-  if (looksLikePhone(get("codAmount"))) return { kind: "error", error: "cod_is_phone" };
-  const codAmount = parseMDL(get("codAmount"));
+  if (isPhone(get("codAmount"))) return { kind: "error", error: "cod_is_phone" };
+  const codAmount = parseMDL(get("codAmount"), Infinity);
   if (codAmount === null) return { kind: "error", error: "invalid_cod" };
   if (codAmount > MAX.cod) return { kind: "error", error: "cod_too_high" };
   const dateRaw = get("desiredDate");
@@ -101,7 +92,7 @@ export function parseRow(row: string[], idx: HeaderIndex, rowNumber: number): Ro
       rowKey,
       input: {
         recipientName: get("recipientName"),
-        recipientPhone: normalizePhone(get("recipientPhone")),
+        recipientPhone,
         recipientAddress: get("recipientAddress"),
         recipientLocality: get("recipientLocality") || null,
         weightGrams,

@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { authorizeUrl, fromShopifyOrder, fulfillmentEvent, seal, shopDomain, unseal, usesCnDelivery, validQueryHmac, validWebhookHmac, type ShopifyOrderPayload } from "./shopify";
+import { authorizeUrl, fromShopifyOrder, fulfillmentEvent, missedOrder, seal, shopDomain, unseal, usesCnDelivery, validQueryHmac, validWebhookHmac, type ShopifyOrderPayload } from "./shopify";
 
 const order = (over: Partial<ShopifyOrderPayload> = {}): ShopifyOrderPayload => ({
   id: 820982911946154500,
@@ -78,6 +78,26 @@ describe("Shopify", () => {
   it("finds the phone wherever Shopify put it, and refuses an order without an address", () => {
     expect(fromShopifyOrder(order({ shipping_address: { name: "Ion", address1: "str. A 1", city: "Bălți" }, phone: "+37369000111" }), "2026-12-10")).toMatchObject({ order: { recipientName: "Ion" } });
     expect(fromShopifyOrder(order({ shipping_address: { name: "Ion", phone: "069000111", city: "Bălți" } }), "2026-12-10")).toEqual({ code: "requiredFields" });
+  });
+
+  it("reads an edited order as it is now, not as it was placed", () => {
+    const edited = order({
+      updated_at: "2026-12-10T09:00:00+02:00",
+      line_items: [{ name: "Tricou - M", quantity: 2, current_quantity: 1, grams: 600 }, { name: "Șapcă", quantity: 1, current_quantity: 0, grams: 90 }],
+    });
+    expect(fromShopifyOrder(edited, "2026-12-10")).toMatchObject({ at: "2026-12-10T07:00:00.000Z", order: { contents: "1 x Tricou - M", weightGrams: 600 } });
+    expect(fromShopifyOrder(order({ line_items: [{ name: "Tricou - M", quantity: 2, current_quantity: 2, grams: 600 }] }), "2026-12-10")).toMatchObject({ order: { weightGrams: 1200 } });
+  });
+
+  it("takes an order corrected in the shop that never got here, but none from before the shop was connected", () => {
+    const connected = new Date("2026-12-09T10:00:00Z");
+    const later = { created_at: "2026-12-10T09:00:00+02:00" };
+    expect(missedOrder(order(later), connected)).toBe(true);
+    expect(missedOrder(order({ created_at: "2026-12-08T09:00:00+02:00" }), connected)).toBe(false);
+    expect(missedOrder(order(), connected)).toBe(false);
+    expect(missedOrder(order({ ...later, cancelled_at: "2026-12-10T10:00:00+02:00" }), connected)).toBe(false);
+    expect(missedOrder(order({ ...later, fulfillment_status: "fulfilled" }), connected)).toBe(false);
+    expect(missedOrder(order({ ...later, shipping_lines: [{ title: "Nova Poshta" }] }), connected)).toBe(false);
   });
 
   it("follows the parcel in Shopify only once the courier has it", () => {

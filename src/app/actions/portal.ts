@@ -16,7 +16,7 @@ import type { FormState } from "@/components/ActionForm";
 function parseOrder(form: FormData): PortalOrder | string {
   const weightGrams = parseKg(str(form, "weightKg") ?? "");
   if (weightGrams === null) return "invalidWeight";
-  const codAmount = parseMDL(str(form, "codAmount") ?? "");
+  const codAmount = parseMDL(str(form, "codAmount") ?? "", Infinity);
   if (codAmount === null) return "invalidAmount";
   const desiredDate = date(form, "desiredDate");
   if (!desiredDate && str(form, "desiredDate")) return "invalidDate";

@@ -26,6 +26,12 @@ export function addDays(day: string, count: number): string {
   return new Date(calendarDate(day).getTime() + count * DAY_MS).toISOString().slice(0, 10);
 }
 
+/** Whether a delivery day is over on `today` (YYYY-MM-DD). The day the order already had (`before`) can stay. */
+export function dayPassed(day: Date | null | undefined, today: string, before?: Date | null): boolean {
+  if (!day || day.getTime() === before?.getTime()) return false;
+  return day.toISOString().slice(0, 10) < today;
+}
+
 /** [start, end) of a Moldova calendar day (YYYY-MM-DD) as UTC instants. */
 export function dayBounds(day: string): { start: Date; end: Date } {
   const guess = calendarDate(day);

@@ -1,7 +1,9 @@
 import { Prisma, type ShopConnection, type ShopPlatform } from "@prisma/client";
 import { db } from "./db";
-import { CLIENT_CAN_CHANGE, orderInput } from "./portal";
-import { changeStatus, createShipment } from "./shipments";
+import { canChange, CLIENT_CAN_CHANGE, orderInput } from "./portal";
+import { ActionError, changeStatus, createShipment, updateShipment } from "./shipments";
+import { changedFields, snapshot, sourceAction, withSourceChanges } from "./sourceChanges";
+import { FINAL_STATUSES } from "./status";
 import { apiShipment, bearerKey, hashKey, newApiKey, newWebhookSecret, type ApiError, type ApiShipmentRow, type ShopOrder } from "./shopApi";
 
 /** Online shops linked to a client: keys, the orders they send, and what goes back to them. */
@@ -75,22 +77,80 @@ export async function revokeConnection(id: string, clientId: string | null) {
   return count > 0;
 }
 
-/** Saves the shop's order once: the same `externalRef` again returns the order already made. */
-export async function createFromShop(caller: Caller, o: ShopOrder): Promise<{ shipment: Row; created: boolean } | ApiError> {
+/**
+ * What became of the shop's version of an order that is already here: nothing new, the order follows it, or the parcel was
+ * already picked up and the office decides.
+ */
+export type ShopChange = "none" | "applied" | "review";
+
+/** The shop's order as kept on ours, to notice what changes there later. */
+const kept = (o: ShopOrder) => ({ ...snapshot(o.order), ...(o.at && { at: o.at }) });
+/** A message older than the one kept: they can arrive in another order than they were sent. */
+const older = (o: ShopOrder, before: Prisma.JsonValue) => !!o.at && o.at < ((before as { at?: string } | null)?.at ?? "");
+
+/** An order changed in the shop after we took it. Until pickup ours follows it; after it, the office is told and decides. */
+export async function updateFromShop(caller: Caller, trackingNo: string, o: ShopOrder): Promise<{ shipment: Row; change: ShopChange } | ApiError> {
+  const s = await db.shipment.findFirst({ where: { clientId: caller.clientId, trackingNo: trackingNo.toUpperCase() } });
+  if (!s) return { code: "notFound" };
+  const done = async (change: ShopChange) => ({ change, shipment: await db.shipment.findUniqueOrThrow({ where: { id: s.id }, select: SHIPMENT_ROW }) });
+  if (older(o, s.sheetInput) || older(o, s.sheetPending)) return done("none");
+  /** Bookkeeping: nothing the office sees on the order changed, so its updatedAt stays. */
+  const keep = (data: Prisma.ShipmentUpdateInput) => db.shipment.update({ where: { id: s.id }, data: { ...data, updatedAt: s.updatedAt } });
+
+  const changed = changedFields(s.sheetInput, kept(o));
+  if (changed.length > 0 && FINAL_STATUSES.includes(s.status)) return { code: "tooLateToChange" };
+  if (sourceAction(s.status, changed) === "none") {
+    if (s.sheetIssue) await keep({ sheetIssue: null, sheetPending: Prisma.DbNull });
+    // Sent before shops' orders were kept: compared from now on. A finished one may have had its personal data removed.
+    if (!s.sheetInput && !FINAL_STATUSES.includes(s.status)) await keep({ sheetInput: kept(o) });
+    return done("none");
+  }
+  if (canChange(s.status)) {
+    try {
+      await updateShipment(
+        s.id,
+        (current) => {
+          if (!canChange(current.status)) throw new ActionError("tooLateToChange");
+          // Another message was saved meanwhile.
+          if (older(o, current.sheetInput)) throw new ActionError("changedMeanwhile");
+          return withSourceChanges(current, o.order, changedFields(current.sheetInput, kept(o)));
+        },
+        null,
+        null,
+        { kind: "SHOP", data: { sheetInput: kept(o), sheetIssue: null, sheetPending: Prisma.DbNull } },
+      );
+      return done("applied");
+    } catch (e) {
+      if (!(e instanceof ActionError)) throw e;
+      if (e.code === "changedMeanwhile") return done("none");
+      // Picked up while the shop was sending: the office decides.
+      if (e.code !== "tooLateToChange") return { code: e.code };
+    }
+  }
+  await keep({ sheetIssue: "CHANGED", sheetPending: kept(o) });
+  return done("review");
+}
+
+/** Saves the shop's order once: the same `externalRef` again is the same order, with whatever the shop changed meanwhile. */
+export async function createFromShop(caller: Caller, o: ShopOrder): Promise<{ shipment: Row; created: boolean; change: ShopChange } | ApiError> {
   const existing = await findByRef(caller, o.externalRef);
-  if (existing) return { shipment: existing, created: false };
+  if (existing?.status === "CANCELLED") return { code: "orderCancelled" };
+  if (existing) {
+    const r = await updateFromShop(caller, existing.trackingNo, o);
+    return "code" in r ? r : { ...r, created: false };
+  }
   if (!o.order.senderAddress && !caller.client.address) return { code: "requiredFields", field: "pickupAddress" };
   try {
     const s = await createShipment(orderInput(caller.clientId, o.order, null), {
       source: "SHOP",
-      shop: { connectionId: caller.id, externalRef: o.externalRef, externalNumber: o.externalNumber },
+      shop: { connectionId: caller.id, externalRef: o.externalRef, externalNumber: o.externalNumber, sheetInput: kept(o) },
     });
-    return { shipment: await db.shipment.findUniqueOrThrow({ where: { id: s.id }, select: SHIPMENT_ROW }), created: true };
+    return { shipment: await db.shipment.findUniqueOrThrow({ where: { id: s.id }, select: SHIPMENT_ROW }), created: true, change: "none" };
   } catch (e) {
     // Sent twice at the same moment: the other request saved it.
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       const again = await findByRef(caller, o.externalRef);
-      if (again) return { shipment: again, created: false };
+      if (again) return { shipment: again, created: false, change: "none" };
     }
     throw e;
   }
